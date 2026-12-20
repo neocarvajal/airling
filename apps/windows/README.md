@@ -22,7 +22,7 @@ pnpm --filter @airling/windows test:native
 
 ## TLS trust
 
-For HTTPS pairing, the server certificate must chain to a CA trusted by Windows and its subject alternative name must match the IP address used by the client. For a private CA, install its root certificate in the Windows trust store using the organization's normal device-administration process. Do not accept arbitrary self-signed certificates or disable certificate validation.
+For HTTPS pairing, obtain `server-cert.pem` directly from the host device over a trusted out-of-band channel. Paste its PEM contents into the pairing form. The native client adds that exact certificate as a temporary trust anchor for the pairing request and validates its subject alternative name against the discovered IP. This is explicit certificate pinning for the pairing session; mDNS metadata alone is never trusted. Do not transfer or paste the private key. Do not disable certificate validation.
 
 The Windows pairing command refuses HTTP-advertised hosts. HTTPS is required for pairing in the desktop client. The server can still run in HTTP mode for isolated server/API development, but the Windows client will not submit pairing codes or bearer tokens over that connection.
 
@@ -31,7 +31,7 @@ The Windows pairing command refuses HTTP-advertised hosts. HTTPS is required for
 1. Start pairing on the host and display its short-lived code.
 2. Discover and select the host.
 3. Enter the six-digit code.
-4. The client claims the code over the advertised HTTP or HTTPS transport.
+4. The client claims the code over HTTPS using the explicitly supplied host certificate.
 5. The returned bearer token remains in app memory.
 
 The Android host UI is not implemented yet. Transfer UI and authenticated WebSocket client integration are also pending.
