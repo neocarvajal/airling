@@ -53,6 +53,17 @@ The server streams the request to disk, calculates SHA-256 while receiving it, a
 
 `GET /api/transfers/:id` requires a bearer token and streams the file to the client.
 
+## Real-time events
+
+Connect to `ws://<host>:4318/api/events` using the WebSocket subprotocols `airling` and `bearer.<token>`. The token is sent during the WebSocket handshake and is not placed in the URL.
+
+The server emits JSON events:
+
+- `connection.ready` when the authenticated socket is accepted.
+- `transfer.created` after an upload has passed size and SHA-256 checks and its metadata has been persisted.
+
+The shared TypeScript package defines the `ServerEvent` union. The WebSocket connection is currently server-to-client; no client commands are accepted over it.
+
 ## Persistence and limitations
 
 Transfer metadata is stored in `transfers.json` inside the storage directory and reloaded on startup. The file content and index are kept separate; incomplete uploads are not registered. Orphaned files and old transfers are not automatically removed yet.
@@ -60,7 +71,7 @@ Transfer metadata is stored in `transfers.json` inside the storage directory and
 - No TLS: bearer tokens and file contents are unencrypted on the network.
 - No pairing attempt throttling or device revocation UI.
 - Pairing tokens are in-memory and expire on server restart.
-- No mDNS discovery or WebSocket events.
+- No mDNS discovery yet.
 - No storage quota or transfer expiry policy.
 
 Run tests with `pnpm --filter @airling/server test`.
