@@ -9,12 +9,14 @@ interface DiscoveredServer {
   protocolVersion: string;
   httpPath: string;
   eventsPath: string;
+  scheme: "http" | "https";
 }
 
 export default function App() {
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
-  const [pairingCode, setPairingCode] = useState("");\n  const [certificatePem, setCertificatePem] = useState("");
+  const [pairingCode, setPairingCode] = useState("");
+  const [certificatePem, setCertificatePem] = useState("");
   const [paired, setPaired] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -51,6 +53,7 @@ export default function App() {
   function selectServer(server: DiscoveredServer) {
     setSelectedServer(server);
     setPairingCode("");
+    setCertificatePem("");
     setPaired(false);
     setSessionToken("");
     setError("");
@@ -67,6 +70,7 @@ export default function App() {
       const token = await invoke<string>("claim_pairing", {
         server: selectedServer,
         code: pairingCode,
+        certificatePem,
       });
       setSessionToken(token);
       setPaired(true);
@@ -136,7 +140,14 @@ export default function App() {
             <div className="paired-state"><span className="paired-dot" /> Paired and ready for the next step</div>
           ) : (
             <>
-              <p>Paste the host certificate PEM obtained directly from the host device, then enter its six-digit one-time code. The certificate is used as an explicit trust anchor; mDNS is not trusted.</p>\n              <textarea\n                aria-label="Host TLS certificate PEM"\n                placeholder="-----BEGIN CERTIFICATE-----"\n                value={certificatePem}\n                onChange={(event) => setCertificatePem(event.target.value)}\n                rows={5}\n              />
+              <p>Paste the host certificate PEM obtained directly from the host device, then enter its six-digit one-time code. The certificate is used as an explicit trust anchor; mDNS is not trusted.</p>
+              <textarea
+                aria-label="Host TLS certificate PEM"
+                placeholder="-----BEGIN CERTIFICATE-----"
+                value={certificatePem}
+                onChange={(event) => setCertificatePem(event.target.value)}
+                rows={5}
+              />
               <div className="pairing-controls">
                 <input
                   aria-label="Six-digit pairing code"
