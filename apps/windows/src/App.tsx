@@ -166,6 +166,7 @@ export default function App() {
         <section className="pairing-panel">
           <div className="section-heading"><h2>Pair with {selectedServer.serviceName}</h2></div>
           {paired && sessionToken.length > 0 ? (
+            <>
             <div className="paired-state"><span className="paired-dot" /> Paired · secure session active</div>
 <div className="transfer-heading">
   <h3>Available transfers</h3>
