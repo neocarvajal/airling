@@ -20,6 +20,7 @@ struct DiscoveredServer {
     protocol_version: String,
     http_path: String,
     events_path: String,
+    scheme: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -68,7 +69,13 @@ fn pairing_base_url(server: &DiscoveredServer) -> Result<String, String> {
         IpAddr::V6(ip) => format!("[{ip}]"),
     };
 
-    Ok(format!("http://{authority}:{}", server.port))
+    let scheme = match server.scheme.as_str() {
+        "https" => "https",
+        "http" => "http",
+        _ => return Err("The selected device advertises an unsupported transport.".into()),
+    };
+
+    Ok(format!("{scheme}://{authority}:{}", server.port))
 }
 
 #[tauri::command]
@@ -94,6 +101,7 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
                 let version = info.get_property_val_str("protocolVersion");
                 let http_path = info.get_property_val_str("httpPath");
                 let events_path = info.get_property_val_str("eventsPath");
+                let scheme = info.get_property_val_str("scheme").unwrap_or("http");
 
                 if !supports_airling_protocol(version, http_path, events_path) {
                     continue;
@@ -123,6 +131,7 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
                     protocol_version: version.unwrap_or_default().to_string(),
                     http_path: http_path.unwrap_or_default().to_string(),
                     events_path: events_path.unwrap_or_default().to_string(),
+                    scheme: scheme.to_string(),
                 };
 
                 if !discovered.iter().any(|existing: &DiscoveredServer| {
@@ -210,6 +219,7 @@ mod tests {
             protocol_version: "1".into(),
             http_path: "/api/transfers".into(),
             events_path: "/api/events".into(),
+            scheme: "http".into(),
         }
     }
 
@@ -250,6 +260,13 @@ mod tests {
             pairing_base_url(&server("fd00::20")).unwrap(),
             "http://[fd00::20]:4318"
         );
+    }
+
+    #[test]
+    fn builds_https_pairing_url_when_tls_is_advertised() {
+        let mut value = server("192.168.1.20");
+        value.scheme = "https".into();
+        assert_eq!(pairing_base_url(&value).unwrap(), "https://192.168.1.20:4318");
     }
 
     #[test]
