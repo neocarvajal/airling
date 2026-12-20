@@ -30,6 +30,23 @@ struct PairingClaimResponse {
     token_type: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TransferMetadata {
+    id: String,
+    file_name: String,
+    size: u64,
+    sha256: String,
+    created_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TransferListResponse {
+    protocol_version: String,
+    transfers: Vec<TransferMetadata>,
+}
+
 fn supports_airling_protocol(
     version: Option<&str>,
     http_path: Option<&str>,
@@ -206,12 +223,55 @@ async fn claim_pairing(
     Ok(pairing.token)
 }
 
+
+#[tauri::command]
+async fn list_transfers(
+    server: DiscoveredServer,
+    token: String,
+    certificate_pem: String,
+) -> Result<Vec<TransferMetadata>, String> {
+    let base_url = pairing_base_url(&server)?;
+    if !base_url.starts_with("https://") {
+        return Err("Airling transfers require encrypted HTTPS transport.".into());
+    }
+    if token.is_empty() || token.len() > 128 {
+        return Err("The paired session is not valid. Pair this device again.".into());
+    }
+    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
+    let client = Client::builder()
+        .add_root_certificate(certificate)
+        .timeout(Duration::from_secs(15))
+        .build()
+        .map_err(|error| format!("Could not create the transfer client: {error}"))?;
+    let response = client
+        .get(format!("{base_url}/api/transfers"))
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|_| "Could not reach the Airling host. Check the local network connection.".to_string())?;
+    if !response.status().is_success() {
+        return Err(match response.status().as_u16() {
+            401 => "The session expired. Pair this device again.".into(),
+            _ => format!("The host could not list transfers (HTTP {}).", response.status()),
+        });
+    }
+    let listing: TransferListResponse = response
+        .json()
+        .await
+        .map_err(|_| "The host returned an invalid transfer listing.".to_string())?;
+    if listing.protocol_version != PROTOCOL_VERSION {
+        return Err("The host returned an incompatible transfer protocol version.".into());
+    }
+    Ok(listing.transfers)
+}
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             discover_airling_servers,
-            claim_pairing
+            claim_pairing,
+            list_transfers
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Airling desktop application");
