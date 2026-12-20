@@ -27,7 +27,7 @@ AIRLING_TLS_KEY=/secure/path/server-key.pem \
 pnpm --filter @airling/server start
 ```
 
-Use a certificate whose issuing CA is trusted by every client and whose SAN matches the address/hostname clients use. A self-signed certificate is not automatically trusted. Do not disable certificate validation or use an insecure TLS mode. Protect the private key and never commit it to the repository.
+Use a certificate whose issuing CA is trusted by every client and whose Subject Alternative Name (SAN) matches the exact IP address or hostname clients use. For example, if discovery returns 192.168.1.20 and the client connects to that IP, the certificate needs an IP SAN for 192.168.1.20. A DNS SAN for a different hostname is not sufficient. A self-signed certificate is not automatically trusted. Do not disable certificate validation or use an insecure TLS mode. Windows pairing refuses plain HTTP. Protect the private key and never commit it to the repository.
 
 Without both TLS variables, the server falls back to HTTP. HTTP is not encrypted and must only be used on a trusted test network.
 
