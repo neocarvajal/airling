@@ -161,6 +161,9 @@ async fn claim_pairing(server: DiscoveredServer, code: String) -> Result<String,
     }
 
     let base_url = pairing_base_url(&server)?;
+    if !base_url.starts_with("https://") {
+        return Err("This Airling host does not offer encrypted transport. Pairing is blocked by the Windows client.".into());
+    }
     let client = Client::builder()
         .timeout(Duration::from_secs(8))
         .build()
