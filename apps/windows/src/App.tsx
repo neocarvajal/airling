@@ -342,6 +342,7 @@ export default function App() {
      ))}
    </ul>
  )}
+            </>
           ) : (
             <>
               <p>Paste the host certificate PEM obtained directly from the host device, then enter its six-digit one-time code. The certificate is used as an explicit trust anchor; mDNS is not trusted.</p>
