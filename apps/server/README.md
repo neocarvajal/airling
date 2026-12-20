@@ -22,6 +22,8 @@ The server listens on `127.0.0.1:4318` by default. To expose it on a trusted loc
 | `AIRLING_PORT` | `4318` | HTTP port |
 | `AIRLING_STORAGE_DIR` | OS temporary directory + `airling-transfers` | Transfer and index storage |
 | `AIRLING_MAX_FILE_SIZE` | `2147483648` | Maximum file size in bytes |
+| `AIRLING_MDNS` | `true` | Enable mDNS advertisement when bound to a non-loopback interface |
+| `AIRLING_DEVICE_NAME` | `Airling Device` | Name shown during local network discovery |
 
 ## Pairing
 
@@ -53,6 +55,12 @@ The server streams the request to disk, calculates SHA-256 while receiving it, a
 
 `GET /api/transfers/:id` requires a bearer token and streams the file to the client.
 
+## Local network discovery
+
+When the server is bound to a non-loopback interface, it advertises an mDNS service named `_airling._tcp.local`. Devices on the same multicast-enabled LAN can discover the host and port without entering an IP address. The service TXT record includes the protocol version and the HTTP and WebSocket endpoint paths; it does not include pairing codes or bearer tokens.
+
+Set `AIRLING_MDNS=false` to disable advertising, or set `AIRLING_DEVICE_NAME` to choose the visible device name. The default loopback-only server does not advertise itself.
+
 ## Real-time events
 
 Connect to `ws://<host>:4318/api/events` using the WebSocket subprotocols `airling` and `bearer.<token>`. The token is sent during the WebSocket handshake and is not placed in the URL.
@@ -71,7 +79,7 @@ Transfer metadata is stored in `transfers.json` inside the storage directory and
 - No TLS: bearer tokens and file contents are unencrypted on the network.
 - No device revocation UI.
 - Pairing tokens are in-memory and expire on server restart.
-- No mDNS discovery yet.
+- Discovery depends on multicast being available on the local network; some guest Wi-Fi networks isolate devices.
 - No storage quota or transfer expiry policy.
 
 Run tests with `pnpm --filter @airling/server test`.
