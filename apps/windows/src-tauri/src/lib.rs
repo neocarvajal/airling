@@ -155,7 +155,7 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
 }
 
 #[tauri::command]
-async fn claim_pairing(server: DiscoveredServer, code: String) -> Result<String, String> {
+async fn claim_pairing(\n    server: DiscoveredServer,\n    code: String,\n    certificate_pem: String,\n) -> Result<String, String> {
     if !code.chars().all(|character| character.is_ascii_digit()) || code.len() != 6 {
         return Err("Enter the six-digit pairing code shown on the host device.".into());
     }
