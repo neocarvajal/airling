@@ -518,7 +518,7 @@ async fn connect_event_socket(
     let mut request = url.into_client_request()
         .map_err(|_| "Could not create the secure events request.".to_string())?;
     let protocols = format!("airling, bearer.{token}");
-    let protocol_header = HeaderValue::from_str(&protocols)
+    let protocol_header = HeaderValue::from_bytes(protocols.as_bytes())
         .map_err(|_| "The session token cannot be used for WebSocket authentication.".to_string())?;
     request.headers_mut().insert(SEC_WEBSOCKET_PROTOCOL, protocol_header);
     let (socket, _) = connect_async_tls_with_config(
