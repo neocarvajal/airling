@@ -35,6 +35,8 @@ Implementation details and dependencies will be introduced incrementally as each
 - Keep shared contracts typed and versionable.
 - Document tested behavior separately from planned behavior.
 
-## Status
+## Current status
 
-Early development. The initial workspace scaffold is being established; transfer functionality is not implemented yet.
+The workspace foundation, shared protocol types, and first local HTTP streaming server are in place. The server supports upload, SHA-256 verification, and download. Pairing, authentication, encrypted transport, persistent transfer metadata, discovery, and client applications are not implemented yet.
+
+See [apps/server/README.md](apps/server/README.md) for the server API and configuration.
