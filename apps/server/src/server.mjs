@@ -366,6 +366,9 @@ const requestHandler = async (request, response) => {
   }
 };
 
+await mkdir(storageDirectory, { recursive: true });
+await provisionTlsCertificate();
+const transportScheme = tlsCertPath ? "https" : "http";
 const server = tlsCertPath
   ? createHttpsServer({ cert: await readFile(tlsCertPath), key: await readFile(tlsKeyPath), minVersion: "TLSv1.2" }, requestHandler)
   : createServer(requestHandler);
@@ -394,13 +397,6 @@ webSocketServer.on("connection", (socket) => {
   socket.on("close", () => connectedSockets.delete(socket));
   socket.on("error", () => connectedSockets.delete(socket));
 });
-
-await mkdir(storageDirectory, { recursive: true });
-await provisionTlsCertificate();
-const transportScheme = tlsCertPath ? "https" : "http";
-const server = tlsCertPath
-  ? createHttpsServer({ cert: await readFile(tlsCertPath), key: await readFile(tlsKeyPath), minVersion: "TLSv1.2" }, requestHandler)
-  : createServer(requestHandler);
 
 await loadTransfers();
 server.listen(port, host, () => {
