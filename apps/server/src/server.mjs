@@ -3,12 +3,13 @@ import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, rename, rm, stat, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
-import { tmpdir } from "node:os";
+import { tmpdir, networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { WebSocketServer, WebSocket } from "ws";
 import { Bonjour } from "bonjour-service";
+import selfsigned from "selfsigned";
 
 const protocolVersion = "1";
 const tlsCertPath = process.env.AIRLING_TLS_CERT;
@@ -35,7 +36,7 @@ const bonjour = shouldAdvertiseMdns ? new Bonjour({}, (error) => {
   process.stderr.write("Airling mDNS error: " + error.message + "\n");
 }) : null;
 let advertisedService = null;
-const metadataPath = join(storageDirectory, "transfers.json");
+const metadataPath = join(storageDirectory, "transfers.json");\n\nasync function provisionTlsCertificate() {\n  if (tlsCertPath || tlsKeyPath || process.env.AIRLING_TLS_AUTO === "false") return;\n  const isLanHost = host !== "127.0.0.1" && host !== "::1" && host !== "localhost";\n  if (!isLanHost) return;\n\n  const addresses = new Set(["127.0.0.1", "::1"]);\n  for (const entries of Object.values(networkInterfaces())) {\n    for (const entry of entries ?? []) {\n      if (!entry.internal) addresses.add(entry.address.split("%")[0]);\n    }\n  }\n  const altNames = [...addresses].map((address) => ({ type: 7, ip: address }));\n  altNames.push({ type: 2, value: "localhost" });\n  const generated = await selfsigned.generate(\n    [{ name: "commonName", value: "Airling Local Device" }],\n    {\n      keyType: "ec", curve: "P-256", algorithm: "sha256",\n      notAfterDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),\n      extensions: [\n        { name: "basicConstraints", cA: false, critical: true },\n        { name: "keyUsage", digitalSignature: true, keyEncipherment: true, critical: true },\n        { name: "extKeyUsage", serverAuth: true },\n        { name: "subjectAltName", altNames }\n      ]\n    }\n  );\n  const tlsDirectory = join(storageDirectory, "tls");\n  await mkdir(tlsDirectory, { recursive: true, mode: 0o700 });\n  tlsCertPath = join(tlsDirectory, "server-cert.pem");\n  tlsKeyPath = join(tlsDirectory, "server-key.pem");\n  await writeFile(tlsCertPath, generated.cert, { mode: 0o644 });\n  await writeFile(tlsKeyPath, generated.private, { mode: 0o600 });\n  const der = Buffer.from(generated.cert.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\\s/g, ""), "base64");\n  const fingerprint = createHash("sha256").update(der).digest("hex").match(/.{2}/gu).join(":").toUpperCase();\n  process.stdout.write(`Airling TLS certificate: ${tlsCertPath}\\n`);\n  process.stdout.write(`Airling TLS SHA-256 fingerprint: ${fingerprint}\\n`);\n}\n
 
 function sendJson(response, status, body) {
   response.writeHead(status, {
