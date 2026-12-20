@@ -416,7 +416,7 @@ async fn upload_transfer(
     };
     let file_name = path.file_name()
         .and_then(|name| name.to_str())
-        .filter(|name| !name.is_empty() && name.len() <= 255 && !name.chars().any(char::is_control))
+        .filter(|name| !name.is_empty() && name.len() <= 255 && name.is_ascii() && !name.chars().any(char::is_control))
         .ok_or_else(|| "The selected file has an unsupported name.".to_string())?
         .to_string();
     let metadata = tokio::fs::metadata(&path).await
