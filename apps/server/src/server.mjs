@@ -310,10 +310,14 @@ const requestHandler = async (request, response) => {
     });
     else response.destroy(error);
   }
-});
+};
+
+const server = tlsCertPath
+  ? createHttpsServer({ cert: await readFile(tlsCertPath), key: await readFile(tlsKeyPath), minVersion: "TLSv1.2" }, requestHandler)
+  : createServer(requestHandler);
 
 server.on("upgrade", (request, socket, head) => {
-  const url = new URL(request.url ?? "/", "http://" + (request.headers.host ?? "localhost"));
+  const url = new URL(request.url ?? "/", `${transportScheme}://${request.headers.host ?? "localhost"}`);
   if (url.pathname !== "/api/events") {
     socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n"); socket.destroy(); return;
   }
