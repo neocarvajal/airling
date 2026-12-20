@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 interface DiscoveredServer {
@@ -10,6 +11,15 @@ interface DiscoveredServer {
   httpPath: string;
   eventsPath: string;
   scheme: "http" | "https";
+}
+
+type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
+
+interface ServerEvent {
+  type: "connection.ready" | "transfer.created";
+  protocolVersion: string;
+  occurredAt: string;
+  transfer?: TransferMetadata;
 }
 
 interface TransferMetadata {
@@ -31,10 +41,70 @@ export default function App() {
   const [loadingTransfers, setLoadingTransfers] = useState(false);
   const [downloadingTransferId, setDownloadingTransferId] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
   const [scanning, setScanning] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+
+  useEffect(() => {
+    if (!paired || !selectedServer || !sessionToken || !isTauri()) {
+      setConnectionStatus("disconnected");
+      return;
+    }
+
+    let disposed = false;
+    let unlistenEvents: UnlistenFn | undefined;
+    let unlistenStatus: UnlistenFn | undefined;
+
+    async function connectEvents() {
+      try {
+        const [stopEvents, stopStatus] = await Promise.all([
+          listen<ServerEvent>("airling-event", ({ payload }) => {
+            if (payload.protocolVersion !== "1") return;
+            if (payload.type === "transfer.created" && payload.transfer) {
+              setTransfers((current) => [
+                payload.transfer!,
+                ...current.filter((item) => item.id !== payload.transfer!.id),
+              ]);
+            }
+          }),
+          listen<ConnectionStatus>("airling-connection-status", ({ payload }) => {
+            setConnectionStatus(payload);
+          }),
+        ]);
+
+        if (disposed) {
+          stopEvents();
+          stopStatus();
+          return;
+        }
+
+        unlistenEvents = stopEvents;
+        unlistenStatus = stopStatus;
+        await invoke("start_event_listener", {
+          server: selectedServer,
+          token: sessionToken,
+          certificatePem,
+        });
+      } catch (cause) {
+        if (!disposed) {
+          setConnectionStatus("disconnected");
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
+      }
+    }
+
+    void connectEvents();
+
+    return () => {
+      disposed = true;
+      unlistenEvents?.();
+      unlistenStatus?.();
+      void invoke("stop_event_listener").catch(() => undefined);
+    };
+  }, [paired, selectedServer, sessionToken, certificatePem]);
 
   async function discover() {
     if (!isTauri()) {
@@ -208,7 +278,7 @@ export default function App() {
           <div className="section-heading"><h2>Pair with {selectedServer.serviceName}</h2></div>
           {paired && sessionToken.length > 0 ? (
             <>
-            <div className="paired-state"><span className="paired-dot" /> Paired · secure session active</div>
+            <div className="paired-state"><span className="paired-dot" /> Paired · secure session active <span className={`connection-state ${connectionStatus}`}>{connectionStatus}</span></div>
 <div className="transfer-heading">
   <h3>Available transfers</h3>
   <div className="transfer-actions">
