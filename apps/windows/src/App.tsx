@@ -14,7 +14,7 @@ interface DiscoveredServer {
 export default function App() {
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
-  const [pairingCode, setPairingCode] = useState("");
+  const [pairingCode, setPairingCode] = useState("");\n  const [certificatePem, setCertificatePem] = useState("");
   const [paired, setPaired] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -136,7 +136,7 @@ export default function App() {
             <div className="paired-state"><span className="paired-dot" /> Paired and ready for the next step</div>
           ) : (
             <>
-              <p>Enter the six-digit one-time code displayed by the host device.</p>
+              <p>Paste the host certificate PEM obtained directly from the host device, then enter its six-digit one-time code. The certificate is used as an explicit trust anchor; mDNS is not trusted.</p>\n              <textarea\n                aria-label="Host TLS certificate PEM"\n                placeholder="-----BEGIN CERTIFICATE-----"\n                value={certificatePem}\n                onChange={(event) => setCertificatePem(event.target.value)}\n                rows={5}\n              />
               <div className="pairing-controls">
                 <input
                   aria-label="Six-digit pairing code"
@@ -147,7 +147,7 @@ export default function App() {
                   value={pairingCode}
                   onChange={(event) => setPairingCode(event.target.value.replace(/\\D/g, "").slice(0, 6))}
                 />
-                <button className="pair" onClick={claimPairing} disabled={pairing || pairingCode.length !== 6}>
+                <button className="pair" onClick={claimPairing} disabled={pairing || pairingCode.length !== 6 || certificatePem.trim().length === 0}>
                   {pairing ? "Pairing…" : "Pair device"}
                 </button>
               </div>
