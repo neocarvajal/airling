@@ -51,6 +51,7 @@ export interface DiscoveredServer {
   protocolVersion: typeof PROTOCOL_VERSION;
   httpPath: "/api/transfers";
   eventsPath: "/api/events";
+  scheme: "http" | "https";
 }
 
 export interface ConnectionReadyEvent {
