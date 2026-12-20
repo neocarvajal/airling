@@ -62,6 +62,9 @@ test("pairing protects transfers and transfer metadata survives restart", async 
   assert.equal(denied.status, 401);
 
   const token = await pair(baseUrl);
+  const rejectedSocket = new WebSocket("ws://127.0.0.1:" + port + "/api/events", ["airling", "bearer.invalid-token"]);
+  await assert.rejects(once(rejectedSocket, "open"), /401/u);
+
   const socket = new WebSocket("ws://127.0.0.1:" + port + "/api/events", ["airling", "bearer." + token]);
   t.after(() => socket.close());
   const nextEvent = (expectedType) => new Promise((resolve, reject) => {
@@ -75,6 +78,7 @@ test("pairing protects transfers and transfer metadata survives restart", async 
   });
   const readyEventPromise = nextEvent("connection.ready");
   await once(socket, "open");
+  assert.equal(socket.protocol, "airling");
   const readyEvent = await readyEventPromise;
   assert.equal(readyEvent.protocolVersion, "1");
   const createdEventPromise = nextEvent("transfer.created");
