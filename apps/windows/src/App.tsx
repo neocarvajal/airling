@@ -35,7 +35,9 @@ function mergeTransferLists(
   current: TransferMetadata[],
   incoming: TransferMetadata[],
 ): TransferMetadata[] {
-  const merged = new Map(incoming.map((transfer) => [transfer.id, transfer]));
+  const merged = new Map<string, TransferMetadata>(
+    incoming.map((transfer): [string, TransferMetadata] => [transfer.id, transfer]),
+  );
   for (const transfer of current) {
     if (!merged.has(transfer.id)) merged.set(transfer.id, transfer);
   }
