@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { WebSocketServer, WebSocket } from "ws";
 
 const protocolVersion = "1";
 const host = process.env.AIRLING_HOST ?? "127.0.0.1";
@@ -17,6 +18,8 @@ const transfers = new Map();
 const sessions = new Set();
 const pairingCodes = new Map();
 const pairingAttempts = new Map();
+const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+const connectedSockets = new Set();
 const metadataPath = join(storageDirectory, "transfers.json");
 
 function sendJson(response, status, body) {
@@ -143,6 +146,16 @@ async function claimPairing(request, response) {
   sendJson(response, 200, { token, tokenType: "Bearer" });
 }
 
+function publishEvent(type, transfer) {
+  const event = JSON.stringify({
+    type, protocolVersion, occurredAt: new Date().toISOString(),
+    transfer: { id: transfer.id, fileName: transfer.fileName, size: transfer.size, sha256: transfer.sha256, createdAt: transfer.createdAt }
+  });
+  for (const socket of connectedSockets) {
+    if (socket.readyState === WebSocket.OPEN) socket.send(event);
+  }
+}
+
 async function receiveTransfer(request, response) {
   const fileName = safeFileName(request.headers["x-airling-file-name"]);
   const expectedSize = parseSize(request.headers["x-airling-file-size"]);
@@ -201,6 +214,7 @@ async function receiveTransfer(request, response) {
       await rm(finalPath, { force: true });
       throw error;
     }
+    publishEvent("transfer.created", transfer);
     sendJson(response, 201, {
       protocolVersion,
       transfer: {
@@ -281,6 +295,31 @@ const server = createServer(async (request, response) => {
     });
     else response.destroy(error);
   }
+});
+
+server.on("upgrade", (request, socket, head) => {
+  const url = new URL(request.url ?? "/", "http://" + (request.headers.host ?? "localhost"));
+  if (url.pathname !== "/api/events") {
+    socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n"); socket.destroy(); return;
+  }
+  const protocols = (request.headers["sec-websocket-protocol"] ?? "").split(",").map((value) => value.trim());
+  const tokenProtocol = protocols.find((value) => value.startsWith("bearer."));
+  const token = tokenProtocol?.slice(7) ?? "";
+  const authorized = [...sessions].some((session) => {
+    const a = Buffer.from(session); const b = Buffer.from(token);
+    return a.length === b.length && timingSafeEqual(a, b);
+  });
+  if (!authorized || !protocols.includes("airling")) {
+    socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n"); socket.destroy(); return;
+  }
+  webSocketServer.handleUpgrade(request, socket, head, (webSocket) => webSocketServer.emit("connection", webSocket, request));
+});
+
+webSocketServer.on("connection", (socket) => {
+  connectedSockets.add(socket);
+  socket.send(JSON.stringify({ type: "connection.ready", protocolVersion, occurredAt: new Date().toISOString() }));
+  socket.on("close", () => connectedSockets.delete(socket));
+  socket.on("error", () => connectedSockets.delete(socket));
 });
 
 await loadTransfers();
