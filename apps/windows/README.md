@@ -49,4 +49,4 @@ TLS transport is configured on the server with `AIRLING_TLS_CERT` and `AIRLING_T
 
 ## Validation
 
-The server test suite, Windows frontend build, and native Windows Rust tests passed in [GitHub Actions run #9](https://github.com/neocarvajal/airling/actions/runs/50694489638). The new transfer-progress UI and event stream are being validated by the current CI runs. Real Windows-to-host and Windows-to-Android transfers still require manual device testing. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous.
+The server test suite, Windows frontend build, and native Windows Rust tests passed in [GitHub Actions run #16](https://github.com/neocarvajal/airling/actions/runs/50696400869), including compilation of the native transfer-progress event stream. Real Windows-to-host and Windows-to-Android transfers still require manual device testing. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous.
