@@ -119,7 +119,7 @@ export default function App() {
                   <strong>{server.serviceName}</strong>
                   <small>{server.addresses.join(", ") || server.host}:{server.port}</small>
                 </div>
-                <span className="version">v{server.protocolVersion}</span>
+                <span className="version">{server.scheme.toUpperCase()} · v{server.protocolVersion}</span>
                 <button className="select-device" onClick={() => selectServer(server)}>
                   {selectedServer?.serviceName === server.serviceName ? "Selected" : "Select"}
                 </button>
