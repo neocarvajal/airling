@@ -15,6 +15,8 @@ interface DiscoveredServer {
 
 type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
 
+let eventConnectionSequence = 0;
+
 interface ServerEvent {
   type: "connection.ready" | "transfer.created";
   protocolVersion: string;
@@ -71,6 +73,7 @@ export default function App() {
     }
 
     let disposed = false;
+    const connectionId = `windows-${++eventConnectionSequence}`;
     let unlistenEvents: UnlistenFn | undefined;
     let unlistenStatus: UnlistenFn | undefined;
 
@@ -112,8 +115,9 @@ export default function App() {
           server: selectedServer,
           token: sessionToken,
           certificatePem,
+          connectionId,
         });
-        if (disposed) await invoke("stop_event_listener");
+        if (disposed) await invoke("stop_event_listener", { connectionId });
       } catch (cause) {
         if (!disposed) {
           setConnectionStatus("disconnected");
@@ -128,7 +132,7 @@ export default function App() {
       disposed = true;
       unlistenEvents?.();
       unlistenStatus?.();
-      void invoke("stop_event_listener").catch(() => undefined);
+      void invoke("stop_event_listener", { connectionId }).catch(() => undefined);
     };
   }, [paired, selectedServer, sessionToken, certificatePem]);
 
