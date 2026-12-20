@@ -25,12 +25,12 @@ The server listens on `127.0.0.1:4318` by default. To expose it on a trusted loc
 
 ## Pairing
 
-1. The initiating device calls `POST /api/pairing/start`.
+1. The host application calls `POST /api/pairing/start` from the same machine as the server (loopback requests only).
 2. The server returns a six-digit code that expires after two minutes.
 3. The second device sends it to `POST /api/pairing/claim` as JSON: `{"code":"123456"}`.
 4. The response contains a random bearer token. Send it as `Authorization: Bearer <token>` for transfer requests.
 
-Pairing codes are single-use. Tokens are held in memory and become invalid when the server restarts. A production pairing flow still needs attempt throttling and a user-confirmed device identity.
+Pairing codes are single-use and expire after two minutes. Pairing initiation is restricted to the host machine, and claim attempts are limited to five per source address per minute. Tokens are held in memory and become invalid when the server restarts. A production pairing flow still needs a user-confirmed device identity and device revocation.
 
 ## HTTP API
 
