@@ -80,3 +80,30 @@ footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; le
 
 .transfer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .transfer-heading { flex-wrap: wrap; }
+
+
+.connection-state {
+  margin-left: auto;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.connection-state.connected {
+  color: #70d6a1;
+  border-color: rgba(112, 214, 161, 0.35);
+}
+
+.connection-state.connecting,
+.connection-state.reconnecting {
+  color: #e5b96b;
+  border-color: rgba(229, 185, 107, 0.35);
+}
+
+.connection-state.disconnected {
+  color: var(--muted);
+}
