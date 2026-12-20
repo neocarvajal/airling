@@ -6,7 +6,7 @@ Airling is a local-first file transfer experience designed to move files between
 
 The project combines a lightweight transfer service, native device discovery, secure pairing, and a desktop client. Its longer-term direction is gesture-driven interaction: making sending and receiving feel as natural as moving a file from one device to another.
 
-> **Project status:** Active development. The local transfer service and the Windows client foundation are implemented. Android support, gesture recognition, transfer progress feedback, and end-to-end device validation are still in progress. Airling is not yet a production-ready release.
+> **Project status:** Active development. The local transfer service and Windows client foundation are implemented, including live byte-level transfer progress. Android support, gesture recognition, and real device-to-device validation are still in progress. Airling is not yet a production-ready release.
 
 ## What Airling is building
 
@@ -137,7 +137,7 @@ For a custom certificate, configure both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY
 
 ## Validation and known limitations
 
-- The server test suite, Windows frontend build, and native Windows Rust tests all passed in [GitHub Actions run #9](https://github.com/neocarvajal/airling/actions/runs/50694489638). This validates the automated checks, not yet a live Windows-to-Android transfer.
+- The server test suite, Windows frontend build, and native Windows Rust tests passed in [GitHub Actions run #16](https://github.com/neocarvajal/airling/actions/runs/50696400869). This validates the automated checks, not a live Windows-to-host or Windows-to-Android transfer.
 - Live Windows-to-host transfer validation is not yet complete.
 - Android discovery, pairing, and transfer support are not implemented yet.
 - Gesture recognition, synchronized animations, and haptic feedback are planned.
@@ -156,8 +156,8 @@ Airling is being developed in stages:
 1. Establish a secure and reliable local transfer foundation.
 2. Complete the Windows experience and validate real device-to-device transfers.
 3. Build the Android client and complete cross-platform pairing.
-4. Add transfer progress, synchronized feedback, and gesture recognition.
-5. Refine the experience for everyday use.
+4. Add synchronized feedback and gesture recognition.
+5. Refine and validate the complete experience for everyday use.
 
 ---
 
