@@ -63,6 +63,15 @@ export default function App() {
         const [stopEvents, stopStatus] = await Promise.all([
           listen<ServerEvent>("airling-event", ({ payload }) => {
             if (payload.protocolVersion !== "1") return;
+            if (payload.type === "connection.ready") {
+              void invoke<TransferMetadata[]>("list_transfers", {
+                server: selectedServer,
+                token: sessionToken,
+                certificatePem,
+              }).then(setTransfers).catch((cause) => {
+                setError(cause instanceof Error ? cause.message : String(cause));
+              });
+            }
             if (payload.type === "transfer.created" && payload.transfer) {
               setTransfers((current) => [
                 payload.transfer!,
@@ -88,6 +97,7 @@ export default function App() {
           token: sessionToken,
           certificatePem,
         });
+        if (disposed) await invoke("stop_event_listener");
       } catch (cause) {
         if (!disposed) {
           setConnectionStatus("disconnected");
