@@ -61,3 +61,14 @@ footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; le
 .paired-state { display: flex; align-items: center; gap: 10px; padding: 16px 0; color: #a8f0d0; font-size: 13px; }
 .paired-dot { width: 8px; height: 8px; border-radius: 50%; background: #76d8aa; box-shadow: 0 0 12px #76d8aa88; }
 @media (max-width: 520px) { .device { flex-wrap: wrap; } .select-device { margin-left: 54px; } .pairing-controls { flex-direction: column; } }
+
+
+.transfer-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
+.transfer-heading h3 { margin: 0; color: #dce5e9; font-size: 13px; font-weight: 650; }
+.transfer-empty { padding: 14px 0; color: #84919f; font-size: 12px; }
+.transfer-list { padding: 0; margin: 12px 0 0; list-style: none; border-top: 1px solid #29313b; }
+.transfer-item { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid #29313b; }
+.transfer-info { display: grid; flex: 1; min-width: 0; gap: 5px; }
+.transfer-info strong { overflow: hidden; color: #edf2f7; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.transfer-info small, .transfer-hash { color: #84919f; font-size: 10px; }
+.transfer-hash { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
