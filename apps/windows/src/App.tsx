@@ -75,6 +75,7 @@ export default function App() {
 
 
   useEffect(() => {
+    if (!isTauri()) return;
     let disposed = false;
     let unlisten: UnlistenFn | undefined;
     void listen<TransferProgress>("airling-transfer-progress", ({ payload }) => {
