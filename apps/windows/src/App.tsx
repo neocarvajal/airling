@@ -32,6 +32,13 @@ interface TransferMetadata {
   createdAt: string;
 }
 
+interface TransferProgress {
+  direction: "upload" | "download";
+  fileName: string;
+  transferredBytes: number;
+  totalBytes: number;
+}
+
 
 function mergeTransferLists(
   current: TransferMetadata[],
@@ -59,12 +66,30 @@ export default function App() {
   const [loadingTransfers, setLoadingTransfers] = useState(false);
   const [downloadingTransferId, setDownloadingTransferId] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
   const [scanning, setScanning] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    void listen<TransferProgress>("airling-transfer-progress", ({ payload }) => {
+      setTransferProgress(payload);
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    }).catch((cause) => {
+      if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!paired || !selectedServer || !sessionToken || !isTauri()) {
@@ -193,6 +218,7 @@ export default function App() {
   async function downloadTransfer(transfer: TransferMetadata) {
     if (!selectedServer || !sessionToken || !isTauri()) return;
     setDownloadingTransferId(transfer.id);
+    setTransferProgress(null);
     setError("");
     setNotice("");
     try {
@@ -207,12 +233,14 @@ export default function App() {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setDownloadingTransferId("");
+      setTransferProgress(null);
     }
   }
 
   async function uploadTransfer() {
     if (!selectedServer || !sessionToken || !isTauri()) return;
     setUploading(true);
+    setTransferProgress(null);
     setError("");
     setNotice("");
     try {
@@ -227,6 +255,7 @@ export default function App() {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setUploading(false);
+      setTransferProgress(null);
     }
   }
   async function claimPairing() {
@@ -320,6 +349,20 @@ export default function App() {
     </button>
   </div>
 </div>
+ {transferProgress && (
+   <div className="transfer-progress" role="status" aria-live="polite">
+     <div className="transfer-progress-label">
+       <strong>{transferProgress.direction === "upload" ? "Sending" : "Receiving"} {transferProgress.fileName}</strong>
+       <span>{transferProgress.totalBytes > 0 ? Math.min(100, Math.round((transferProgress.transferredBytes / transferProgress.totalBytes) * 100)) : 100}%</span>
+     </div>
+     <progress
+       max={transferProgress.totalBytes || 1}
+       value={Math.min(transferProgress.transferredBytes, transferProgress.totalBytes)}
+       aria-label={`${transferProgress.direction === "upload" ? "Upload" : "Download"} progress`}
+     />
+     <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB of {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
+   </div>
+ )}
  {transfers.length === 0 ? (
    <p className="transfer-empty">{loadingTransfers ? "Loading transfers…" : "No files have been shared yet."}</p>
  ) : (
