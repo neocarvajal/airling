@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { once } from "node:events";
 import test from "node:test";
 import assert from "node:assert/strict";
+import WebSocket from "ws";
 
 async function startServer(storageDirectory, port) {
   const child = spawn(process.execPath, ["src/server.mjs"], {
@@ -61,6 +62,21 @@ test("pairing protects transfers and transfer metadata survives restart", async 
   assert.equal(denied.status, 401);
 
   const token = await pair(baseUrl);
+  const socket = new WebSocket("ws://127.0.0.1:" + port + "/api/events", ["airling", "bearer." + token]);
+  t.after(() => socket.close());
+  const nextEvent = (expectedType) => new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Timed out waiting for " + expectedType)), 3000);
+    const onMessage = (data) => {
+      const event = JSON.parse(data.toString());
+      if (event.type !== expectedType) return;
+      clearTimeout(timeout); socket.off("message", onMessage); resolve(event);
+    };
+    socket.on("message", onMessage); socket.once("error", reject);
+  });
+  await once(socket, "open");
+  const readyEvent = await nextEvent("connection.ready");
+  assert.equal(readyEvent.protocolVersion, "1");
+  const createdEventPromise = nextEvent("transfer.created");
   const headers = {
     authorization: `Bearer ${token}`,
     "content-type": "application/octet-stream",
@@ -74,6 +90,8 @@ test("pairing protects transfers and transfer metadata survives restart", async 
   const result = await upload.json();
   assert.equal(result.transfer.sha256, digest);
   assert.equal(result.transfer.fileName, "sample.txt");
+  const createdEvent = await createdEventPromise;
+  assert.equal(createdEvent.transfer.id, result.transfer.id);
 
   const download = await fetch(`${baseUrl}/api/transfers/${result.transfer.id}`, {
     headers: { authorization: `Bearer ${token}` }
