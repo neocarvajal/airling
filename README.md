@@ -25,13 +25,13 @@ Browser clients cannot rely on a portable API for browsing mDNS, so native platf
 
 The server supports streaming upload/download, SHA-256 verification, host-initiated one-time pairing, bearer authorization, persistent transfer metadata, authenticated WebSocket events, mDNS discovery, and HTTPS/WSS with automatic persistent self-signed certificate provisioning on LAN bindings, or an operator-supplied PEM certificate and private key.
 
-The Windows client has a Tauri/React shell, native mDNS discovery, device selection, and pairing claim over the advertised transport. HTTPS uses normal certificate validation against the Windows trust store; certificate verification is not bypassed. The Windows pairing command refuses hosts advertising plain HTTP.
+The Windows client has a Tauri/React shell, native mDNS discovery, device selection, HTTPS pairing with an explicitly supplied host certificate, and authenticated transfer listing. The bearer token remains in app memory. Certificate and IP/SAN validation are not bypassed.
 
 ## Security and limitations
 
 - LAN server bindings automatically provision a persistent self-signed certificate. Windows pairing requires the certificate PEM obtained directly from the host and pins it for the pairing request. Certificate renewal/rotation UI is not implemented yet.
 - HTTP remains available for isolated development networks and is not encrypted.
-- Android host UI, Android native discovery, file transfer UI, gesture recognition, and end-to-end testing remain pending.
+- Windows upload/download actions, authenticated WebSocket client integration, Android host UI and discovery, gesture recognition, and end-to-end testing remain pending.
 - The Windows client has not yet been built or validated on Windows.
 
 See [server documentation](apps/server/README.md) and [Windows client documentation](apps/windows/README.md).
