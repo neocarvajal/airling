@@ -132,7 +132,7 @@ export default function App() {
       {selectedServer && (
         <section className="pairing-panel">
           <div className="section-heading"><h2>Pair with {selectedServer.serviceName}</h2></div>
-          {paired ? (
+          {paired && sessionToken.length > 0 ? (
             <div className="paired-state"><span className="paired-dot" /> Paired and ready for the next step</div>
           ) : (
             <>
