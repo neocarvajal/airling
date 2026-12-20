@@ -155,7 +155,11 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
 }
 
 #[tauri::command]
-async fn claim_pairing(\n    server: DiscoveredServer,\n    code: String,\n    certificate_pem: String,\n) -> Result<String, String> {
+async fn claim_pairing(
+    server: DiscoveredServer,
+    code: String,
+    certificate_pem: String,
+) -> Result<String, String> {
     if !code.chars().all(|character| character.is_ascii_digit()) || code.len() != 6 {
         return Err("Enter the six-digit pairing code shown on the host device.".into());
     }
@@ -164,7 +168,13 @@ async fn claim_pairing(\n    server: DiscoveredServer,\n    code: String,\n    c
     if !base_url.starts_with("https://") {
         return Err("This Airling host does not offer encrypted transport. Pairing is blocked by the Windows client.".into());
     }
+    if certificate_pem.len() > 32_768 || !certificate_pem.contains("-----BEGIN CERTIFICATE-----") {
+        return Err("Paste the host certificate PEM shown by the Airling server.".into());
+    }
+    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
     let client = Client::builder()
+        .add_root_certificate(certificate)
         .timeout(Duration::from_secs(8))
         .build()
         .map_err(|error| format!("Could not create the pairing client: {error}"))?;
