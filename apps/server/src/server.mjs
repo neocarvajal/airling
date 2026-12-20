@@ -53,7 +53,7 @@ async function provisionTlsCertificate() {
       readFile(tlsKeyPath, "utf8")
     ]);
     if (certificate.includes("-----BEGIN CERTIFICATE-----") && privateKey.includes("-----BEGIN PRIVATE KEY-----")) {
-      const der = Buffer.from(certificate.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\\s/g, ""), "base64");
+      const der = Buffer.from(certificate.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s/g, ""), "base64");
       const fingerprint = createHash("sha256").update(der).digest("hex").match(/.{2}/gu).join(":").toUpperCase();
       process.stdout.write(`Airling TLS certificate: ${tlsCertPath}\n`);
       process.stdout.write(`Airling TLS SHA-256 fingerprint: ${fingerprint}\n`);
