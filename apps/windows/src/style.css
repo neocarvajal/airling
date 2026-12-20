@@ -72,3 +72,8 @@ footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; le
 .transfer-info strong { overflow: hidden; color: #edf2f7; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .transfer-info small, .transfer-hash { color: #84919f; font-size: 10px; }
 .transfer-hash { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+.download-transfer { flex: 0 0 auto; padding: 8px 12px; border: 1px solid #47685a; border-radius: 7px; color: #a8f0d0; background: #1b3029; font: inherit; font-size: 11px; cursor: pointer; }
+.download-transfer:hover:not(:disabled) { background: #284638; }
+.download-transfer:disabled { opacity: .45; cursor: wait; }
+@media (max-width: 520px) { .transfer-item { flex-wrap: wrap; } .transfer-hash { margin-left: auto; } }
