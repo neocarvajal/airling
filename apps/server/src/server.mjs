@@ -25,7 +25,7 @@ const mdnsEnabled = process.env.AIRLING_MDNS !== "false";
 const serviceName = process.env.AIRLING_DEVICE_NAME ?? "Airling Device";
 const shouldAdvertiseMdns = mdnsEnabled && host !== "127.0.0.1" && host !== "::1" && host !== "localhost";
 const bonjour = shouldAdvertiseMdns ? new Bonjour({}, (error) => {
-  process.stderr.write("Airling mDNS error: " + error.message + "\\n");
+  process.stderr.write("Airling mDNS error: " + error.message + "\n");
 }) : null;
 let advertisedService = null;
 const metadataPath = join(storageDirectory, "transfers.json");
