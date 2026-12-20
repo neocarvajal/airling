@@ -85,9 +85,9 @@ footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; le
 .connection-state {
   margin-left: auto;
   padding: 4px 9px;
-  border: 1px solid var(--line);
+  border: 1px solid #39434f;
   border-radius: 999px;
-  color: var(--muted);
+  color: #84919f;
   font-size: 0.68rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -105,5 +105,5 @@ footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; le
 }
 
 .connection-state.disconnected {
-  color: var(--muted);
+  color: #84919f;
 }
