@@ -137,7 +137,7 @@ For a custom certificate, configure both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY
 
 ## Validation and known limitations
 
-- The Windows frontend build has passed in GitHub Actions. Check the [latest CI run](https://github.com/neocarvajal/airling/actions/workflows/ci.yml) for the current status of the server and native Windows test jobs.
+- The server test suite, Windows frontend build, and native Windows Rust tests all passed in [GitHub Actions run #9](https://github.com/neocarvajal/airling/actions/runs/50694489638). This validates the automated checks, not yet a live Windows-to-Android transfer.
 - Live Windows-to-host transfer validation is not yet complete.
 - Android discovery, pairing, and transfer support are not implemented yet.
 - Gesture recognition, synchronized animations, and haptic feedback are planned.
