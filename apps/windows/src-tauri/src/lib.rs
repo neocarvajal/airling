@@ -281,7 +281,8 @@ async fn download_transfer(
         || transfer.id.len() != 36
         || transfer.file_name.is_empty()
         || transfer.file_name.len() > 255
-        || transfer.file_name.contains(['/', '\\\\'])
+        || transfer.file_name.contains('/')
+        || transfer.file_name.contains('\\\\')
         || transfer.file_name.chars().any(char::is_control)
     {
         return Err("The selected transfer contains invalid file metadata.".into());
