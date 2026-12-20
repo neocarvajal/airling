@@ -39,6 +39,20 @@ export interface PairingClaimResponse {
   tokenType: "Bearer";
 }
 
+/**
+ * Platform-neutral result produced by a native mDNS discovery adapter.
+ * Discovery data is untrusted and must never be treated as authorization.
+ */
+export interface DiscoveredServer {
+  serviceName: string;
+  host: string;
+  addresses: string[];
+  port: number;
+  protocolVersion: typeof PROTOCOL_VERSION;
+  httpPath: "/api/transfers";
+  eventsPath: "/api/events";
+}
+
 export interface ConnectionReadyEvent {
   type: "connection.ready";
   protocolVersion: typeof PROTOCOL_VERSION;
