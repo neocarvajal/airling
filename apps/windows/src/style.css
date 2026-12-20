@@ -77,3 +77,6 @@ footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; le
 .download-transfer:hover:not(:disabled) { background: #284638; }
 .download-transfer:disabled { opacity: .45; cursor: wait; }
 @media (max-width: 520px) { .transfer-item { flex-wrap: wrap; } .transfer-hash { margin-left: auto; } }
+
+.transfer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.transfer-heading { flex-wrap: wrap; }
