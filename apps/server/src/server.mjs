@@ -16,6 +16,7 @@ const pairingCodeTtlMs = 2 * 60 * 1000;
 const transfers = new Map();
 const sessions = new Set();
 const pairingCodes = new Map();
+const pairingAttempts = new Map();
 const metadataPath = join(storageDirectory, "transfers.json");
 
 function sendJson(response, status, body) {
@@ -100,6 +101,10 @@ async function readJson(request) {
   }
 }
 
+function isLoopbackAddress(address = "") {
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+}
+
 function startPairing(response) {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   pairingCodes.set(createHash("sha256").update(code).digest("hex"), Date.now() + pairingCodeTtlMs);
@@ -110,6 +115,16 @@ function startPairing(response) {
 }
 
 async function claimPairing(request, response) {
+  const address = request.socket.remoteAddress ?? "unknown";
+  const now = Date.now();
+  const recentAttempts = (pairingAttempts.get(address) ?? []).filter((timestamp) => now - timestamp < 60_000);
+  if (recentAttempts.length >= 5) {
+    sendJson(response, 429, { error: { code: "PAIRING_RATE_LIMITED", message: "Too many pairing attempts. Try again in one minute." } });
+    request.resume();
+    return;
+  }
+  recentAttempts.push(now);
+  pairingAttempts.set(address, recentAttempts);
   const body = await readJson(request);
   if (typeof body.code !== "string" || !/^\d{6}$/u.test(body.code)) {
     sendJson(response, 400, { error: { code: "INVALID_PAIRING_CODE", message: "A six-digit pairing code is required." } });
@@ -215,6 +230,11 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === "POST" && url.pathname === "/api/pairing/start") {
+      if (!isLoopbackAddress(request.socket.remoteAddress)) {
+        sendJson(response, 403, { error: { code: "PAIRING_HOST_ONLY", message: "Pairing must be initiated from the host device." } });
+        request.resume();
+        return;
+      }
       startPairing(response);
       return;
     }
