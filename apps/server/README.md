@@ -16,7 +16,11 @@ The server listens on `127.0.0.1:4318` by default. To expose it on a trusted loc
 
 ## Transport encryption
 
-TLS is enabled when both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY` point to a PEM certificate and private key. The server then uses HTTPS/WSS and advertises `scheme=https` through mDNS. TLS 1.2 is the minimum.
+When the server binds to a LAN interface (for example, `AIRLING_HOST=0.0.0.0`), Airling automatically creates and persists a self-signed TLS certificate and private key under `<AIRLING_STORAGE_DIR>/tls/`. The server then uses HTTPS/WSS and advertises `scheme=https` through mDNS. TLS 1.2 is the minimum. The certificate includes the host's active network IP addresses as IP SANs and is reused on restart.
+
+The startup log prints the certificate path and SHA-256 fingerprint. Transfer `server-cert.pem` to the Windows device through a trusted out-of-band channel. In the Windows pairing screen, paste the PEM contents; Windows then trusts that exact certificate for the pairing request and still verifies the certificate's SAN against the discovered IP. Never send the private key. The self-signed certificate is not trusted merely because mDNS advertises the device.
+
+To disable automatic TLS provisioning for a LAN development server, set `AIRLING_TLS_AUTO=false`. To supply an existing certificate, set both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`.
 
 Example (paths are illustrative):
 
@@ -43,6 +47,7 @@ Without both TLS variables, the server falls back to HTTP. HTTP is not encrypted
 | `AIRLING_DEVICE_NAME` | `Airling Device` | Visible device name |
 | `AIRLING_TLS_CERT` | unset | PEM certificate path |
 | `AIRLING_TLS_KEY` | unset | PEM private key path |
+| `AIRLING_TLS_AUTO` | `true` on LAN bindings | Automatically provision a persistent self-signed certificate; set `false` to disable |
 
 ## Pairing
 
