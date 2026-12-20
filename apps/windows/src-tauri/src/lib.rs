@@ -285,6 +285,7 @@ async fn list_transfers(
 
 #[tauri::command]
 async fn download_transfer(
+    app: AppHandle,
     server: DiscoveredServer,
     transfer: TransferMetadata,
     token: String,
@@ -359,6 +360,7 @@ async fn download_transfer(
     let mut response = response;
     let mut hasher = Sha256::new();
     let mut received: u64 = 0;
+    emit_transfer_progress(&app, "download", &transfer.file_name, 0, transfer.size);
 
     let result: Result<(), String> = async {
         while let Some(chunk) = response.chunk().await
@@ -368,6 +370,7 @@ async fn download_transfer(
                 return Err("The downloaded file exceeded its declared size.".into());
             }
             hasher.update(&chunk);
+            emit_transfer_progress(&app, "download", &transfer.file_name, received, transfer.size);
             output.write_all(&chunk)
                 .map_err(|_| "Could not write the downloaded file to disk.".to_string())?;
         }
@@ -397,6 +400,7 @@ async fn download_transfer(
 
 #[tauri::command]
 async fn upload_transfer(
+    app: AppHandle,
     server: DiscoveredServer,
     token: String,
     certificate_pem: String,
@@ -449,7 +453,17 @@ async fn upload_transfer(
         .map_err(|error| format!("Could not create the upload client: {error}"))?;
     let file = tokio::fs::File::open(&path).await
         .map_err(|_| "Could not reopen the selected file for upload.".to_string())?;
-    let stream = ReaderStream::new(file);
+    let progress_app = app.clone();
+    let progress_file_name = file_name.clone();
+    let mut uploaded: u64 = 0;
+    emit_transfer_progress(&app, "upload", &file_name, 0, expected_size);
+    let stream = ReaderStream::new(file).map(move |chunk| {
+        if let Ok(bytes) = &chunk {
+            uploaded = uploaded.saturating_add(bytes.len() as u64);
+            emit_transfer_progress(&progress_app, "upload", &progress_file_name, uploaded, expected_size);
+        }
+        chunk
+    });
     let response = client
         .post(format!("{base_url}/api/transfers"))
         .bearer_auth(token)
@@ -489,6 +503,15 @@ async fn upload_transfer(
 struct WebSocketTaskState {
     task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     connection_id: Mutex<Option<String>>,
+}
+
+fn emit_transfer_progress(app: &AppHandle, direction: &str, file_name: &str, transferred: u64, total: u64) {
+    let _ = app.emit("airling-transfer-progress", serde_json::json!({
+        "direction": direction,
+        "fileName": file_name,
+        "transferredBytes": transferred,
+        "totalBytes": total
+    }));
 }
 
 fn emit_connection_status(app: &AppHandle, status: &str) {
