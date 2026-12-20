@@ -539,12 +539,12 @@ async fn run_event_listener(
     certificate_pem: String,
 ) {
     let mut retry_delay = Duration::from_secs(1);
-    let mut has_connected = false;
+    let mut has_attempted = false;
     loop {
-        emit_connection_status(&app, if has_connected { "reconnecting" } else { "connecting" });
+        emit_connection_status(&app, if has_attempted { "reconnecting" } else { "connecting" });
+        has_attempted = true;
         match connect_event_socket(&server, &token, &certificate_pem).await {
             Ok(socket) => {
-                has_connected = true;
                 let connected_at = Instant::now();
                 emit_connection_status(&app, "connected");
                 let (mut writer, mut reader) = socket.split();
