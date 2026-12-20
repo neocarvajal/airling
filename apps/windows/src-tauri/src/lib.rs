@@ -63,7 +63,12 @@ fn pairing_base_url(server: &DiscoveredServer) -> Result<String, String> {
         .find(|address| is_local_address(*address))
         .ok_or_else(|| "The selected device has no valid private network address.".to_string())?;
 
-    Ok(format!("http://{address}:{}", server.port))
+    let authority = match address {
+        IpAddr::V4(ip) => ip.to_string(),
+        IpAddr::V6(ip) => format!("[{ip}]"),
+    };
+
+    Ok(format!("http://{authority}:{}", server.port))
 }
 
 #[tauri::command]
@@ -237,6 +242,14 @@ mod tests {
         assert!(!is_local_address(IpAddr::from_str("8.8.8.8").unwrap()));
         assert!(!is_local_address(IpAddr::from_str("2606:4700:4700::1111").unwrap()));
         assert!(pairing_base_url(&server("8.8.8.8")).is_err());
+    }
+
+    #[test]
+    fn builds_pairing_url_from_valid_ipv6_address() {
+        assert_eq!(
+            pairing_base_url(&server("fd00::20")).unwrap(),
+            "http://[fd00::20]:4318"
+        );
     }
 
     #[test]
