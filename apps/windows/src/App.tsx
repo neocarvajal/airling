@@ -30,6 +30,20 @@ interface TransferMetadata {
   createdAt: string;
 }
 
+
+function mergeTransferLists(
+  current: TransferMetadata[],
+  incoming: TransferMetadata[],
+): TransferMetadata[] {
+  const merged = new Map(incoming.map((transfer) => [transfer.id, transfer]));
+  for (const transfer of current) {
+    if (!merged.has(transfer.id)) merged.set(transfer.id, transfer);
+  }
+  return [...merged.values()].sort(
+    (left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt),
+  );
+}
+
 export default function App() {
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
@@ -68,7 +82,7 @@ export default function App() {
                 server: selectedServer,
                 token: sessionToken,
                 certificatePem,
-              }).then(setTransfers).catch((cause) => {
+              }).then((items) => setTransfers((current) => mergeTransferLists(current, items))).catch((cause) => {
                 setError(cause instanceof Error ? cause.message : String(cause));
               });
             }
@@ -163,7 +177,7 @@ export default function App() {
         token,
         certificatePem,
       });
-      setTransfers(items);
+      setTransfers((current) => mergeTransferLists(current, items));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
