@@ -8,7 +8,7 @@ The Windows client is a Tauri 2 application with a React frontend and Rust nativ
 - Protocol TXT validation and device selection.
 - Six-digit pairing claim through native Rust HTTPS.
 - Authenticated transfer listing through the native Rust client.
-- Streaming upload and download through native file dialogs, with SHA-256 verification.
+- Streaming upload and download through native file dialogs, with live byte-level progress and SHA-256 verification.
 - Explicit host-certificate trust for pairing and subsequent API requests; certificate hostname/IP validation remains enabled.
 - Session bearer token held in React memory only.
 - Authenticated WSS client using the `airling` and `bearer.<token>` subprotocols.
@@ -41,7 +41,7 @@ The Windows pairing command refuses HTTP-advertised hosts. HTTPS is required for
 4. The client claims the code over HTTPS using the explicitly supplied host certificate.
 5. The returned bearer token remains in app memory. The client then requests the authenticated transfer listing over HTTPS and displays file names, sizes, timestamps, and abbreviated SHA-256 values.
 
-The Windows client can send a selected file through a native open dialog. It calculates SHA-256 in a bounded-memory pass, then streams the file to the host with declared size and checksum metadata; the server verifies both before accepting it. The client can also download through a native save dialog, streaming to a temporary file and verifying size and SHA-256 before finalizing the destination. The Windows client also opens an authenticated WSS connection after pairing. It listens for `connection.ready` and `transfer.created`, updates the transfer list in real time, and refreshes the listing after reconnecting. Connection status is shown in the paired-device panel. The WebSocket implementation has not yet been compiled or exercised against a live host.
+The Windows client can send a selected file through a native open dialog. It calculates SHA-256 in a bounded-memory pass, then streams the file to the host with declared size and checksum metadata; the server verifies both before accepting it. The client can also download through a native save dialog, streaming to a temporary file and verifying size and SHA-256 before finalizing the destination. The Windows client also opens an authenticated WSS connection after pairing. It listens for `connection.ready` and `transfer.created`, updates the transfer list in real time, and refreshes the listing after reconnecting. Connection status is shown in the paired-device panel. Native Windows and frontend CI builds pass; live host connectivity still requires manual device testing.
 
 ## Security status
 
@@ -49,4 +49,4 @@ TLS transport is configured on the server with `AIRLING_TLS_CERT` and `AIRLING_T
 
 ## Validation
 
-Native tests have been added but not executed. The Windows app has not been built or tested on a Windows machine. Streaming upload/download, checksum verification, and authenticated WebSocket reconnection are implemented but remain unvalidated on a real Windows host. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous.
+The server test suite, Windows frontend build, and native Windows Rust tests passed in [GitHub Actions run #9](https://github.com/neocarvajal/airling/actions/runs/50694489638). The new transfer-progress UI and event stream are being validated by the current CI runs. Real Windows-to-host and Windows-to-Android transfers still require manual device testing. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous.
