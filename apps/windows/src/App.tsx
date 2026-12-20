@@ -12,6 +12,14 @@ interface DiscoveredServer {
   scheme: "http" | "https";
 }
 
+interface TransferMetadata {
+  id: string;
+  fileName: string;
+  size: number;
+  sha256: string;
+  createdAt: string;
+}
+
 export default function App() {
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
@@ -19,6 +27,8 @@ export default function App() {
   const [certificatePem, setCertificatePem] = useState("");
   const [paired, setPaired] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
+  const [transfers, setTransfers] = useState<TransferMetadata[]>([]);
+  const [loadingTransfers, setLoadingTransfers] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
@@ -56,10 +66,28 @@ export default function App() {
     setCertificatePem("");
     setPaired(false);
     setSessionToken("");
+    setTransfers([]);
     setError("");
     setNotice("");
   }
 
+  async function refreshTransfers(token = sessionToken) {
+    if (!selectedServer || !token || !isTauri()) return;
+    setLoadingTransfers(true);
+    setError("");
+    try {
+      const items = await invoke<TransferMetadata[]>("list_transfers", {
+        server: selectedServer,
+        token,
+        certificatePem,
+      });
+      setTransfers(items);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setLoadingTransfers(false);
+    }
+  }
   async function claimPairing() {
     if (!selectedServer || pairingCode.length !== 6 || !isTauri()) return;
 
@@ -74,6 +102,7 @@ export default function App() {
       });
       setSessionToken(token);
       setPaired(true);
+      await refreshTransfers(token);
       setPairingCode("");
       setNotice("This device is paired. Your session token stays in memory for this app session.");
     } catch (cause) {
@@ -137,7 +166,28 @@ export default function App() {
         <section className="pairing-panel">
           <div className="section-heading"><h2>Pair with {selectedServer.serviceName}</h2></div>
           {paired && sessionToken.length > 0 ? (
-            <div className="paired-state"><span className="paired-dot" /> Paired and ready for the next step</div>
+            <div className="paired-state"><span className="paired-dot" /> Paired · secure session active</div>
+<div className="transfer-heading">
+  <h3>Available transfers</h3>
+  <button className="select-device" onClick={() => refreshTransfers()} disabled={loadingTransfers}>
+    {loadingTransfers ? "Refreshing…" : "Refresh"}
+  </button>
+</div>
+ {transfers.length === 0 ? (
+   <p className="transfer-empty">{loadingTransfers ? "Loading transfers…" : "No files have been shared yet."}</p>
+ ) : (
+   <ul className="transfer-list">
+     {transfers.map((transfer) => (
+       <li key={transfer.id} className="transfer-item">
+         <div className="transfer-info">
+           <strong>{transfer.fileName}</strong>
+           <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
+         </div>
+         <span className="transfer-hash" title={transfer.sha256}>{transfer.sha256.slice(0, 12)}</span>
+       </li>
+     ))}
+   </ul>
+ )}
           ) : (
             <>
               <p>Paste the host certificate PEM obtained directly from the host device, then enter its six-digit one-time code. The certificate is used as an explicit trust anchor; mDNS is not trusted.</p>
