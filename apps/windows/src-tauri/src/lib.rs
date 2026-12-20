@@ -1,5 +1,7 @@
 use mdns_sd::{ServiceDaemon, ServiceEvent};
-use serde::Serialize;
+use reqwest::Client;
+use serde::{Deserialize, Serialize};
+use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
 const SERVICE_TYPE: &str = "_airling._tcp.local.";
@@ -8,7 +10,7 @@ const HTTP_PATH: &str = "/api/transfers";
 const EVENTS_PATH: &str = "/api/events";
 const MAX_DISCOVERY_TIMEOUT_MS: u64 = 10_000;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DiscoveredServer {
     service_name: String,
@@ -20,6 +22,13 @@ struct DiscoveredServer {
     events_path: String,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PairingClaimResponse {
+    token: String,
+    token_type: String,
+}
+
 fn supports_airling_protocol(
     version: Option<&str>,
     http_path: Option<&str>,
@@ -28,6 +37,33 @@ fn supports_airling_protocol(
     version == Some(PROTOCOL_VERSION)
         && http_path == Some(HTTP_PATH)
         && events_path == Some(EVENTS_PATH)
+}
+
+fn is_local_address(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(ip) => ip.is_private() || ip.is_loopback() || ip.is_link_local(),
+        IpAddr::V6(ip) => {
+            ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local()
+        }
+    }
+}
+
+fn pairing_base_url(server: &DiscoveredServer) -> Result<String, String> {
+    if server.protocol_version != PROTOCOL_VERSION
+        || server.http_path != HTTP_PATH
+        || server.port == 0
+    {
+        return Err("The selected device advertises an incompatible Airling service.".into());
+    }
+
+    let address = server
+        .addresses
+        .iter()
+        .filter_map(|value| value.parse::<IpAddr>().ok())
+        .find(|address| is_local_address(*address))
+        .ok_or_else(|| "The selected device has no valid private network address.".to_string())?;
+
+    Ok(format!("http://{address}:{}", server.port))
 }
 
 #[tauri::command]
@@ -104,17 +140,73 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
     Ok(discovered)
 }
 
+#[tauri::command]
+async fn claim_pairing(server: DiscoveredServer, code: String) -> Result<String, String> {
+    if !code.chars().all(|character| character.is_ascii_digit()) || code.len() != 6 {
+        return Err("Enter the six-digit pairing code shown on the host device.".into());
+    }
+
+    let base_url = pairing_base_url(&server)?;
+    let client = Client::builder()
+        .timeout(Duration::from_secs(8))
+        .build()
+        .map_err(|error| format!("Could not create the pairing client: {error}"))?;
+
+    let response = client
+        .post(format!("{base_url}/api/pairing/claim"))
+        .json(&serde_json::json!({ "code": code }))
+        .send()
+        .await
+        .map_err(|_| "Could not reach the selected device. Check that both devices are on the same network.".to_string())?;
+
+    if !response.status().is_success() {
+        return Err(match response.status().as_u16() {
+            401 => "The pairing code is invalid or has expired.".into(),
+            429 => "Too many attempts. Wait one minute before trying again.".into(),
+            _ => format!("The host rejected pairing (HTTP {}).", response.status()),
+        });
+    }
+
+    let pairing: PairingClaimResponse = response
+        .json()
+        .await
+        .map_err(|_| "The host returned an invalid pairing response.".to_string())?;
+
+    if pairing.token.is_empty() || pairing.token_type != "Bearer" {
+        return Err("The host returned an unsupported authentication response.".into());
+    }
+
+    Ok(pairing.token)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![discover_airling_servers])
+        .invoke_handler(tauri::generate_handler![
+            discover_airling_servers,
+            claim_pairing
+        ])
         .run(tauri::generate_context!())
         .expect("failed to run Airling desktop application");
 }
 
 #[cfg(test)]
 mod tests {
-    use super::supports_airling_protocol;
+    use super::{is_local_address, pairing_base_url, supports_airling_protocol, DiscoveredServer};
+    use std::net::IpAddr;
+    use std::str::FromStr;
+
+    fn server(address: &str) -> DiscoveredServer {
+        DiscoveredServer {
+            service_name: "Airling Device".into(),
+            host: "airling.local".into(),
+            addresses: vec![address.into()],
+            port: 4318,
+            protocol_version: "1".into(),
+            http_path: "/api/transfers".into(),
+            events_path: "/api/events".into(),
+        }
+    }
 
     #[test]
     fn accepts_only_the_supported_airling_service_contract() {
@@ -127,25 +219,31 @@ mod tests {
 
     #[test]
     fn rejects_services_with_missing_or_incompatible_metadata() {
-        assert!(!supports_airling_protocol(
-            None,
-            Some("/api/transfers"),
-            Some("/api/events"),
-        ));
-        assert!(!supports_airling_protocol(
-            Some("2"),
-            Some("/api/transfers"),
-            Some("/api/events"),
-        ));
-        assert!(!supports_airling_protocol(
-            Some("1"),
-            Some("/"),
-            Some("/api/events"),
-        ));
-        assert!(!supports_airling_protocol(
-            Some("1"),
-            Some("/api/transfers"),
-            None,
-        ));
+        assert!(!supports_airling_protocol(None, Some("/api/transfers"), Some("/api/events")));
+        assert!(!supports_airling_protocol(Some("2"), Some("/api/transfers"), Some("/api/events")));
+        assert!(!supports_airling_protocol(Some("1"), Some("/"), Some("/api/events")));
+        assert!(!supports_airling_protocol(Some("1"), Some("/api/transfers"), None));
+    }
+
+    #[test]
+    fn accepts_private_ipv4_and_unique_local_ipv6_addresses() {
+        assert!(is_local_address(IpAddr::from_str("192.168.1.20").unwrap()));
+        assert!(is_local_address(IpAddr::from_str("10.0.0.4").unwrap()));
+        assert!(is_local_address(IpAddr::from_str("fd00::20").unwrap()));
+    }
+
+    #[test]
+    fn rejects_public_addresses_for_pairing_requests() {
+        assert!(!is_local_address(IpAddr::from_str("8.8.8.8").unwrap()));
+        assert!(!is_local_address(IpAddr::from_str("2606:4700:4700::1111").unwrap()));
+        assert!(pairing_base_url(&server("8.8.8.8")).is_err());
+    }
+
+    #[test]
+    fn builds_pairing_url_from_valid_local_address() {
+        assert_eq!(
+            pairing_base_url(&server("192.168.1.20")).unwrap(),
+            "http://192.168.1.20:4318"
+        );
     }
 }
