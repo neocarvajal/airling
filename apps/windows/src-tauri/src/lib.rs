@@ -20,6 +20,16 @@ struct DiscoveredServer {
     events_path: String,
 }
 
+fn supports_airling_protocol(
+    version: Option<&str>,
+    http_path: Option<&str>,
+    events_path: Option<&str>,
+) -> bool {
+    version == Some(PROTOCOL_VERSION)
+        && http_path == Some(HTTP_PATH)
+        && events_path == Some(EVENTS_PATH)
+}
+
 #[tauri::command]
 fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredServer>, String> {
     let timeout = timeout_ms
@@ -44,10 +54,7 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
                 let http_path = info.get_property_val_str("httpPath");
                 let events_path = info.get_property_val_str("eventsPath");
 
-                if version != Some(PROTOCOL_VERSION)
-                    || http_path != Some(HTTP_PATH)
-                    || events_path != Some(EVENTS_PATH)
-                {
+                if !supports_airling_protocol(version, http_path, events_path) {
                     continue;
                 }
 
@@ -103,4 +110,42 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![discover_airling_servers])
         .run(tauri::generate_context!())
         .expect("failed to run Airling desktop application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::supports_airling_protocol;
+
+    #[test]
+    fn accepts_only_the_supported_airling_service_contract() {
+        assert!(supports_airling_protocol(
+            Some("1"),
+            Some("/api/transfers"),
+            Some("/api/events"),
+        ));
+    }
+
+    #[test]
+    fn rejects_services_with_missing_or_incompatible_metadata() {
+        assert!(!supports_airling_protocol(
+            None,
+            Some("/api/transfers"),
+            Some("/api/events"),
+        ));
+        assert!(!supports_airling_protocol(
+            Some("2"),
+            Some("/api/transfers"),
+            Some("/api/events"),
+        ));
+        assert!(!supports_airling_protocol(
+            Some("1"),
+            Some("/"),
+            Some("/api/events"),
+        ));
+        assert!(!supports_airling_protocol(
+            Some("1"),
+            Some("/api/transfers"),
+            None,
+        ));
+    }
 }
