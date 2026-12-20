@@ -19,10 +19,12 @@ The goal is to make nearby file sharing feel direct and intuitive while keeping 
 
 The repository is organized as a pnpm workspace:
 
-- **Desktop client** — Windows-facing interface and gesture input.
-- **Local server** — device discovery, pairing, transfer orchestration, and local file streaming.
-- **Mobile client** — Android-facing receiving and sending experience.
+- **Desktop client** — Windows-facing interface, native network discovery, and gesture input.
+- **Local server** — mDNS advertisement, pairing, transfer orchestration, authenticated realtime events, and local file streaming.
+- **Mobile client** — Android-facing experience with native network discovery and file transfer.
 - **Shared package** — protocol types and contracts used across clients and server.
+
+Browser-based clients cannot rely on a portable standard API for browsing mDNS services. Windows and Android discovery will therefore be implemented through native platform adapters, with QR/manual connection details retained as a fallback.
 
 Implementation details and dependencies will be introduced incrementally as each milestone is validated.
 
@@ -31,12 +33,15 @@ Implementation details and dependencies will be introduced incrementally as each
 - Local-first: file contents should remain on the local network.
 - Stream large files; do not load entire transfers into memory.
 - Make pairing and transfer authorization explicit.
+- Treat discovery results as untrusted; discovery does not authenticate a device.
 - Verify file integrity and handle interrupted transfers safely.
 - Keep shared contracts typed and versionable.
 - Document tested behavior separately from planned behavior.
 
 ## Current status
 
-The workspace foundation, shared protocol types, and first local HTTP streaming server are in place. The server supports upload, SHA-256 verification, and download. Pairing, authentication, encrypted transport, persistent transfer metadata, discovery, and client applications are not implemented yet.
+The workspace foundation and shared protocol are in place. The local server supports streaming uploads and downloads, SHA-256 verification, host-initiated one-time pairing, bearer-token authorization, persistent transfer metadata, authenticated WebSocket events, and optional mDNS service advertisement.
+
+The shared protocol now defines the platform-neutral shape of a discovered server. Native Windows and Android discovery adapters, client applications, encrypted transport, and end-to-end device testing remain pending.
 
 See [apps/server/README.md](apps/server/README.md) for the server API and configuration.
