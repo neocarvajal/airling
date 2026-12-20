@@ -343,7 +343,7 @@ webSocketServer.on("connection", (socket) => {
 
 await loadTransfers();
 server.listen(port, host, () => {
-  process.stdout.write(`Airling server listening on http://${host}:${port}\n`);
+  process.stdout.write(`Airling server listening on ${transportScheme}://${host}:${port}\n`);
   if (bonjour) {
     advertisedService = bonjour.publish({
       name: serviceName, type: "airling", protocol: "tcp", port,
