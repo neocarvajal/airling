@@ -1,6 +1,6 @@
 # Airling Local Server
 
-The local server provides an HTTP streaming transport, one-time device pairing, authenticated WebSocket events, and a persistent transfer index. The HTTP server uses Node.js built-ins; WebSocket support is provided by the `ws` package.
+The local server provides streaming file transfer, one-time pairing, authenticated WebSocket events, persistent transfer metadata, and optional mDNS advertisement.
 
 ## Requirements
 
@@ -12,74 +12,67 @@ The local server provides an HTTP streaming transport, one-time device pairing, 
 pnpm --filter @airling/server start
 ```
 
-The server listens on `127.0.0.1:4318` by default. To expose it on a trusted local network, set `AIRLING_HOST=0.0.0.0`. Pairing tokens are bearer credentials. HTTP traffic is not encrypted in this milestone, so do not use this over untrusted networks.
+The server listens on `127.0.0.1:4318` by default. To expose it on a trusted local network, set `AIRLING_HOST=0.0.0.0`.
+
+## Transport encryption
+
+TLS is enabled when both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY` point to a PEM certificate and private key. The server then uses HTTPS/WSS and advertises `scheme=https` through mDNS. TLS 1.2 is the minimum.
+
+Example (paths are illustrative):
+
+```sh
+AIRLING_HOST=0.0.0.0 \
+AIRLING_TLS_CERT=/secure/path/server-cert.pem \
+AIRLING_TLS_KEY=/secure/path/server-key.pem \
+pnpm --filter @airling/server start
+```
+
+Use a certificate whose issuing CA is trusted by every client and whose SAN matches the address/hostname clients use. A self-signed certificate is not automatically trusted. Do not disable certificate validation or use an insecure TLS mode. Protect the private key and never commit it to the repository.
+
+Without both TLS variables, the server falls back to HTTP. HTTP is not encrypted and must only be used on a trusted test network.
 
 ## Configuration
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `AIRLING_HOST` | `127.0.0.1` | Interface to bind |
-| `AIRLING_PORT` | `4318` | HTTP port |
-| `AIRLING_STORAGE_DIR` | OS temporary directory + `airling-transfers` | Transfer and index storage |
+| `AIRLING_PORT` | `4318` | Server port |
+| `AIRLING_STORAGE_DIR` | OS temporary directory + `airling-transfers` | Transfer storage |
 | `AIRLING_MAX_FILE_SIZE` | `2147483648` | Maximum file size in bytes |
-| `AIRLING_MDNS` | `true` | Enable mDNS advertisement when bound to a non-loopback interface |
-| `AIRLING_DEVICE_NAME` | `Airling Device` | Name shown during local network discovery |
+| `AIRLING_MDNS` | `true` | Enable mDNS on non-loopback bindings |
+| `AIRLING_DEVICE_NAME` | `Airling Device` | Visible device name |
+| `AIRLING_TLS_CERT` | unset | PEM certificate path |
+| `AIRLING_TLS_KEY` | unset | PEM private key path |
 
 ## Pairing
 
-1. The host application calls `POST /api/pairing/start` from the same machine as the server (loopback requests only).
-2. The server returns a six-digit code that expires after two minutes.
-3. The second device sends it to `POST /api/pairing/claim` as JSON: `{"code":"123456"}`.
-4. The response contains a random bearer token. Send it as `Authorization: Bearer <token>` for transfer requests.
+1. The host invokes `POST /api/pairing/start` locally (loopback only).
+2. The server returns a six-digit code valid for two minutes.
+3. The client sends it to `POST /api/pairing/claim`.
+4. The response contains a random bearer token.
 
-Pairing codes are single-use and expire after two minutes. Pairing initiation is restricted to the host machine, and claim attempts are limited to five per source address per minute. Tokens are held in memory and become invalid when the server restarts. A production pairing flow still needs a user-confirmed device identity and device revocation.
+Codes are single-use; claim attempts are limited to five per source IP per minute. Tokens are in-memory and expire when the server restarts.
 
-## HTTP API
+## API
 
-### Health
+- `GET /health`: server status and protocol version.
+- `POST /api/pairing/start`: host-only pairing initiation.
+- `POST /api/pairing/claim`: one-time code claim.
+- `POST /api/transfers`: authenticated streaming upload with size and SHA-256 validation.
+- `GET /api/transfers/:id`: authenticated streaming download.
+- `/api/events`: authenticated WebSocket events; use `wss://` when TLS is enabled.
 
-`GET /health` returns the server status and protocol version. It does not require authentication.
+Upload requests include `x-airling-file-name`, `x-airling-file-size`, and `x-airling-sha256` headers.
 
-### Upload
+## Discovery
 
-`POST /api/transfers` requires a bearer token. Send raw file bytes as the request body with:
+The server advertises `_airling._tcp.local` on non-loopback bindings. TXT metadata includes protocol version, transport scheme, and API paths. Discovery is not authentication; clients must still validate the server's TLS certificate and pair.
 
-- `x-airling-file-name`: file name (1–255 characters; path separators are rejected)
-- `x-airling-file-size`: expected byte count
-- `x-airling-sha256`: expected SHA-256 hex digest
-- `content-length`: recommended; when present it must match the declared size
+## Limitations
 
-The server streams the request to disk, calculates SHA-256 while receiving it, and only publishes the transfer after size and digest verification.
+- No certificate provisioning or rotation workflow yet.
+- The Windows client uses the operating system's trusted certificate roots; locally self-signed certificates need an explicit trusted CA installation.
+- WebSocket client integration and Android native discovery are pending.
+- No device revocation UI, storage quota, or transfer expiry policy.
 
-### Download
-
-`GET /api/transfers/:id` requires a bearer token and streams the file to the client.
-
-## Local network discovery
-
-When the server is bound to a non-loopback interface, it advertises an mDNS service named `_airling._tcp.local`. Devices on the same multicast-enabled LAN can discover the host and port without entering an IP address. The service TXT record includes the protocol version and the HTTP and WebSocket endpoint paths; it does not include pairing codes or bearer tokens.
-
-Set `AIRLING_MDNS=false` to disable advertising, or set `AIRLING_DEVICE_NAME` to choose the visible device name. The default loopback-only server does not advertise itself.
-
-## Real-time events
-
-Connect to `ws://<host>:4318/api/events` using the WebSocket subprotocols `airling` and `bearer.<token>`. The token is sent during the WebSocket handshake and is not placed in the URL.
-
-The server emits JSON events:
-
-- `connection.ready` when the authenticated socket is accepted.
-- `transfer.created` after an upload has passed size and SHA-256 checks and its metadata has been persisted.
-
-The shared TypeScript package defines the `ServerEvent` union. The WebSocket connection is currently server-to-client; no client commands are accepted over it.
-
-## Persistence and limitations
-
-Transfer metadata is stored in `transfers.json` inside the storage directory and reloaded on startup. The file content and index are kept separate; incomplete uploads are not registered. Orphaned files and old transfers are not automatically removed yet.
-
-- No TLS: bearer tokens and file contents are unencrypted on the network.
-- No device revocation UI.
-- Pairing tokens are in-memory and expire on server restart.
-- Discovery depends on multicast being available on the local network; some guest Wi-Fi networks isolate devices.
-- No storage quota or transfer expiry policy.
-
-Run tests with `pnpm --filter @airling/server test`.
+Run server tests with `pnpm --filter @airling/server test`.
