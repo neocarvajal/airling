@@ -76,8 +76,8 @@ async function provisionTlsCertificate() {
       algorithm: "sha256",
       notAfterDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
       extensions: [
-        { name: "basicConstraints", cA: false, critical: true },
-        { name: "keyUsage", digitalSignature: true, keyEncipherment: true, critical: true },
+        { name: "basicConstraints", cA: true, pathLenConstraint: 0, critical: true },
+        { name: "keyUsage", digitalSignature: true, keyEncipherment: true, keyCertSign: true, critical: true },
         { name: "extKeyUsage", serverAuth: true },
         { name: "subjectAltName", altNames }
       ]
