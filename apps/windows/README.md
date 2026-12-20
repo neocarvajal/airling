@@ -24,7 +24,7 @@ pnpm --filter @airling/windows test:native
 
 For HTTPS pairing, the server certificate must chain to a CA trusted by Windows and its subject alternative name must match the IP address used by the client. For a private CA, install its root certificate in the Windows trust store using the organization's normal device-administration process. Do not accept arbitrary self-signed certificates or disable certificate validation.
 
-The client can still connect to an HTTP-advertised host, but that traffic is unencrypted. Use HTTP only on a trusted isolated test network.
+The Windows pairing command refuses HTTP-advertised hosts. HTTPS is required for pairing in the desktop client. The server can still run in HTTP mode for isolated server/API development, but the Windows client will not submit pairing codes or bearer tokens over that connection.
 
 ## Pairing
 
