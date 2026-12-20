@@ -73,8 +73,9 @@ test("pairing protects transfers and transfer metadata survives restart", async 
     };
     socket.on("message", onMessage); socket.once("error", reject);
   });
+  const readyEventPromise = nextEvent("connection.ready");
   await once(socket, "open");
-  const readyEvent = await nextEvent("connection.ready");
+  const readyEvent = await readyEventPromise;
   assert.equal(readyEvent.protocolVersion, "1");
   const createdEventPromise = nextEvent("transfer.created");
   const headers = {
