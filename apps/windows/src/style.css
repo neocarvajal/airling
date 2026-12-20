@@ -47,3 +47,17 @@ h1 em { color: #a8f0d0; font-style: normal; }
 .version { color: #84919f; font-size: 11px; }
 footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; letter-spacing: .13em; text-align: center; }
 @media (max-width: 520px) { .shell { padding: 22px; } .hero { padding-top: 68px; } }
+
+.notice { color: #a8f0d0; font-size: 13px; line-height: 1.6; }
+.device.selected { border-color: #557e6c; }
+.select-device, .pair { border: 1px solid #43534f; border-radius: 8px; padding: 9px 13px; color: #a8f0d0; background: #20352f; font-size: 12px; font-weight: 650; cursor: pointer; }
+.select-device:hover, .pair:hover:not(:disabled) { background: #2b493f; }
+.pairing-panel { padding: 24px 0; border-top: 1px solid #29313b; }
+.pairing-panel p { color: #9aa7b5; font-size: 13px; line-height: 1.6; }
+.pairing-controls { display: flex; gap: 10px; max-width: 390px; }
+.pairing-controls input { min-width: 0; flex: 1; padding: 12px 14px; border: 1px solid #39434f; border-radius: 8px; outline: none; color: #edf2f7; background: #171f29; font: inherit; letter-spacing: .2em; }
+.pairing-controls input:focus { border-color: #a8f0d0; }
+.pair:disabled { opacity: .45; cursor: not-allowed; }
+.paired-state { display: flex; align-items: center; gap: 10px; padding: 16px 0; color: #a8f0d0; font-size: 13px; }
+.paired-dot { width: 8px; height: 8px; border-radius: 50%; background: #76d8aa; box-shadow: 0 0 12px #76d8aa88; }
+@media (max-width: 520px) { .device { flex-wrap: wrap; } .select-device { margin-left: 54px; } .pairing-controls { flex-direction: column; } }
