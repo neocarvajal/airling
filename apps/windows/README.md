@@ -8,6 +8,7 @@ The Windows client is a Tauri 2 application with a React frontend and Rust nativ
 - Protocol TXT validation and device selection.
 - Six-digit pairing claim through native Rust HTTPS.
 - Authenticated transfer listing through the native Rust client.
+- Streaming upload and download through native file dialogs, with SHA-256 verification.
 - Explicit host-certificate trust for pairing and subsequent API requests; certificate hostname/IP validation remains enabled.
 - Session bearer token held in React memory only.
 
@@ -35,7 +36,7 @@ The Windows pairing command refuses HTTP-advertised hosts. HTTPS is required for
 4. The client claims the code over HTTPS using the explicitly supplied host certificate.
 5. The returned bearer token remains in app memory. The client then requests the authenticated transfer listing over HTTPS and displays file names, sizes, timestamps, and abbreviated SHA-256 values.
 
-The Windows client can download a selected transfer through a native save dialog. The response is streamed to a temporary file, then checked against the expected size and SHA-256 before it is renamed to the chosen destination. A cancelled dialog does not create a file. Windows upload, authenticated WebSocket client integration, and Android support are still pending.
+The Windows client can send a selected file through a native open dialog. It calculates SHA-256 in a bounded-memory pass, then streams the file to the host with declared size and checksum metadata; the server verifies both before accepting it. The client can also download through a native save dialog, streaming to a temporary file and verifying size and SHA-256 before finalizing the destination. Authenticated WebSocket client integration and Android support are still pending.
 
 ## Security status
 
@@ -43,4 +44,4 @@ TLS transport is configured on the server with `AIRLING_TLS_CERT` and `AIRLING_T
 
 ## Validation
 
-Native tests have been added but not executed. The Windows app has not been built or tested on a Windows machine. Streaming download and checksum verification are implemented but remain unvalidated on a real Windows host.
+Native tests have been added but not executed. The Windows app has not been built or tested on a Windows machine. Streaming upload/download and checksum verification are implemented but remain unvalidated on a real Windows host. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous.
