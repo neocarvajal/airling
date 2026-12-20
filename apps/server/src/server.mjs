@@ -1,6 +1,6 @@
-import { createHash, randomUUID } from "node:crypto";
-import { createWriteStream } from "node:fs";
-import { mkdir, rename, rm, stat } from "node:fs/promises";
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { createReadStream, createWriteStream } from "node:fs";
+import { mkdir, rename, rm, stat, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +12,11 @@ const host = process.env.AIRLING_HOST ?? "127.0.0.1";
 const port = Number(process.env.AIRLING_PORT ?? 4318);
 const storageDirectory = process.env.AIRLING_STORAGE_DIR ?? join(tmpdir(), "airling-transfers");
 const maxFileSize = Number(process.env.AIRLING_MAX_FILE_SIZE ?? 2 * 1024 * 1024 * 1024);
+const pairingCodeTtlMs = 2 * 60 * 1000;
 const transfers = new Map();
+const sessions = new Set();
+const pairingCodes = new Map();
+const metadataPath = join(storageDirectory, "transfers.json");
 
 function sendJson(response, status, body) {
   response.writeHead(status, {
@@ -32,6 +36,96 @@ function parseSize(value) {
   if (!/^(0|[1-9]\d*)$/u.test(value ?? "")) return null;
   const size = Number(value);
   return Number.isSafeInteger(size) ? size : null;
+}
+
+function isAuthorized(request) {
+  const header = request.headers.authorization ?? "";
+  if (!header.startsWith("Bearer ")) return false;
+  const token = header.slice(7);
+  return [...sessions].some((session) => {
+    const a = Buffer.from(session);
+    const b = Buffer.from(token);
+    return a.length === b.length && timingSafeEqual(a, b);
+  });
+}
+
+async function persistTransfers() {
+  const records = [...transfers.values()].map(({ id, fileName, size, sha256, createdAt }) => ({
+    id, fileName, size, sha256, createdAt
+  }));
+  const temporaryPath = `${metadataPath}.tmp`;
+  await writeFile(temporaryPath, JSON.stringify(records, null, 2), { mode: 0o600 });
+  await rename(temporaryPath, metadataPath);
+}
+
+async function loadTransfers() {
+  await mkdir(storageDirectory, { recursive: true });
+  try {
+    const records = JSON.parse(await readFile(metadataPath, "utf8"));
+    if (!Array.isArray(records)) throw new Error("Invalid transfer index.");
+    for (const item of records) {
+      if (
+        typeof item.id !== "string" ||
+        !/^[0-9a-f-]{36}$/iu.test(item.id) ||
+        !safeFileName(item.fileName) ||
+        !Number.isSafeInteger(item.size) ||
+        item.size < 0 ||
+        !/^[a-f\d]{64}$/iu.test(item.sha256) ||
+        typeof item.createdAt !== "string"
+      ) continue;
+      const path = join(storageDirectory, item.id);
+      try {
+        const file = await stat(path);
+        if (!file.isFile() || file.size !== item.size) continue;
+      } catch {
+        continue;
+      }
+      transfers.set(item.id, { ...item, path });
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+}
+
+async function readJson(request) {
+  let body = "";
+  for await (const chunk of request) {
+    body += chunk;
+    if (body.length > 4096) throw Object.assign(new Error("Request body is too large."), { status: 413 });
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw Object.assign(new Error("A valid JSON body is required."), { status: 400 });
+  }
+}
+
+function startPairing(response) {
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  pairingCodes.set(createHash("sha256").update(code).digest("hex"), Date.now() + pairingCodeTtlMs);
+  sendJson(response, 201, {
+    code,
+    expiresInSeconds: pairingCodeTtlMs / 1000
+  });
+}
+
+async function claimPairing(request, response) {
+  const body = await readJson(request);
+  if (typeof body.code !== "string" || !/^\d{6}$/u.test(body.code)) {
+    sendJson(response, 400, { error: { code: "INVALID_PAIRING_CODE", message: "A six-digit pairing code is required." } });
+    return;
+  }
+  const digest = createHash("sha256").update(body.code).digest("hex");
+  const expiresAt = pairingCodes.get(digest);
+  if (!expiresAt || expiresAt < Date.now()) {
+    pairingCodes.delete(digest);
+    sendJson(response, 401, { error: { code: "PAIRING_CODE_INVALID", message: "The pairing code is invalid or expired." } });
+    return;
+  }
+  pairingCodes.delete(digest);
+  const token = randomBytes(32).toString("base64url");
+  sessions.add(token);
+  sendJson(response, 200, { token, tokenType: "Bearer" });
 }
 
 async function receiveTransfer(request, response) {
@@ -55,7 +149,6 @@ async function receiveTransfer(request, response) {
     return;
   }
 
-  await mkdir(storageDirectory, { recursive: true });
   const id = randomUUID();
   const temporaryPath = join(storageDirectory, `${id}.part`);
   const finalPath = join(storageDirectory, id);
@@ -75,21 +168,24 @@ async function receiveTransfer(request, response) {
   });
 
   try {
-    await pipeline(request, meter, createWriteStream(temporaryPath, { flags: "wx" }));
+    await pipeline(request, meter, createWriteStream(temporaryPath, { flags: "wx", mode: 0o600 }));
     const actualHash = hash.digest("hex");
     if (receivedSize !== expectedSize) throw Object.assign(new Error("Upload size did not match metadata."), { code: "SIZE_MISMATCH" });
     if (actualHash !== expectedHash.toLowerCase()) throw Object.assign(new Error("SHA-256 verification failed."), { code: "HASH_MISMATCH" });
 
     await rename(temporaryPath, finalPath);
     const transfer = {
-      id,
-      fileName,
-      size: receivedSize,
-      sha256: actualHash,
-      createdAt: new Date().toISOString(),
-      path: finalPath
+      id, fileName, size: receivedSize, sha256: actualHash,
+      createdAt: new Date().toISOString(), path: finalPath
     };
     transfers.set(id, transfer);
+    try {
+      await persistTransfers();
+    } catch (error) {
+      transfers.delete(id);
+      await rm(finalPath, { force: true });
+      throw error;
+    }
     sendJson(response, 201, {
       protocolVersion,
       transfer: {
@@ -118,6 +214,22 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/api/pairing/start") {
+      startPairing(response);
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/pairing/claim") {
+      await claimPairing(request, response);
+      return;
+    }
+
+    if (url.pathname.startsWith("/api/transfers") && !isAuthorized(request)) {
+      sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "A valid paired-device token is required." } });
+      request.resume();
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/transfers") {
       await receiveTransfer(request, response);
       return;
@@ -127,7 +239,7 @@ const server = createServer(async (request, response) => {
     if (match) {
       const transfer = transfers.get(match[1]);
       if (!transfer) {
-        sendJson(response, 404, { error: { code: "TRANSFER_NOT_FOUND", message: "Transfer not found in this server session." } });
+        sendJson(response, 404, { error: { code: "TRANSFER_NOT_FOUND", message: "Transfer not found." } });
         return;
       }
       const fileInfo = await stat(transfer.path);
@@ -138,18 +250,20 @@ const server = createServer(async (request, response) => {
         "x-airling-sha256": transfer.sha256,
         "cache-control": "no-store"
       });
-      const { createReadStream } = await import("node:fs");
       await pipeline(createReadStream(transfer.path), response);
       return;
     }
 
     sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Route not found." } });
   } catch (error) {
-    if (!response.headersSent) sendJson(response, 500, { error: { code: "INTERNAL_ERROR", message: "The server could not complete the request." } });
+    if (!response.headersSent) sendJson(response, error.status ?? 500, {
+      error: { code: error.status ? "INVALID_REQUEST" : "INTERNAL_ERROR", message: error.status ? error.message : "The server could not complete the request." }
+    });
     else response.destroy(error);
   }
 });
 
+await loadTransfers();
 server.listen(port, host, () => {
   process.stdout.write(`Airling server listening on http://${host}:${port}\n`);
 });
