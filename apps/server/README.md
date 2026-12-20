@@ -63,6 +63,7 @@ Codes are single-use; claim attempts are limited to five per source IP per minut
 - `GET /health`: server status and protocol version.
 - `POST /api/pairing/start`: host-only pairing initiation.
 - `POST /api/pairing/claim`: one-time code claim.
+- `GET /api/transfers`: authenticated list of available transfers and their metadata.
 - `POST /api/transfers`: authenticated streaming upload with size and SHA-256 validation.
 - `GET /api/transfers/:id`: authenticated streaming download.
 - `/api/events`: authenticated WebSocket events; use `wss://` when TLS is enabled.
@@ -76,7 +77,7 @@ The server advertises `_airling._tcp.local` on non-loopback bindings. TXT metada
 ## Limitations
 
 - No certificate provisioning or rotation workflow yet.
-- The Windows client uses the operating system's trusted certificate roots; locally self-signed certificates need an explicit trusted CA installation.
+- The Windows pairing flow accepts the host's public PEM certificate as an explicit trust anchor; the certificate must be transferred through a trusted out-of-band channel.
 - WebSocket client integration and Android native discovery are pending.
 - No device revocation UI, storage quota, or transfer expiry policy.
 
