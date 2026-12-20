@@ -26,7 +26,7 @@ The project combines a lightweight transfer service, native device discovery, se
 | LAN discovery | mDNS advertisement by the server and native discovery in the Windows client |
 | Transport security | HTTPS/WSS on LAN bindings, persistent self-signed certificate provisioning, optional operator-supplied TLS certificate |
 | Windows desktop | Tauri 2 + React UI, device selection, certificate-backed pairing, authenticated transfer listing |
-| Windows transfers | Native file dialogs, streaming upload/download, size and SHA-256 verification |
+| Windows transfers | Native file dialogs, streaming upload/download, live byte-level progress, size and SHA-256 verification |
 | Live events | Authenticated WebSocket client, reconnect handling, live transfer-list updates |
 | Android client | Planned |
 | Gesture recognition and synchronized feedback | Planned |
@@ -141,7 +141,7 @@ For a custom certificate, configure both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY
 - Live Windows-to-host transfer validation is not yet complete.
 - Android discovery, pairing, and transfer support are not implemented yet.
 - Gesture recognition, synchronized animations, and haptic feedback are planned.
-- Transfer progress UI, device revocation, storage quotas, and transfer expiry policies are not implemented yet.
+- Device revocation, storage quotas, and transfer expiry policies are not implemented yet.
 - Self-signed certificate renewal and rotation do not yet have a dedicated user-facing workflow.
 
 ## Documentation
