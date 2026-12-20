@@ -156,7 +156,7 @@ export default function App() {
                   maxLength={6}
                   placeholder="000000"
                   value={pairingCode}
-                  onChange={(event) => setPairingCode(event.target.value.replace(/\\D/g, "").slice(0, 6))}
+                  onChange={(event) => setPairingCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
                 />
                 <button className="pair" onClick={claimPairing} disabled={pairing || pairingCode.length !== 6 || certificatePem.trim().length === 0}>
                   {pairing ? "Pairing…" : "Pair device"}
