@@ -24,3 +24,17 @@ export interface HealthResponse {
   status: "ok";
   protocolVersion: typeof PROTOCOL_VERSION;
 }
+
+export interface PairingStartResponse {
+  code: string;
+  expiresInSeconds: number;
+}
+
+export interface PairingClaimRequest {
+  code: string;
+}
+
+export interface PairingClaimResponse {
+  token: string;
+  tokenType: "Bearer";
+}
