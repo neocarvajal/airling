@@ -546,9 +546,11 @@ async fn run_event_listener(
                 retry_delay = Duration::from_secs(1);
                 emit_connection_status(&app, "connected");
                 let (mut writer, mut reader) = socket.split();
-                while let Some(message) = reader.next().await {
-                    match message {
-                        Ok(Message::Text(text)) => {
+                let mut last_activity = Instant::now();
+                loop {
+                    match tokio::time::timeout(Duration::from_secs(25), reader.next()).await {
+                        Ok(Some(Ok(Message::Text(text)))) => {
+                            last_activity = Instant::now();
                             if let Ok(payload) = serde_json::from_str::<Value>(text.as_ref()) {
                                 let event_type = payload.get("type").and_then(Value::as_str);
                                 let version = payload.get("protocolVersion").and_then(Value::as_str);
@@ -559,13 +561,26 @@ async fn run_event_listener(
                                 }
                             }
                         }
-                        Ok(Message::Ping(payload)) => {
+                        Ok(Some(Ok(Message::Ping(payload)))) => {
+                            last_activity = Instant::now();
                             if writer.send(Message::Pong(payload)).await.is_err() {
                                 break;
                             }
                         }
-                        Ok(Message::Close(_)) | Err(_) => break,
-                        Ok(_) => {}
+                        Ok(Some(Ok(Message::Pong(_)))) => {
+                            last_activity = Instant::now();
+                        }
+                        Ok(Some(Ok(Message::Close(_)))) | Ok(None) | Ok(Some(Err(_))) => break,
+                        Ok(Some(Ok(_))) => {
+                            last_activity = Instant::now();
+                        }
+                        Err(_) => {
+                            if last_activity.elapsed() >= Duration::from_secs(60)
+                                || writer.send(Message::Ping(Vec::new().into())).await.is_err()
+                            {
+                                break;
+                            }
+                        }
                     }
                 }
             }
