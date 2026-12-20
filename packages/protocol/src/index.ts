@@ -38,3 +38,18 @@ export interface PairingClaimResponse {
   token: string;
   tokenType: "Bearer";
 }
+
+export interface ConnectionReadyEvent {
+  type: "connection.ready";
+  protocolVersion: typeof PROTOCOL_VERSION;
+  occurredAt: string;
+}
+
+export interface TransferCreatedEvent {
+  type: "transfer.created";
+  protocolVersion: typeof PROTOCOL_VERSION;
+  occurredAt: string;
+  transfer: TransferMetadata;
+}
+
+export type ServerEvent = ConnectionReadyEvent | TransferCreatedEvent;
