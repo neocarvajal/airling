@@ -35,12 +35,12 @@ The Windows pairing command refuses HTTP-advertised hosts. HTTPS is required for
 4. The client claims the code over HTTPS using the explicitly supplied host certificate.
 5. The returned bearer token remains in app memory. The client then requests the authenticated transfer listing over HTTPS and displays file names, sizes, timestamps, and abbreviated SHA-256 values.
 
-The Android host UI is not implemented yet. Transfer download/upload actions, authenticated WebSocket client integration, and Android support are still pending.
+The Windows client can download a selected transfer through a native save dialog. The response is streamed to a temporary file, then checked against the expected size and SHA-256 before it is renamed to the chosen destination. A cancelled dialog does not create a file. Windows upload, authenticated WebSocket client integration, and Android support are still pending.
 
 ## Security status
 
-TLS transport is optional and configured on the server with `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`. The current repository does not yet provision certificates, rotate them, or establish a trust relationship automatically. mDNS advertisements are not trusted certificate authorities.
+TLS transport is configured on the server with `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`, or automatically provisioned for LAN bindings unless disabled. The host certificate must still be obtained through a trusted out-of-band channel and supplied to the client. mDNS advertisements are not trusted certificate authorities.
 
 ## Validation
 
-Native tests have been added but not executed. The Windows app has not been built or tested on a Windows machine.
+Native tests have been added but not executed. The Windows app has not been built or tested on a Windows machine. Streaming download and checksum verification are implemented but remain unvalidated on a real Windows host.
