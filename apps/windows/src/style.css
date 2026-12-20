@@ -1,0 +1,49 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #edf2f7;
+  background: #10151d;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  font-optical-sizing: auto;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button { font: inherit; }
+.shell { width: min(760px, 100%); min-height: 100vh; margin: 0 auto; padding: 28px 36px 22px; display: flex; flex-direction: column; }
+.topbar { display: flex; align-items: center; justify-content: space-between; }
+.wordmark { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; letter-spacing: -.04em; }
+.mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; color: #10151d; background: #a8f0d0; font-weight: 900; }
+.status { color: #84919f; font-size: 10px; letter-spacing: .13em; }
+.status i { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #76d8aa; box-shadow: 0 0 12px #76d8aa88; }
+.hero { padding: 86px 0 54px; }
+.eyebrow { color: #a8f0d0; font-size: 10px; font-weight: 700; letter-spacing: .2em; }
+h1 { margin: 18px 0; font-size: clamp(48px, 9vw, 76px); line-height: .98; letter-spacing: -.075em; }
+h1 em { color: #a8f0d0; font-style: normal; }
+.intro { max-width: 420px; color: #9aa7b5; font-size: 15px; line-height: 1.7; }
+.scan { margin-top: 24px; padding: 14px 20px; border: 0; border-radius: 9px; background: #a8f0d0; color: #102019; font-weight: 700; cursor: pointer; transition: transform .2s, opacity .2s; }
+.scan:hover:not(:disabled) { transform: translateY(-2px); }
+.scan:disabled { opacity: .6; cursor: wait; }
+.error { color: #ff9b9b; font-size: 13px; }
+.devices { padding: 24px 0; border-top: 1px solid #29313b; }
+.section-heading { display: flex; align-items: center; gap: 10px; }
+.section-heading h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.section-heading span { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 20px; color: #a8f0d0; background: #20352f; font-size: 11px; }
+.empty { min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.empty p { margin: 14px 0 5px; font-size: 14px; }
+.empty small { color: #778493; font-size: 12px; }
+.radar { position: relative; width: 54px; height: 54px; border: 1px solid #43534f; border-radius: 50%; }
+.radar::before, .radar::after, .radar span { content: ""; position: absolute; inset: 9px; border: 1px solid #34483f; border-radius: 50%; }
+.radar::after { inset: 18px; background: #a8f0d0; box-shadow: 0 0 16px #a8f0d077; }
+.radar span:nth-child(1) { inset: -9px; opacity: .35; }
+.radar span:nth-child(2) { inset: -18px; opacity: .18; }
+.radar span:nth-child(3) { inset: -27px; opacity: .1; }
+.device-list { padding: 0; margin: 18px 0 0; list-style: none; }
+.device { display: flex; align-items: center; gap: 14px; padding: 15px 0; border-bottom: 1px solid #29313b; }
+.device-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #20352f; color: #a8f0d0; font-size: 25px; }
+.device-info { display: grid; gap: 5px; flex: 1; min-width: 0; }
+.device-info strong { font-size: 13px; }
+.device-info small { color: #84919f; font-size: 11px; overflow-wrap: anywhere; }
+.version { color: #84919f; font-size: 11px; }
+footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; letter-spacing: .13em; text-align: center; }
+@media (max-width: 520px) { .shell { padding: 22px; } .hero { padding-top: 68px; } }
