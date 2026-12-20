@@ -29,6 +29,7 @@ export default function App() {
   const [sessionToken, setSessionToken] = useState("");
   const [transfers, setTransfers] = useState<TransferMetadata[]>([]);
   const [loadingTransfers, setLoadingTransfers] = useState(false);
+  const [downloadingTransferId, setDownloadingTransferId] = useState("");
   const [scanning, setScanning] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
@@ -88,6 +89,26 @@ export default function App() {
       setLoadingTransfers(false);
     }
   }
+  async function downloadTransfer(transfer: TransferMetadata) {
+    if (!selectedServer || !sessionToken || !isTauri()) return;
+    setDownloadingTransferId(transfer.id);
+    setError("");
+    setNotice("");
+    try {
+      const result = await invoke<string>("download_transfer", {
+        server: selectedServer,
+        transfer,
+        token: sessionToken,
+        certificatePem,
+      });
+      setNotice(result);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setDownloadingTransferId("");
+    }
+  }
+
   async function claimPairing() {
     if (!selectedServer || pairingCode.length !== 6 || !isTauri()) return;
 
@@ -185,6 +206,13 @@ export default function App() {
            <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
          </div>
          <span className="transfer-hash" title={transfer.sha256}>{transfer.sha256.slice(0, 12)}</span>
+         <button
+           className="download-transfer"
+           onClick={() => downloadTransfer(transfer)}
+           disabled={downloadingTransferId.length > 0}
+         >
+           {downloadingTransferId === transfer.id ? "Saving…" : "Download"}
+         </button>
        </li>
      ))}
    </ul>
