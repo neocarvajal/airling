@@ -14,7 +14,6 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 use sha2::{Digest, Sha256};
 use std::time::{Duration, Instant};
-use tokio::task::JoinHandle;
 
 const SERVICE_TYPE: &str = "_airling._tcp.local.";
 const PROTOCOL_VERSION: &str = "1";
@@ -488,7 +487,7 @@ async fn upload_transfer(
 
 #[derive(Default)]
 struct WebSocketTaskState {
-    task: Mutex<Option<JoinHandle<()>>>,
+    task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
 }
 
 fn emit_connection_status(app: &AppHandle, status: &str) {
