@@ -380,12 +380,6 @@ async fn download_transfer(
         let _ = fs::remove_file(&temporary_path);
         return Err("The downloaded file failed size or SHA-256 verification.".into());
     }
-    if destination.exists() {
-        if let Err(error) = fs::remove_file(&destination) {
-            let _ = fs::remove_file(&temporary_path);
-            return Err(format!("The verified file could not replace the selected destination: {error}"));
-        }
-    }
     if let Err(error) = fs::rename(&temporary_path, &destination) {
         let _ = fs::remove_file(&temporary_path);
         return Err(format!("The verified file could not be saved to the selected destination: {error}"));
