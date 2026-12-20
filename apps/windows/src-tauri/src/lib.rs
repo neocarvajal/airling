@@ -52,6 +52,12 @@ struct TransferListResponse {
     transfers: Vec<TransferMetadata>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UploadResponse {
+    protocol_version: String,
+    transfer: TransferMetadata,
+}
 fn supports_airling_protocol(
     version: Option<&str>,
     http_path: Option<&str>,
@@ -464,15 +470,15 @@ async fn upload_transfer(
             _ => format!("The host could not store the file (HTTP {}).", response.status()),
         });
     }
-    let result: TransferListResponse = response.json().await
+    let result: UploadResponse = response.json().await
         .map_err(|_| "The host returned an invalid upload response.".to_string())?;
     if result.protocol_version != PROTOCOL_VERSION {
         return Err("The host returned an incompatible transfer protocol version.".into());
     }
-    let uploaded = result.transfers.into_iter().find(|item| {
-        item.file_name == file_name && item.size == expected_size && item.sha256 == expected_hash
-    });
-    if uploaded.is_none() {
+    if result.transfer.file_name != file_name
+        || result.transfer.size != expected_size
+        || result.transfer.sha256 != expected_hash
+    {
         return Err("The host accepted the request but its response did not confirm the uploaded file.".into());
     }
     Ok(format!("Uploaded and verified {}.", file_name))
