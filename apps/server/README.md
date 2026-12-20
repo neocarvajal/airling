@@ -1,6 +1,6 @@
 # Airling Local Server
 
-The local server provides an HTTP streaming transport, one-time device pairing, and a persistent transfer index using only Node.js built-ins.
+The local server provides an HTTP streaming transport, one-time device pairing, authenticated WebSocket events, and a persistent transfer index. The HTTP server uses Node.js built-ins; WebSocket support is provided by the `ws` package.
 
 ## Requirements
 
@@ -69,7 +69,7 @@ The shared TypeScript package defines the `ServerEvent` union. The WebSocket con
 Transfer metadata is stored in `transfers.json` inside the storage directory and reloaded on startup. The file content and index are kept separate; incomplete uploads are not registered. Orphaned files and old transfers are not automatically removed yet.
 
 - No TLS: bearer tokens and file contents are unencrypted on the network.
-- No pairing attempt throttling or device revocation UI.
+- No device revocation UI.
 - Pairing tokens are in-memory and expire on server restart.
 - No mDNS discovery yet.
 - No storage quota or transfer expiry policy.
