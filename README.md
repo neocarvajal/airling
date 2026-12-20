@@ -19,14 +19,12 @@ The goal is to make nearby file sharing feel direct and intuitive while keeping 
 
 The repository is organized as a pnpm workspace:
 
-- **Desktop client** — Windows-facing interface, native network discovery, and gesture input.
+- **Windows desktop client** — Tauri 2, React, native mDNS discovery, and future gesture input.
 - **Local server** — mDNS advertisement, pairing, transfer orchestration, authenticated realtime events, and local file streaming.
-- **Mobile client** — Android-facing experience with native network discovery and file transfer.
+- **Android client** — Android-facing experience with native network discovery and file transfer.
 - **Shared package** — protocol types and contracts used across clients and server.
 
 Browser-based clients cannot rely on a portable standard API for browsing mDNS services. Windows and Android discovery will therefore be implemented through native platform adapters, with QR/manual connection details retained as a fallback.
-
-Implementation details and dependencies will be introduced incrementally as each milestone is validated.
 
 ## Development principles
 
@@ -42,6 +40,8 @@ Implementation details and dependencies will be introduced incrementally as each
 
 The workspace foundation and shared protocol are in place. The local server supports streaming uploads and downloads, SHA-256 verification, host-initiated one-time pairing, bearer-token authorization, persistent transfer metadata, authenticated WebSocket events, and optional mDNS service advertisement.
 
-The shared protocol now defines the platform-neutral shape of a discovered server. Native Windows and Android discovery adapters, client applications, encrypted transport, and end-to-end device testing remain pending.
+The Windows client now has a Tauri 2 / React shell and a Rust mDNS discovery command. Its UI can request a bounded scan and display services that advertise the supported Airling protocol metadata. The Windows client has not yet been built or tested on Windows.
 
-See [apps/server/README.md](apps/server/README.md) for the server API and configuration.
+The Android client, Android native discovery adapter, pairing UI, encrypted transport, gesture recognition, and end-to-end device testing remain pending.
+
+See [apps/server/README.md](apps/server/README.md) and [apps/windows/README.md](apps/windows/README.md) for implementation details.
