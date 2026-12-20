@@ -7,52 +7,88 @@ import { once } from "node:events";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-test("server exposes health and streams a verified transfer", async (t) => {
-  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-test-"));
-  const port = 44000 + Math.floor(Math.random() * 1000);
+async function startServer(storageDirectory, port) {
   const child = spawn(process.execPath, ["src/server.mjs"], {
     cwd: new URL("..", import.meta.url),
     env: { ...process.env, AIRLING_HOST: "127.0.0.1", AIRLING_PORT: String(port), AIRLING_STORAGE_DIR: storageDirectory }
   });
-  t.after(async () => {
-    child.kill("SIGTERM");
-    await once(child, "exit").catch(() => {});
-    await rm(storageDirectory, { recursive: true, force: true });
-  });
-
   const baseUrl = `http://127.0.0.1:${port}`;
-  let ready = false;
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (child.exitCode !== null) throw new Error("Server exited before becoming ready.");
     try {
-      const health = await fetch(`${baseUrl}/health`);
-      if (health.ok) { ready = true; break; }
+      const response = await fetch(`${baseUrl}/health`);
+      if (response.ok) return { child, baseUrl };
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  assert.equal(ready, true, "server should start");
+  child.kill("SIGTERM");
+  throw new Error("Server did not become ready.");
+}
 
+async function pair(baseUrl) {
+  const start = await fetch(`${baseUrl}/api/pairing/start`, { method: "POST" });
+  assert.equal(start.status, 201);
+  const { code } = await start.json();
+  const claim = await fetch(`${baseUrl}/api/pairing/claim`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code })
+  });
+  assert.equal(claim.status, 200);
+  return (await claim.json()).token;
+}
+
+test("pairing protects transfers and transfer metadata survives restart", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-test-"));
+  const port = 44000 + Math.floor(Math.random() * 1000);
+  let running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running?.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const { baseUrl } = running;
   const health = await fetch(`${baseUrl}/health`);
   assert.deepEqual(await health.json(), { status: "ok", protocolVersion: "1" });
 
   const payload = Buffer.from("Airling streaming test payload");
   const digest = createHash("sha256").update(payload).digest("hex");
-  const upload = await fetch(`${baseUrl}/api/transfers`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/octet-stream",
-      "content-length": String(payload.length),
-      "x-airling-file-name": "sample.txt",
-      "x-airling-file-size": String(payload.length),
-      "x-airling-sha256": digest
-    },
-    body: payload
-  });
+
+  const denied = await fetch(`${baseUrl}/api/transfers`, { method: "POST" });
+  assert.equal(denied.status, 401);
+
+  const token = await pair(baseUrl);
+  const headers = {
+    authorization: `Bearer ${token}`,
+    "content-type": "application/octet-stream",
+    "content-length": String(payload.length),
+    "x-airling-file-name": "sample.txt",
+    "x-airling-file-size": String(payload.length),
+    "x-airling-sha256": digest
+  };
+  const upload = await fetch(`${baseUrl}/api/transfers`, { method: "POST", headers, body: payload });
   assert.equal(upload.status, 201);
   const result = await upload.json();
   assert.equal(result.transfer.sha256, digest);
   assert.equal(result.transfer.fileName, "sample.txt");
 
-  const download = await fetch(`${baseUrl}/api/transfers/${result.transfer.id}`);
+  const download = await fetch(`${baseUrl}/api/transfers/${result.transfer.id}`, {
+    headers: { authorization: `Bearer ${token}` }
+  });
   assert.equal(download.status, 200);
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), payload);
+
+  running.child.kill("SIGTERM");
+  await once(running.child, "exit");
+  running = await startServer(storageDirectory, port);
+
+  const newToken = await pair(running.baseUrl);
+  const restored = await fetch(`${running.baseUrl}/api/transfers/${result.transfer.id}`, {
+    headers: { authorization: `Bearer ${newToken}` }
+  });
+  assert.equal(restored.status, 200);
+  assert.deepEqual(Buffer.from(await restored.arrayBuffer()), payload);
 });
