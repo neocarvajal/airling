@@ -1,7 +1,11 @@
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
 use std::net::IpAddr;
+use std::path::PathBuf;
+use sha2::{Digest, Sha256};
 use std::time::{Duration, Instant};
 
 const SERVICE_TYPE: &str = "_airling._tcp.local.";
@@ -265,13 +269,125 @@ async fn list_transfers(
     }
     Ok(listing.transfers)
 }
+
+#[tauri::command]
+async fn download_transfer(
+    server: DiscoveredServer,
+    transfer: TransferMetadata,
+    token: String,
+    certificate_pem: String,
+) -> Result<String, String> {
+    if !transfer.id.chars().all(|character| character.is_ascii_hexdigit() || character == '-')
+        || transfer.id.len() != 36
+        || transfer.file_name.is_empty()
+        || transfer.file_name.len() > 255
+        || transfer.file_name.contains(['/', '\\\\'])
+        || transfer.file_name.chars().any(char::is_control)
+    {
+        return Err("The selected transfer contains invalid file metadata.".into());
+    }
+    if token.is_empty() || token.len() > 128 {
+        return Err("The paired session is not valid. Pair this device again.".into());
+    }
+    let base_url = pairing_base_url(&server)?;
+    if !base_url.starts_with("https://") {
+        return Err("Airling transfers require encrypted HTTPS transport.".into());
+    }
+    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
+    let client = Client::builder()
+        .add_root_certificate(certificate)
+        .timeout(Duration::from_secs(60 * 60))
+        .build()
+        .map_err(|error| format!("Could not create the download client: {error}"))?;
+    let response = client
+        .get(format!("{base_url}/api/transfers/{}", transfer.id))
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|_| "Could not reach the Airling host. Check the local network connection.".to_string())?;
+    if !response.status().is_success() {
+        return Err(match response.status().as_u16() {
+            401 => "The session expired. Pair this device again.".into(),
+            404 => "This transfer is no longer available on the host.".into(),
+            _ => format!("The host could not provide this file (HTTP {}).", response.status()),
+        });
+    }
+
+    let response_size = response.content_length()
+        .ok_or_else(|| "The host did not provide a file size.".to_string())?;
+    let response_hash = response.headers()
+        .get("x-airling-sha256")
+        .and_then(|value| value.to_str().ok())
+        .ok_or_else(|| "The host did not provide a SHA-256 checksum.".to_string())?;
+    if response_size != transfer.size || !response_hash.eq_ignore_ascii_case(&transfer.sha256) {
+        return Err("The host file metadata does not match the selected transfer.".into());
+    }
+
+    let destination = rfd::FileDialog::new()
+        .set_file_name(&transfer.file_name)
+        .save_file();
+    let Some(destination) = destination else {
+        return Ok("Download cancelled.".into());
+    };
+    let mut temporary_path = PathBuf::from(&destination);
+    let mut temporary_name = temporary_path.file_name()
+        .ok_or_else(|| "The selected destination is invalid.".to_string())?
+        .to_os_string();
+    temporary_name.push(".airling-part");
+    temporary_path.set_file_name(temporary_name);
+
+    let mut output = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary_path)
+        .map_err(|_| "Could not create a temporary file beside the selected destination.".to_string())?;
+    let mut response = response;
+    let mut hasher = Sha256::new();
+    let mut received: u64 = 0;
+
+    let result: Result<(), String> = async {
+        while let Some(chunk) = response.chunk().await
+            .map_err(|_| "The download was interrupted while receiving data.".to_string())? {
+            received = received.saturating_add(chunk.len() as u64);
+            if received > transfer.size {
+                return Err("The downloaded file exceeded its declared size.".into());
+            }
+            hasher.update(&chunk);
+            output.write_all(&chunk)
+                .map_err(|_| "Could not write the downloaded file to disk.".to_string())?;
+        }
+        output.flush()
+            .map_err(|_| "Could not flush the downloaded file to disk.".to_string())?;
+        Ok(())
+    }.await;
+
+    drop(output);
+    if let Err(error) = result {
+        let _ = fs::remove_file(&temporary_path);
+        return Err(error);
+    }
+    let actual_hash = format!("{:x}", hasher.finalize());
+    if received != transfer.size || !actual_hash.eq_ignore_ascii_case(&transfer.sha256) {
+        let _ = fs::remove_file(&temporary_path);
+        return Err("The downloaded file failed size or SHA-256 verification.".into());
+    }
+    if let Err(error) = fs::rename(&temporary_path, &destination) {
+        let _ = fs::remove_file(&temporary_path);
+        return Err(format!("The verified file could not be saved to the selected destination: {error}"));
+    }
+
+    Ok(format!("Downloaded and verified {}.", transfer.file_name))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             discover_airling_servers,
             claim_pairing,
-            list_transfers
+            list_transfers,
+            download_transfer
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Airling desktop application");
