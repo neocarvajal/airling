@@ -2,7 +2,8 @@ use mdns_sd::{ServiceDaemon, ServiceEvent};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
+use tokio_util::io::ReaderStream;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use sha2::{Digest, Sha256};
@@ -387,6 +388,96 @@ async fn download_transfer(
     Ok(format!("Downloaded and verified {}.", transfer.file_name))
 }
 
+
+#[tauri::command]
+async fn upload_transfer(
+    server: DiscoveredServer,
+    token: String,
+    certificate_pem: String,
+) -> Result<String, String> {
+    if token.is_empty() || token.len() > 128 {
+        return Err("The paired session is not valid. Pair this device again.".into());
+    }
+    let base_url = pairing_base_url(&server)?;
+    if !base_url.starts_with("https://") {
+        return Err("Airling transfers require encrypted HTTPS transport.".into());
+    }
+    if certificate_pem.len() > 32_768 {
+        return Err("The host certificate is too large.".into());
+    }
+    let Some(path) = rfd::FileDialog::new().pick_file() else {
+        return Ok("Upload cancelled.".into());
+    };
+    let file_name = path.file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty() && name.len() <= 255 && !name.chars().any(char::is_control))
+        .ok_or_else(|| "The selected file has an unsupported name.".to_string())?
+        .to_string();
+    let metadata = tokio::fs::metadata(&path).await
+        .map_err(|_| "Could not read the selected file.".to_string())?;
+    if !metadata.is_file() || metadata.len() > 2 * 1024 * 1024 * 1024 {
+        return Err("Select a regular file no larger than 2 GiB.".into());
+    }
+    let expected_size = metadata.len();
+    let hash_path = path.clone();
+    let expected_hash = tokio::task::spawn_blocking(move || -> Result<String, String> {
+        let mut file = std::fs::File::open(hash_path)
+            .map_err(|_| "Could not open the selected file.".to_string())?;
+        let mut hasher = Sha256::new();
+        let mut buffer = [0u8; 1024 * 1024];
+        loop {
+            let count = file.read(&mut buffer)
+                .map_err(|_| "Could not read the selected file for checksum calculation.".to_string())?;
+            if count == 0 { break; }
+            hasher.update(&buffer[..count]);
+        }
+        Ok(format!("{:x}", hasher.finalize()))
+    }).await.map_err(|_| "Checksum calculation failed.".to_string())??;
+
+    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
+    let client = Client::builder()
+        .add_root_certificate(certificate)
+        .timeout(Duration::from_secs(60 * 60))
+        .build()
+        .map_err(|error| format!("Could not create the upload client: {error}"))?;
+    let file = tokio::fs::File::open(&path).await
+        .map_err(|_| "Could not reopen the selected file for upload.".to_string())?;
+    let stream = ReaderStream::new(file);
+    let response = client
+        .post(format!("{base_url}/api/transfers"))
+        .bearer_auth(token)
+        .header("content-type", "application/octet-stream")
+        .header("content-length", expected_size)
+        .header("x-airling-file-name", &file_name)
+        .header("x-airling-file-size", expected_size)
+        .header("x-airling-sha256", &expected_hash)
+        .body(reqwest::Body::wrap_stream(stream))
+        .send()
+        .await
+        .map_err(|_| "The upload was interrupted or the Airling host is unreachable.".to_string())?;
+    if !response.status().is_success() {
+        return Err(match response.status().as_u16() {
+            401 => "The session expired. Pair this device again.".into(),
+            413 => "The host rejected the file because it exceeds its transfer limit.".into(),
+            400 => "The host rejected the file metadata or checksum.".into(),
+            _ => format!("The host could not store the file (HTTP {}).", response.status()),
+        });
+    }
+    let result: TransferListResponse = response.json().await
+        .map_err(|_| "The host returned an invalid upload response.".to_string())?;
+    if result.protocol_version != PROTOCOL_VERSION {
+        return Err("The host returned an incompatible transfer protocol version.".into());
+    }
+    let uploaded = result.transfers.into_iter().find(|item| {
+        item.file_name == file_name && item.size == expected_size && item.sha256 == expected_hash
+    });
+    if uploaded.is_none() {
+        return Err("The host accepted the request but its response did not confirm the uploaded file.".into());
+    }
+    Ok(format!("Uploaded and verified {}.", file_name))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -394,7 +485,8 @@ pub fn run() {
             discover_airling_servers,
             claim_pairing,
             list_transfers,
-            download_transfer
+            download_transfer,
+            upload_transfer
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Airling desktop application");
