@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, rename, rm, stat, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Transform } from "node:stream";
@@ -10,6 +11,12 @@ import { WebSocketServer, WebSocket } from "ws";
 import { Bonjour } from "bonjour-service";
 
 const protocolVersion = "1";
+const tlsCertPath = process.env.AIRLING_TLS_CERT;
+const tlsKeyPath = process.env.AIRLING_TLS_KEY;
+if (Boolean(tlsCertPath) !== Boolean(tlsKeyPath)) {
+  throw new Error("AIRLING_TLS_CERT and AIRLING_TLS_KEY must be configured together.");
+}
+const transportScheme = tlsCertPath ? "https" : "http";
 const host = process.env.AIRLING_HOST ?? "127.0.0.1";
 const port = Number(process.env.AIRLING_PORT ?? 4318);
 const storageDirectory = process.env.AIRLING_STORAGE_DIR ?? join(tmpdir(), "airling-transfers");
@@ -242,9 +249,9 @@ async function receiveTransfer(request, response) {
   }
 }
 
-const server = createServer(async (request, response) => {
+const requestHandler = async (request, response) => {
   try {
-    const url = new URL(request.url ?? "/", `http://${request.headers.host ?? "localhost"}`);
+    const url = new URL(request.url ?? "/", `${transportScheme}://${request.headers.host ?? "localhost"}`);
 
     if (request.method === "GET" && url.pathname === "/health") {
       sendJson(response, 200, { status: "ok", protocolVersion });
@@ -336,7 +343,7 @@ server.listen(port, host, () => {
   if (bonjour) {
     advertisedService = bonjour.publish({
       name: serviceName, type: "airling", protocol: "tcp", port,
-      txt: { protocolVersion, httpPath: "/api/transfers", eventsPath: "/api/events" }
+      txt: { protocolVersion, scheme: transportScheme, httpPath: "/api/transfers", eventsPath: "/api/events" }
     });
     process.stdout.write("Airling mDNS service advertised as _airling._tcp.local\n");
   }
