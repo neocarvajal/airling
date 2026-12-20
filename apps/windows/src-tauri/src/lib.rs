@@ -4,7 +4,7 @@ use native_tls::{Certificate as TlsCertificate, TlsConnector as NativeTlsConnect
 use reqwest::Client;
 use serde_json::Value;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 use tokio_tungstenite::{connect_async_tls_with_config, tungstenite::{client::IntoClientRequest, http::header::{HeaderValue, SEC_WEBSOCKET_PROTOCOL}, Message}, Connector};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
