@@ -539,11 +539,13 @@ async fn run_event_listener(
     certificate_pem: String,
 ) {
     let mut retry_delay = Duration::from_secs(1);
+    let mut has_connected = false;
     loop {
-        emit_connection_status(&app, if retry_delay == Duration::from_secs(1) { "connecting" } else { "reconnecting" });
+        emit_connection_status(&app, if has_connected { "reconnecting" } else { "connecting" });
         match connect_event_socket(&server, &token, &certificate_pem).await {
             Ok(socket) => {
-                retry_delay = Duration::from_secs(1);
+                has_connected = true;
+                let connected_at = Instant::now();
                 emit_connection_status(&app, "connected");
                 let (mut writer, mut reader) = socket.split();
                 let mut last_activity = Instant::now();
@@ -583,6 +585,9 @@ async fn run_event_listener(
                         }
                     }
                 }
+                if connected_at.elapsed() >= Duration::from_secs(30) {
+                    retry_delay = Duration::from_secs(1);
+                }
             }
             Err(_) => {}
         }
@@ -600,12 +605,19 @@ async fn start_event_listener(
     token: String,
     certificate_pem: String,
 ) -> Result<(), String> {
-    if pairing_base_url(&server)?.starts_with("https://") == false
+    if !pairing_base_url(&server)?.starts_with("https://")
         || server.events_path != EVENTS_PATH
         || certificate_pem.len() > 32_768
     {
         return Err("The host does not provide a supported secure events connection.".into());
     }
+    if token.is_empty() || token.len() > 128
+        || !token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    {
+        return Err("The paired session token is invalid.".into());
+    }
+    TlsCertificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
     let mut task = state.task.lock().map_err(|_| "Could not access the events connection state.".to_string())?;
     if let Some(previous) = task.take() {
         previous.abort();
