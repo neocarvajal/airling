@@ -360,6 +360,7 @@ async fn download_transfer(
     let mut response = response;
     let mut hasher = Sha256::new();
     let mut received: u64 = 0;
+    let mut last_progress_at = Instant::now();
     emit_transfer_progress(&app, "download", &transfer.file_name, 0, transfer.size);
 
     let result: Result<(), String> = async {
@@ -370,7 +371,10 @@ async fn download_transfer(
                 return Err("The downloaded file exceeded its declared size.".into());
             }
             hasher.update(&chunk);
-            emit_transfer_progress(&app, "download", &transfer.file_name, received, transfer.size);
+            if last_progress_at.elapsed() >= Duration::from_millis(100) || received == transfer.size {
+                emit_transfer_progress(&app, "download", &transfer.file_name, received, transfer.size);
+                last_progress_at = Instant::now();
+            }
             output.write_all(&chunk)
                 .map_err(|_| "Could not write the downloaded file to disk.".to_string())?;
         }
@@ -456,11 +460,15 @@ async fn upload_transfer(
     let progress_app = app.clone();
     let progress_file_name = file_name.clone();
     let mut uploaded: u64 = 0;
+    let mut last_progress_at = Instant::now();
     emit_transfer_progress(&app, "upload", &file_name, 0, expected_size);
     let stream = ReaderStream::new(file).map(move |chunk| {
         if let Ok(bytes) = &chunk {
             uploaded = uploaded.saturating_add(bytes.len() as u64);
-            emit_transfer_progress(&progress_app, "upload", &progress_file_name, uploaded, expected_size);
+            if last_progress_at.elapsed() >= Duration::from_millis(100) || uploaded == expected_size {
+                emit_transfer_progress(&progress_app, "upload", &progress_file_name, uploaded, expected_size);
+                last_progress_at = Instant::now();
+            }
         }
         chunk
     });
