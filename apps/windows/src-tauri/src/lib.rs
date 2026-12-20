@@ -1,5 +1,11 @@
+use futures_util::{SinkExt, StreamExt};
 use mdns_sd::{ServiceDaemon, ServiceEvent};
+use native_tls::{Certificate as TlsCertificate, TlsConnector as NativeTlsConnector};
 use reqwest::Client;
+use serde_json::Value;
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tokio_tungstenite::{connect_async_tls_with_config, tungstenite::{client::IntoClientRequest, http::header::{HeaderValue, SEC_WEBSOCKET_PROTOCOL}, Message}, Connector};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -8,6 +14,7 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 use sha2::{Digest, Sha256};
 use std::time::{Duration, Instant};
+use tokio::task::JoinHandle;
 
 const SERVICE_TYPE: &str = "_airling._tcp.local.";
 const PROTOCOL_VERSION: &str = "1";
@@ -478,15 +485,145 @@ async fn upload_transfer(
     Ok(format!("Uploaded and verified {}.", file_name))
 }
 
+
+#[derive(Default)]
+struct WebSocketTaskState {
+    task: Mutex<Option<JoinHandle<()>>>,
+}
+
+fn emit_connection_status(app: &AppHandle, status: &str) {
+    let _ = app.emit("airling-connection-status", status.to_string());
+}
+
+async fn connect_event_socket(
+    server: &DiscoveredServer,
+    token: &str,
+    certificate_pem: &str,
+) -> Result<tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>, String> {
+    let base_url = pairing_base_url(server)?;
+    if !base_url.starts_with("https://") || server.events_path != EVENTS_PATH {
+        return Err("The selected host does not offer the supported secure events endpoint.".into());
+    }
+    if token.is_empty() || token.len() > 128 || !token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-') {
+        return Err("The paired session token is invalid.".into());
+    }
+    let certificate = TlsCertificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
+    let tls_connector = NativeTlsConnector::builder()
+        .add_root_certificate(certificate)
+        .build()
+        .map_err(|_| "Could not configure certificate trust for the events connection.".to_string())?;
+    let authority = base_url.strip_prefix("https://")
+        .ok_or_else(|| "The host URL is invalid.".to_string())?;
+    let url = format!("wss://{authority}{EVENTS_PATH}");
+    let mut request = url.into_client_request()
+        .map_err(|_| "Could not create the secure events request.".to_string())?;
+    let protocols = format!("airling, bearer.{token}");
+    let protocol_header = HeaderValue::from_str(&protocols)
+        .map_err(|_| "The session token cannot be used for WebSocket authentication.".to_string())?;
+    request.headers_mut().insert(SEC_WEBSOCKET_PROTOCOL, protocol_header);
+    let (socket, _) = connect_async_tls_with_config(
+        request,
+        None,
+        false,
+        Some(Connector::NativeTls(tls_connector)),
+    )
+    .await
+    .map_err(|error| format!("Secure events connection failed: {error}"))?;
+    Ok(socket)
+}
+
+async fn run_event_listener(
+    app: AppHandle,
+    server: DiscoveredServer,
+    token: String,
+    certificate_pem: String,
+) {
+    let mut retry_delay = Duration::from_secs(1);
+    loop {
+        emit_connection_status(&app, if retry_delay == Duration::from_secs(1) { "connecting" } else { "reconnecting" });
+        match connect_event_socket(&server, &token, &certificate_pem).await {
+            Ok(socket) => {
+                retry_delay = Duration::from_secs(1);
+                emit_connection_status(&app, "connected");
+                let (mut writer, mut reader) = socket.split();
+                while let Some(message) = reader.next().await {
+                    match message {
+                        Ok(Message::Text(text)) => {
+                            if let Ok(payload) = serde_json::from_str::<Value>(text.as_ref()) {
+                                let event_type = payload.get("type").and_then(Value::as_str);
+                                let version = payload.get("protocolVersion").and_then(Value::as_str);
+                                if version == Some(PROTOCOL_VERSION)
+                                    && matches!(event_type, Some("connection.ready") | Some("transfer.created"))
+                                {
+                                    let _ = app.emit("airling-event", payload);
+                                }
+                            }
+                        }
+                        Ok(Message::Ping(payload)) => {
+                            if writer.send(Message::Pong(payload)).await.is_err() {
+                                break;
+                            }
+                        }
+                        Ok(Message::Close(_)) | Err(_) => break,
+                        Ok(_) => {}
+                    }
+                }
+            }
+            Err(_) => {}
+        }
+        emit_connection_status(&app, "reconnecting");
+        tokio::time::sleep(retry_delay).await;
+        retry_delay = (retry_delay * 2).min(Duration::from_secs(30));
+    }
+}
+
+#[tauri::command]
+async fn start_event_listener(
+    app: AppHandle,
+    state: State<'_, WebSocketTaskState>,
+    server: DiscoveredServer,
+    token: String,
+    certificate_pem: String,
+) -> Result<(), String> {
+    if pairing_base_url(&server)?.starts_with("https://") == false
+        || server.events_path != EVENTS_PATH
+        || certificate_pem.len() > 32_768
+    {
+        return Err("The host does not provide a supported secure events connection.".into());
+    }
+    let mut task = state.task.lock().map_err(|_| "Could not access the events connection state.".to_string())?;
+    if let Some(previous) = task.take() {
+        previous.abort();
+    }
+    *task = Some(tauri::async_runtime::spawn(run_event_listener(
+        app, server, token, certificate_pem,
+    )));
+    Ok(())
+}
+
+#[tauri::command]
+fn stop_event_listener(state: State<'_, WebSocketTaskState>, app: AppHandle) -> Result<(), String> {
+    let mut task = state.task.lock().map_err(|_| "Could not access the events connection state.".to_string())?;
+    if let Some(previous) = task.take() {
+        previous.abort();
+    }
+    emit_connection_status(&app, "disconnected");
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(WebSocketTaskState::default())
         .invoke_handler(tauri::generate_handler![
             discover_airling_servers,
             claim_pairing,
             list_transfers,
             download_transfer,
-            upload_transfer
+            upload_transfer,
+            start_event_listener,
+            stop_event_listener
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Airling desktop application");
