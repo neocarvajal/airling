@@ -488,6 +488,7 @@ async fn upload_transfer(
 #[derive(Default)]
 struct WebSocketTaskState {
     task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
+    connection_id: Mutex<Option<String>>,
 }
 
 fn emit_connection_status(app: &AppHandle, status: &str) {
@@ -604,7 +605,13 @@ async fn start_event_listener(
     server: DiscoveredServer,
     token: String,
     certificate_pem: String,
+    connection_id: String,
 ) -> Result<(), String> {
+    if connection_id.is_empty() || connection_id.len() > 64
+        || !connection_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+    {
+        return Err("The events connection identifier is invalid.".into());
+    }
     if !pairing_base_url(&server)?.starts_with("https://")
         || server.events_path != EVENTS_PATH
         || certificate_pem.len() > 32_768
@@ -619,9 +626,11 @@ async fn start_event_listener(
     TlsCertificate::from_pem(certificate_pem.as_bytes())
         .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
     let mut task = state.task.lock().map_err(|_| "Could not access the events connection state.".to_string())?;
+    let mut active_id = state.connection_id.lock().map_err(|_| "Could not access the events connection state.".to_string())?;
     if let Some(previous) = task.take() {
         previous.abort();
     }
+    *active_id = Some(connection_id);
     *task = Some(tauri::async_runtime::spawn(run_event_listener(
         app, server, token, certificate_pem,
     )));
@@ -629,8 +638,17 @@ async fn start_event_listener(
 }
 
 #[tauri::command]
-fn stop_event_listener(state: State<'_, WebSocketTaskState>, app: AppHandle) -> Result<(), String> {
+fn stop_event_listener(
+    state: State<'_, WebSocketTaskState>,
+    app: AppHandle,
+    connection_id: String,
+) -> Result<(), String> {
     let mut task = state.task.lock().map_err(|_| "Could not access the events connection state.".to_string())?;
+    let mut active_id = state.connection_id.lock().map_err(|_| "Could not access the events connection state.".to_string())?;
+    if active_id.as_deref() != Some(connection_id.as_str()) {
+        return Ok(());
+    }
+    *active_id = None;
     if let Some(previous) = task.take() {
         previous.abort();
     }
