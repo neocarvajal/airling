@@ -13,8 +13,14 @@ interface DiscoveredServer {
 
 export default function App() {
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
+  const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
+  const [pairingCode, setPairingCode] = useState("");
+  const [paired, setPaired] = useState(false);
+  const [sessionToken, setSessionToken] = useState("");
   const [scanning, setScanning] = useState(false);
+  const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   async function discover() {
     if (!isTauri()) {
@@ -24,16 +30,52 @@ export default function App() {
 
     setScanning(true);
     setError("");
+    setNotice("");
     try {
       const results = await invoke<DiscoveredServer[]>(
         "discover_airling_servers",
         { timeoutMs: 5000 },
       );
       setServers(results);
+      if (selectedServer) {
+        const refreshed = results.find((server) => server.serviceName === selectedServer.serviceName);
+        setSelectedServer(refreshed ?? null);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setScanning(false);
+    }
+  }
+
+  function selectServer(server: DiscoveredServer) {
+    setSelectedServer(server);
+    setPairingCode("");
+    setPaired(false);
+    setSessionToken("");
+    setError("");
+    setNotice("");
+  }
+
+  async function claimPairing() {
+    if (!selectedServer || pairingCode.length !== 6 || !isTauri()) return;
+
+    setPairing(true);
+    setError("");
+    setNotice("");
+    try {
+      const token = await invoke<string>("claim_pairing", {
+        server: selectedServer,
+        code: pairingCode,
+      });
+      setSessionToken(token);
+      setPaired(true);
+      setPairingCode("");
+      setNotice("This device is paired. Your session token stays in memory for this app session.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setPairing(false);
     }
   }
 
@@ -48,12 +90,13 @@ export default function App() {
         <p className="eyebrow">NEARBY DEVICES</p>
         <h1>Move files.<br /><em>Feel the flow.</em></h1>
         <p className="intro">
-          Find an Airling device on your local network to start a secure pairing session.
+          Find an Airling device on your local network, then pair with its one-time code.
         </p>
-        <button className="scan" onClick={discover} disabled={scanning}>
+        <button className="scan" onClick={discover} disabled={scanning || pairing}>
           {scanning ? "Searching…" : "Find nearby devices"}
         </button>
         {error && <p className="error" role="alert">{error}</p>}
+        {notice && <p className="notice" role="status">{notice}</p>}
       </section>
 
       <section className="devices" aria-live="polite">
@@ -70,19 +113,49 @@ export default function App() {
         ) : (
           <ul className="device-list">
             {servers.map((server) => (
-              <li className="device" key={server.serviceName}>
+              <li className={`device ${selectedServer?.serviceName === server.serviceName ? "selected" : ""}`} key={server.serviceName}>
                 <div className="device-icon">⌁</div>
                 <div className="device-info">
                   <strong>{server.serviceName}</strong>
                   <small>{server.addresses.join(", ") || server.host}:{server.port}</small>
                 </div>
                 <span className="version">v{server.protocolVersion}</span>
+                <button className="select-device" onClick={() => selectServer(server)}>
+                  {selectedServer?.serviceName === server.serviceName ? "Selected" : "Select"}
+                </button>
               </li>
             ))}
           </ul>
         )}
       </section>
-      <footer>DISCOVERY DOES NOT AUTHORIZE ACCESS · PAIRING REQUIRED</footer>
+
+      {selectedServer && (
+        <section className="pairing-panel">
+          <div className="section-heading"><h2>Pair with {selectedServer.serviceName}</h2></div>
+          {paired ? (
+            <div className="paired-state"><span className="paired-dot" /> Paired and ready for the next step</div>
+          ) : (
+            <>
+              <p>Enter the six-digit one-time code displayed by the host device.</p>
+              <div className="pairing-controls">
+                <input
+                  aria-label="Six-digit pairing code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="000000"
+                  value={pairingCode}
+                  onChange={(event) => setPairingCode(event.target.value.replace(/\\D/g, "").slice(0, 6))}
+                />
+                <button className="pair" onClick={claimPairing} disabled={pairing || pairingCode.length !== 6}>
+                  {pairing ? "Pairing…" : "Pair device"}
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+      <footer>DISCOVERY DOES NOT AUTHORIZE ACCESS · ONE-TIME PAIRING REQUIRED</footer>
     </main>
   );
 }
