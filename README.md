@@ -25,7 +25,7 @@ Browser clients cannot rely on a portable API for browsing mDNS, so native platf
 
 The server supports streaming upload/download, SHA-256 verification, host-initiated one-time pairing, bearer authorization, persistent transfer metadata, authenticated WebSocket events, mDNS discovery, and optional HTTPS/WSS when a PEM certificate and private key are configured.
 
-The Windows client has a Tauri/React shell, native mDNS discovery, device selection, and pairing claim over the advertised transport. HTTPS uses normal certificate validation against the Windows trust store; certificate verification is not bypassed.
+The Windows client has a Tauri/React shell, native mDNS discovery, device selection, and pairing claim over the advertised transport. HTTPS uses normal certificate validation against the Windows trust store; certificate verification is not bypassed. The Windows pairing command refuses hosts advertising plain HTTP.
 
 ## Security and limitations
 
