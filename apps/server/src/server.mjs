@@ -336,6 +336,16 @@ const requestHandler = async (request, response) => {
       return;
     }
 
+    if (request.method === "GET" && url.pathname === "/api/transfers") {
+      const items = [...transfers.values()]
+        .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+        .map(({ id, fileName, size, sha256, createdAt }) => ({
+          id, fileName, size, sha256, createdAt
+        }));
+      sendJson(response, 200, { protocolVersion, transfers: items });
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/transfers") {
       await receiveTransfer(request, response);
       return;
