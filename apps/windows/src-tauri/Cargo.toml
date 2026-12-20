@@ -19,6 +19,9 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-tokio = { version = "1", features = ["fs", "io-util"] }
+tokio = { version = "1", features = ["fs", "io-util", "time", "rt"] }
 tokio-util = { version = "0.7", features = ["io"] }
+futures-util = "0.3"
+native-tls = "0.2"
+tokio-tungstenite = { version = "0.26", features = ["native-tls"] }
 tauri = { version = "2", features = [] }
