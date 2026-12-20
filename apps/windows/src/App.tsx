@@ -30,6 +30,7 @@ export default function App() {
   const [transfers, setTransfers] = useState<TransferMetadata[]>([]);
   const [loadingTransfers, setLoadingTransfers] = useState(false);
   const [downloadingTransferId, setDownloadingTransferId] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
@@ -109,6 +110,25 @@ export default function App() {
     }
   }
 
+  async function uploadTransfer() {
+    if (!selectedServer || !sessionToken || !isTauri()) return;
+    setUploading(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await invoke<string>("upload_transfer", {
+        server: selectedServer,
+        token: sessionToken,
+        certificatePem,
+      });
+      setNotice(result);
+      if (!result.startsWith("Upload cancelled")) await refreshTransfers();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setUploading(false);
+    }
+  }
   async function claimPairing() {
     if (!selectedServer || pairingCode.length !== 6 || !isTauri()) return;
 
@@ -191,9 +211,14 @@ export default function App() {
             <div className="paired-state"><span className="paired-dot" /> Paired · secure session active</div>
 <div className="transfer-heading">
   <h3>Available transfers</h3>
-  <button className="select-device" onClick={() => refreshTransfers()} disabled={loadingTransfers}>
-    {loadingTransfers ? "Refreshing…" : "Refresh"}
-  </button>
+  <div className="transfer-actions">
+    <button className="select-device" onClick={uploadTransfer} disabled={uploading || downloadingTransferId.length > 0}>
+      {uploading ? "Uploading…" : "Send a file"}
+    </button>
+    <button className="select-device" onClick={() => refreshTransfers()} disabled={loadingTransfers || uploading}>
+      {loadingTransfers ? "Refreshing…" : "Refresh"}
+    </button>
+  </div>
 </div>
  {transfers.length === 0 ? (
    <p className="transfer-empty">{loadingTransfers ? "Loading transfers…" : "No files have been shared yet."}</p>
@@ -209,7 +234,7 @@ export default function App() {
          <button
            className="download-transfer"
            onClick={() => downloadTransfer(transfer)}
-           disabled={downloadingTransferId.length > 0}
+           disabled={downloadingTransferId.length > 0 || uploading}
          >
            {downloadingTransferId === transfer.id ? "Saving…" : "Download"}
          </button>
