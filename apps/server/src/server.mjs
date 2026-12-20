@@ -424,6 +424,11 @@ server.listen(port, host, () => {
 });
 
 function shutdown() {
+  // Upgraded WebSocket connections are not closed by server.close().
+  // Terminate them explicitly so SIGTERM can complete during test and app shutdown.
+  for (const socket of connectedSockets) socket.terminate();
+  connectedSockets.clear();
+
   const closeServer = () => server.close(() => process.exit(0));
   if (bonjour && advertisedService) {
     bonjour.unpublishAll(() => { bonjour.destroy(); closeServer(); });
