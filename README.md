@@ -2,36 +2,163 @@
 
 **Files move naturally.**
 
-Airling is a gesture-powered local file transfer project for Windows and Android.
+Airling is a local-first file transfer experience designed to move files between Windows and Android devices over the same network — without routing files through cloud storage.
 
-## Goals
+The project combines a lightweight transfer service, native device discovery, secure pairing, and a desktop client. Its longer-term direction is gesture-driven interaction: making sending and receiving feel as natural as moving a file from one device to another.
 
-- Direct LAN transfers without cloud storage.
-- Stream large files without buffering entire transfers in memory.
-- Explicit device pairing and authorization.
-- Synchronized transfer feedback and gesture-driven interaction.
-- Shared, versioned protocol contracts.
+> **Project status:** Active development. The local transfer service and the Windows client foundation are implemented. Android support, gesture recognition, transfer progress feedback, and end-to-end device validation are still in progress. Airling is not yet a production-ready release.
+
+## What Airling is building
+
+- **Direct local transfers** — move files over a shared LAN instead of uploading them to a third-party cloud.
+- **Large-file streaming** — stream file contents rather than buffering an entire transfer in memory. The server's default maximum file size is 2 GiB.
+- **Device discovery** — find Airling hosts on the local network using mDNS.
+- **Explicit pairing** — authorize a device with a short-lived, single-use code.
+- **Encrypted transport** — use HTTPS/WSS for LAN connections, with explicit certificate trust and normal hostname/IP validation.
+- **Live updates** — receive authenticated WebSocket events when transfers become available.
+- **Gesture-first interaction (planned)** — explore camera-based gesture recognition, synchronized motion feedback, and haptics across devices.
+
+## Current implementation
+
+| Component | Implemented |
+| --- | --- |
+| Local server | Streaming upload/download, transfer metadata, SHA-256 verification, pairing, bearer-token authorization |
+| LAN discovery | mDNS advertisement by the server and native discovery in the Windows client |
+| Transport security | HTTPS/WSS on LAN bindings, persistent self-signed certificate provisioning, optional operator-supplied TLS certificate |
+| Windows desktop | Tauri 2 + React UI, device selection, certificate-backed pairing, authenticated transfer listing |
+| Windows transfers | Native file dialogs, streaming upload/download, size and SHA-256 verification |
+| Live events | Authenticated WebSocket client, reconnect handling, live transfer-list updates |
+| Android client | Planned |
+| Gesture recognition and synchronized feedback | Planned |
+
+The Windows client keeps its pairing token in application memory; it is not persisted. The transfer service stores received files and transfer metadata on the host.
+
+## How it works
+
+1. The host runs the Airling local server.
+2. The server advertises its service on the LAN through mDNS.
+3. The host starts a short-lived pairing session and shares the pairing code and public TLS certificate with the client through a trusted channel.
+4. The Windows client discovers the host, validates the supplied certificate, and claims the one-time code over HTTPS.
+5. Once paired, the client can list, upload, and download files. Authenticated WebSocket events keep the transfer list up to date.
+
+mDNS is used for discovery only; it does not establish trust or authenticate a device. Pairing and certificate validation remain mandatory for the Windows secure connection.
 
 ## Architecture
 
-- **Windows:** Tauri 2, React, Rust mDNS discovery, and pairing client.
-- **Local server:** streaming transfer API, pairing, WebSocket events, persistence, mDNS advertisement, and optional TLS.
-- **Android:** planned native discovery, host pairing UI, and transfer client.
-- **Shared protocol:** cross-client/server types.
+- **Windows app:** Tauri 2, React, TypeScript, and a Rust native layer for mDNS, TLS, file I/O, and WebSocket connectivity.
+- **Local server:** Node.js HTTP(S), streaming transfer endpoints, pairing and authorization, persistent metadata, WebSocket events, and mDNS advertisement.
+- **Shared protocol:** versioned protocol definitions used across project components.
+- **Android app:** planned native client and device interaction layer.
 
-Browser clients cannot rely on a portable API for browsing mDNS, so native platform adapters are required.
+A browser-only implementation is not sufficient for the intended experience: native platform integration is needed for local-network discovery, secure file access, and a polished device-to-device workflow.
 
-## Current status
+## Repository layout
 
-The server supports streaming upload/download, SHA-256 verification, host-initiated one-time pairing, bearer authorization, persistent transfer metadata, authenticated WebSocket events, mDNS discovery, and HTTPS/WSS with automatic persistent self-signed certificate provisioning on LAN bindings, or an operator-supplied PEM certificate and private key.
+```text
+apps/
+  server/       Local transfer service and pairing flow
+  windows/      Tauri desktop client
+packages/
+  protocol/     Shared protocol definitions
+```
 
-The Windows client has a Tauri/React shell, native mDNS discovery, device selection, HTTPS pairing with an explicitly supplied host certificate, authenticated transfer listing, streaming uploads/downloads with SHA-256 verification, and an authenticated WSS event listener with bounded reconnection. New transfers update the UI in real time, and the listing is refreshed after reconnecting. The bearer token remains in app memory. Certificate and IP/SAN validation are not bypassed.
+## Getting started
 
-## Security and limitations
+### Requirements
 
-- LAN server bindings automatically provision a persistent self-signed certificate. Windows pairing requires the certificate PEM obtained directly from the host and pins it for the pairing request. Certificate renewal/rotation UI is not implemented yet.
-- HTTP remains available for isolated development networks and is not encrypted.
-- Android host UI and discovery, gesture recognition, and end-to-end testing remain pending. The Windows WebSocket implementation has been added but has not yet been compiled or exercised against a live host. Windows streaming upload/download are implemented but have not yet been validated on a Windows machine.
-- The Windows client has not yet been built or validated on Windows.
+- Node.js 22 or newer
+- pnpm 10
+- Rust toolchain
+- Windows development environment for building and running the desktop app
 
-See [server documentation](apps/server/README.md) and [Windows client documentation](apps/windows/README.md).
+### Install dependencies
+
+```sh
+pnpm install
+```
+
+### Run the local server
+
+From the repository root:
+
+```sh
+pnpm --filter @airling/server start
+```
+
+By default, the server listens on `127.0.0.1:4318`. To make it discoverable by other devices on the local network:
+
+```sh
+AIRLING_HOST=0.0.0.0 pnpm --filter @airling/server start
+```
+
+On a LAN binding, the server provisions and reuses a self-signed TLS certificate by default. The startup output includes its certificate fingerprint and location. The public certificate must be transferred to the Windows client through a trusted out-of-band channel; never share the private key.
+
+To start a pairing session locally on the host:
+
+```sh
+pnpm --filter @airling/server pairing:start
+```
+
+The helper prints a six-digit code and its expiry. Pairing codes are single-use and valid for two minutes.
+
+### Run the Windows client
+
+```sh
+pnpm --filter @airling/windows dev
+pnpm --filter @airling/windows tauri dev
+```
+
+Build the frontend:
+
+```sh
+pnpm --filter @airling/windows build
+```
+
+Build the desktop application:
+
+```sh
+pnpm --filter @airling/windows tauri build
+```
+
+See the component documentation for platform-specific setup and security details.
+
+## Security model
+
+- Pairing codes are short-lived, single-use, and rate-limited.
+- Transfer APIs and WebSocket events require a bearer token issued after pairing.
+- Tokens are held in memory and are invalidated when the server restarts.
+- LAN bindings use HTTPS/WSS by default. TLS 1.2 is the minimum.
+- The Windows client requires the host's public certificate as an explicit trust anchor and still validates the certificate SAN against the discovered host address.
+- Bearer tokens are not placed in URLs.
+- mDNS advertisements are untrusted discovery metadata, not proof of device identity.
+- The TLS private key must remain on the host and must never be committed or shared.
+
+For a custom certificate, configure both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`. See the [server documentation](apps/server/README.md) for configuration and certificate setup.
+
+## Validation and known limitations
+
+- The Windows frontend build has passed in GitHub Actions. Check the [latest CI run](https://github.com/neocarvajal/airling/actions/workflows/ci.yml) for the current status of the server and native Windows test jobs.
+- Live Windows-to-host transfer validation is not yet complete.
+- Android discovery, pairing, and transfer support are not implemented yet.
+- Gesture recognition, synchronized animations, and haptic feedback are planned.
+- Transfer progress UI, device revocation, storage quotas, and transfer expiry policies are not implemented yet.
+- Self-signed certificate renewal and rotation do not yet have a dedicated user-facing workflow.
+
+## Documentation
+
+- [Local server](apps/server/README.md)
+- [Windows client](apps/windows/README.md)
+
+## Project direction
+
+Airling is being developed in stages:
+
+1. Establish a secure and reliable local transfer foundation.
+2. Complete the Windows experience and validate real device-to-device transfers.
+3. Build the Android client and complete cross-platform pairing.
+4. Add transfer progress, synchronized feedback, and gesture recognition.
+5. Refine the experience for everyday use.
+
+---
+
+**Airling — Files move naturally.**
