@@ -25,13 +25,11 @@ Run the frontend in a browser for UI work:
 pnpm --filter @airling/windows dev
 ```
 
-Run the native desktop application from this directory:
+Run the native desktop application from the repository root:
 
 ```sh
-pnpm tauri dev
+pnpm --filter @airling/windows tauri dev
 ```
-
-The Tauri CLI is not included as a dependency yet. Add it to the workspace when the native build toolchain is ready to be validated.
 
 ## Native prerequisites
 
