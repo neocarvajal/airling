@@ -13,6 +13,11 @@ export interface TransferCreatedResponse {
   transfer: TransferMetadata;
 }
 
+export interface TransferListResponse {
+  protocolVersion: typeof PROTOCOL_VERSION;
+  transfers: TransferMetadata[];
+}
+
 export interface ApiErrorResponse {
   error: {
     code: string;
