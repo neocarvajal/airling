@@ -6,9 +6,10 @@ The Windows client is a Tauri 2 application with a React frontend and Rust nativ
 
 - Bounded mDNS discovery for `_airling._tcp.local.`.
 - Protocol TXT validation and device selection.
-- Six-digit pairing claim through native Rust HTTP.
-- HTTPS selection when the server advertises TLS.
-- Rustls certificate validation through the platform's configured trust roots; certificate validation is never disabled.
+- Six-digit pairing claim through native Rust HTTPS.
+- Authenticated transfer listing through the native Rust client.
+- Explicit host-certificate trust for pairing and subsequent API requests; certificate hostname/IP validation remains enabled.
+- Session bearer token held in React memory only.
 
 ## Development
 
@@ -32,9 +33,9 @@ The Windows pairing command refuses HTTP-advertised hosts. HTTPS is required for
 2. Discover and select the host.
 3. Enter the six-digit code.
 4. The client claims the code over HTTPS using the explicitly supplied host certificate.
-5. The returned bearer token remains in app memory.
+5. The returned bearer token remains in app memory. The client then requests the authenticated transfer listing over HTTPS and displays file names, sizes, timestamps, and abbreviated SHA-256 values.
 
-The Android host UI is not implemented yet. Transfer UI and authenticated WebSocket client integration are also pending.
+The Android host UI is not implemented yet. Transfer download/upload actions, authenticated WebSocket client integration, and Android support are still pending.
 
 ## Security status
 
