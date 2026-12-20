@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { WebSocketServer, WebSocket } from "ws";
+import { Bonjour } from "bonjour-service";
 
 const protocolVersion = "1";
 const host = process.env.AIRLING_HOST ?? "127.0.0.1";
@@ -20,6 +21,10 @@ const pairingCodes = new Map();
 const pairingAttempts = new Map();
 const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 const connectedSockets = new Set();
+const mdnsEnabled = process.env.AIRLING_MDNS !== "false";
+const serviceName = process.env.AIRLING_DEVICE_NAME ?? "Airling Device";
+const bonjour = mdnsEnabled ? new Bonjour() : null;
+let advertisedService = null;
 const metadataPath = join(storageDirectory, "transfers.json");
 
 function sendJson(response, status, body) {
@@ -325,10 +330,23 @@ webSocketServer.on("connection", (socket) => {
 await loadTransfers();
 server.listen(port, host, () => {
   process.stdout.write(`Airling server listening on http://${host}:${port}\n`);
+  if (bonjour && host !== "127.0.0.1" && host !== "::1" && host !== "localhost") {
+    advertisedService = bonjour.publish({
+      name: serviceName, type: "airling", protocol: "tcp", port,
+      txt: { protocolVersion, httpPath: "/api/transfers", eventsPath: "/api/events" }
+    });
+    process.stdout.write("Airling mDNS service advertised as _airling._tcp.local\n");
+  }
 });
 
 function shutdown() {
-  server.close(() => process.exit(0));
+  const closeServer = () => server.close(() => process.exit(0));
+  if (bonjour && advertisedService) {
+    bonjour.unpublishAll(() => { bonjour.destroy(); closeServer(); });
+    return;
+  }
+  if (bonjour) bonjour.destroy();
+  closeServer();
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
