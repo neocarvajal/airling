@@ -517,6 +517,52 @@ export default function App() {
           </div>
         )}
 
+{hostServerStatus.status === "running" && (
+        <section className="host-send-panel">
+          <div className="host-send-heading">
+            <div>
+              <strong>Send to this Android</strong>
+              <small>Choose a file, then swipe it toward the phone to launch the transfer.</small>
+            </div>
+            <button className="select-device" onClick={chooseHostFile} disabled={launchingHostTransfer}>
+              {pendingHostFile ? "Choose another file" : "Choose file"}
+            </button>
+          </div>
+          {pendingHostFile && (
+            <div
+              className={"host-swipe-target " + (swipeDistance > 0 ? "dragging" : "") + (launchingHostTransfer ? " sending" : "")}
+              role="group"
+              aria-label="Swipe selected file toward Android to send"
+              onPointerDown={(event) => {
+                if (launchingHostTransfer) return;
+                setSwipeStartX(event.clientX);
+                setSwipeDistance(0);
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                if (swipeStartX !== null) setSwipeDistance(Math.max(0, Math.min(180, event.clientX - swipeStartX)));
+              }}
+              onPointerUp={(event) => {
+                if (swipeStartX !== null && event.clientX - swipeStartX >= 100) void launchHostTransfer();
+                setSwipeStartX(null);
+                setSwipeDistance(0);
+              }}
+              onPointerCancel={() => { setSwipeStartX(null); setSwipeDistance(0); }}
+            >
+              <div className="host-swipe-file" style={{ transform: "translateX(" + swipeDistance + "px)" }}>
+                <span className="host-swipe-file-icon">↗</span>
+                <span><strong>{pendingHostFile.fileName}</strong><small>{(pendingHostFile.size / 1024 / 1024).toFixed(2)} MB</small></span>
+              </div>
+              <div className="host-swipe-arrow">⟶</div>
+              <div className="host-swipe-phone"><span>▯</span><small>ANDROID</small></div>
+              <small className="host-swipe-hint">{launchingHostTransfer ? "Sending and verifying…" : "Swipe right to send"}</small>
+            </div>
+          )}
+          {pendingHostFile && !launchingHostTransfer && (
+            <button className="send-now" onClick={launchHostTransfer}>Send now instead</button>
+          )}
+        </section>
+        )}
         <div className="host-switch-list">
           <div className="host-switch-row">
             <div className="host-switch-copy">
@@ -650,50 +696,6 @@ export default function App() {
           {paired && sessionToken.length > 0 ? (
             <>
             <div className="paired-state"><span className="paired-dot" /> Paired · secure session active <span className={`connection-state ${connectionStatus}`}>{connectionStatus}</span></div>
-            <section className="host-send-panel">
-              <div className="host-send-heading">
-                <div>
-                  <strong>Send to this Android</strong>
-                  <small>Choose a file, then swipe it toward the phone to launch the transfer.</small>
-                </div>
-                <button className="select-device" onClick={chooseHostFile} disabled={launchingHostTransfer}>
-                  {pendingHostFile ? "Choose another file" : "Choose file"}
-                </button>
-              </div>
-              {pendingHostFile && (
-                <div
-                  className={"host-swipe-target " + (swipeDistance > 0 ? "dragging" : "") + (launchingHostTransfer ? " sending" : "")}
-                  role="group"
-                  aria-label="Swipe selected file toward Android to send"
-                  onPointerDown={(event) => {
-                    if (launchingHostTransfer) return;
-                    setSwipeStartX(event.clientX);
-                    setSwipeDistance(0);
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                  }}
-                  onPointerMove={(event) => {
-                    if (swipeStartX !== null) setSwipeDistance(Math.max(0, Math.min(180, event.clientX - swipeStartX)));
-                  }}
-                  onPointerUp={(event) => {
-                    if (swipeStartX !== null && event.clientX - swipeStartX >= 100) void launchHostTransfer();
-                    setSwipeStartX(null);
-                    setSwipeDistance(0);
-                  }}
-                  onPointerCancel={() => { setSwipeStartX(null); setSwipeDistance(0); }}
-                >
-                  <div className="host-swipe-file" style={{ transform: "translateX(" + swipeDistance + "px)" }}>
-                    <span className="host-swipe-file-icon">↗</span>
-                    <span><strong>{pendingHostFile.fileName}</strong><small>{(pendingHostFile.size / 1024 / 1024).toFixed(2)} MB</small></span>
-                  </div>
-                  <div className="host-swipe-arrow">⟶</div>
-                  <div className="host-swipe-phone"><span>▯</span><small>ANDROID</small></div>
-                  <small className="host-swipe-hint">{launchingHostTransfer ? "Sending and verifying…" : "Swipe right to send"}</small>
-                </div>
-              )}
-              {pendingHostFile && !launchingHostTransfer && (
-                <button className="send-now" onClick={launchHostTransfer}>Send now instead</button>
-              )}
-            </section>
 <div className="transfer-heading">
   <h3>Available transfers</h3>
   <div className="transfer-actions">
