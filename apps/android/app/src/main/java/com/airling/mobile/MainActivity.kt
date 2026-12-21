@@ -4,6 +4,8 @@ import android.Manifest
 import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -154,6 +156,7 @@ class MainActivity : AppCompatActivity() {
     private val locallyUploadedTransferIds = mutableSetOf<String>()
     private var lastArrivedTransferId: String? = null
     private var receivingEnabled = true
+    private var activityResumed = false
 
     private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -221,6 +224,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.sentFilesButton).setOnClickListener { showSentFiles() }
         receiveSwitch.setOnCheckedChangeListener { _, enabled ->
             receivingEnabled = enabled
+            updateScreenAwakeState()
             getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
                 .edit().putBoolean("receiving_enabled", enabled).apply()
             if (enabled && transferClient != null) {
@@ -297,6 +301,7 @@ class MainActivity : AppCompatActivity() {
             pairingPayload = null
             sessionToken = null
             transferClient = null
+            updateScreenAwakeState()
             transferPanel.visibility = View.GONE
             scannerContainer.visibility = View.VISIBLE
             manualPairingPanel.visibility = View.VISIBLE
@@ -358,6 +363,7 @@ class MainActivity : AppCompatActivity() {
                 transferClient = client
                 sessionToken = stored.token
                 runOnUiThread {
+                    updateScreenAwakeState()
                     showStatus(if (reachable) {
                         "Reconnected securely to ${stored.serviceName}. No QR scan is needed."
                     } else {
@@ -2178,6 +2184,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateScreenAwakeState() {
+        if (activityResumed && receivingEnabled && transferClient != null) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun playFileReceivedSound() {
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 75)
+            tone.startTone(ToneGenerator.TONE_PROP_ACK, 260)
+            mainHandler.postDelayed({ tone.release() }, 400)
+        } catch (_: RuntimeException) {
+            // Audio feedback must never interrupt file reception.
+        }
+    }
+
     private fun startEventStream() {
         stopEventStream()
         if (!receivingEnabled) return
@@ -2203,6 +2227,7 @@ class MainActivity : AppCompatActivity() {
                         // however, the server echoes that upload back to this
                         // client, so do not mislabel it as received from the PC.
                         if (!uploadInProgress && transfer.id !in locallyUploadedTransferIds) {
+                            playFileReceivedSound()
                             lastArrivedTransferId = transfer.id
                             recordActivity("Received from PC", transfer)
                         }
@@ -2210,6 +2235,7 @@ class MainActivity : AppCompatActivity() {
                         return@post
                     }
                     if (transfer.id !in locallyUploadedTransferIds) {
+                        playFileReceivedSound()
                         lastArrivedTransferId = transfer.id
                         recordActivity("Received from PC", transfer)
                         showIncomingFileBounce(transfer.fileName, "Ready to open or save", immersive = true)
@@ -2366,6 +2392,18 @@ class MainActivity : AppCompatActivity() {
             if (lock.isHeld) lock.release()
         }
         discoveryMulticastLock = null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        activityResumed = true
+        updateScreenAwakeState()
+    }
+
+    override fun onPause() {
+        activityResumed = false
+        updateScreenAwakeState()
+        super.onPause()
     }
 
     override fun onDestroy() {
