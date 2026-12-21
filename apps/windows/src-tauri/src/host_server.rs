@@ -82,7 +82,7 @@ fn pairing_qr_svg(payload: &str) -> Result<String, String> {
 
     let dimension = size + quiet_zone * 2;
     Ok(format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {dimension} {dimension}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#ffffff"/><path fill="#101820" d="{path}"/></svg>"#
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {dimension} {dimension}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#ffffff"/><path fill="#101820" d="{path}"/></svg>"##
     ))
 }
 
