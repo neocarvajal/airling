@@ -94,6 +94,7 @@ export default function App() {
   const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", enabled: true, discoverable: true });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
   const [hostIncomingTransfer, setHostIncomingTransfer] = useState<TransferMetadata | null>(null);
+  const [hostTransfers, setHostTransfers] = useState<TransferMetadata[]>([]);
   const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
   const [launchingHostTransfer, setLaunchingHostTransfer] = useState(false);
   const [swipeStart, setSwipeStart] = useState<{ x: number; y: number } | null>(null);
@@ -202,6 +203,7 @@ export default function App() {
     void listen<ServerEvent>("airling-host-transfer", ({ payload }) => {
       if (payload.protocolVersion !== "1" || payload.type !== "transfer.created" || !payload.transfer) return;
       setHostIncomingTransfer(payload.transfer);
+      void refreshHostTransfers();
       window.setTimeout(() => setHostIncomingTransfer((current) => current?.id === payload.transfer?.id ? null : current), 5000);
     }).then((stop) => {
       if (disposed) stop();
@@ -429,6 +431,28 @@ export default function App() {
     } finally {
       setDownloadingTransferId("");
       setTransferProgress(null);
+    }
+  }
+
+  async function refreshHostTransfers() {
+    if (!isTauri()) return;
+    try {
+      const items = await invoke<TransferMetadata[]>("list_host_transfers");
+      setHostTransfers(items);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  async function saveHostTransfer(transfer: TransferMetadata) {
+    if (!isTauri()) return;
+    setError("");
+    setNotice("");
+    try {
+      const message = await invoke<string>("save_host_transfer", { transferId: transfer.id });
+      setNotice(message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     }
   }
 
@@ -742,6 +766,23 @@ export default function App() {
             <span>{hostServerStatus.status === "running" ? "Ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Needs attention"}</span>
           </div>
         </div>
+
+        {hostTransfers.length > 0 && (
+          <section className="host-inbox" aria-label="Files received on this PC">
+            <div className="host-inbox-heading">
+              <div><strong>Received on this PC</strong><small>{hostTransfers.length} file{hostTransfers.length === 1 ? "" : "s"} · ready to save</small></div>
+              <button className="text-action" onClick={refreshHostTransfers}>Refresh</button>
+            </div>
+            <ul className="host-inbox-list">
+              {hostTransfers.map((transfer) => (
+                <li key={transfer.id}>
+                  <div className="host-inbox-file"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></div>
+                  <Button size="2" variant="soft" color="jade" onClick={() => void saveHostTransfer(transfer)}>Save file</Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {hostIncomingTransfer && (
           <div className="host-arrival-banner" role="status" aria-live="polite">
