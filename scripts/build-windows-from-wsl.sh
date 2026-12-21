@@ -116,7 +116,7 @@ shopt -s nullglob
 all_installers=("$OUTPUT_DIR"/*.exe "$OUTPUT_DIR"/*.msi)
 installers=()
 for installer in "${all_installers[@]}"; do
-  if [[ "$(basename "$installer")" == *"$NEXT_VERSION"* ]]; then
+  if [[ "$(basename "$installer")" == *"_${NEXT_VERSION}_"* ]]; then
     installers+=("$installer")
   fi
 done
