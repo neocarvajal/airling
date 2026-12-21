@@ -20,18 +20,19 @@ fail() {
   exit 1
 }
 
-echo "=== AIRLING MANUAL RELEASE PUBLISHER ==="
+echo "=== AIRLING MANUAL RELEASE PUBLISHER (NO GITHUB ACTIONS) ==="
 
 command -v git >/dev/null 2>&1 || fail "Git is required."
 command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required. Install it and run 'gh auth login'."
 command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required."
+command -v node >/dev/null 2>&1 || fail "Node.js is required."
 gh auth status >/dev/null 2>&1 || fail "GitHub CLI is not authenticated. Run 'gh auth login'."
 
 BRANCH="$(git branch --show-current)"
 [[ "$BRANCH" == "main" ]] || fail "Publish releases from main only (current branch: $BRANCH)."
 
 ORIGIN="$(git remote get-url origin)"
-[[ "$ORIGIN" == *"github.com:$REPO_SLUG.git" || "$ORIGIN" == *"github.com/$REPO_SLUG.git" ]] ||
+[[ "$ORIGIN" == *"github.com:$REPO_SLUG.git" || "$ORIGIN" == *"github.com/$REPO_SLUG" || "$ORIGIN" == *"github.com/$REPO_SLUG.git" ]] ||
   fail "The origin remote is not $REPO_SLUG (found: $ORIGIN)."
 
 git fetch origin main --tags
@@ -72,19 +73,18 @@ for (const path of jsonPaths) {
   if (data.version !== expected) throw new Error(`${path} has version ${data.version}; expected ${expected}`);
 }
 const gradle = fs.readFileSync("apps/android/app/build.gradle.kts", "utf8");
-const androidVersion = gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1];
+const androidVersion = gradle.match(/versionName\\s*=\\s*"([^"]+)"/)?.[1];
 if (androidVersion !== expected) {
   throw new Error(`Android versionName is ${androidVersion ?? "missing"}; expected ${expected}`);
 }
 const [major, minor, patch] = expected.split(".").map(Number);
 const expectedVersionCode = major * 1_000_000 + minor * 1_000 + patch;
-const androidVersionCode = Number(gradle.match(/versionCode\s*=\s*(\d+)/)?.[1]);
+const androidVersionCode = Number(gradle.match(/versionCode\\s*=\\s*(\\d+)/)?.[1]);
 if (androidVersionCode !== expectedVersionCode) {
   throw new Error("Android versionCode is " + (androidVersionCode || "missing") + "; expected " + expectedVersionCode);
 }
 NODE
 
-# The only permitted tracked edits are the version metadata changed by local builds.
 if [[ -n "$(git diff --cached --name-only)" ]]; then
   fail "The Git index contains staged changes. Commit or unstage them deliberately before publishing."
 fi
@@ -102,25 +102,19 @@ while IFS= read -r untracked; do
   fail "Untracked source file detected: $untracked. Commit the tested source deliberately before publishing."
 done < <(git ls-files --others --exclude-standard)
 
-ASSETS=()
 APK="$ANDROID_DIR/Airling_$VERSION.apk"
-if [[ -f "$APK" ]]; then
-  ASSETS+=("$APK")
-fi
+[[ -s "$APK" ]] || fail "The Android APK for $VERSION is missing or empty: $APK. Build it with 'pnpm android:apk'."
 
 shopt -s nullglob
 WINDOWS_CANDIDATES=("$WINDOWS_DIR"/*.exe "$WINDOWS_DIR"/*.msi)
 shopt -u nullglob
+WINDOWS_ASSETS=()
 for asset in "${WINDOWS_CANDIDATES[@]}"; do
   if [[ "$(basename "$asset")" == *"_${VERSION}_"* ]]; then
-    ASSETS+=("$asset")
-  else
-    echo "Skipping installer from another version: $(basename "$asset")"
+    WINDOWS_ASSETS+=("$asset")
   fi
 done
-
-(("${#ASSETS[@]}" > 0)) || fail "No build artifacts for version $VERSION were found. Expected $APK and/or versioned EXE/MSI files in $WINDOWS_DIR."
-
+(("${#WINDOWS_ASSETS[@]}" > 0)) || fail "The Windows installer for $VERSION is missing. Build it with 'pnpm windows:installer'."
 
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
   fail "Tag $TAG already exists locally. Releases are immutable; choose a new version."
@@ -129,21 +123,21 @@ if gh release view "$TAG" --repo "$REPO_SLUG" >/dev/null 2>&1; then
   fail "GitHub release $TAG already exists."
 fi
 
+ASSETS=("$APK" "${WINDOWS_ASSETS[@]}")
 echo
 echo "Release candidate: Airling $VERSION"
 echo "Source commit:     $LOCAL_HEAD"
-echo "Assets to publish:"
+echo "Required assets:"
 for asset in "${ASSETS[@]}"; do
   [[ -s "$asset" ]] || fail "Build artifact is empty: $asset"
   ls -lh "$asset"
 done
 echo
-echo "This will commit only the version metadata, push main, create tag $TAG, and publish a GitHub Release."
-echo "The tested installers/APK will be attached. No GitHub Actions will be used."
+echo "This will commit only version metadata if needed, push main, create tag $TAG, and publish both installers directly with GitHub CLI."
+echo "GitHub Actions are not used."
 read -r -p "Type PUBLISH to continue: " confirmation
 [[ "$confirmation" == "PUBLISH" ]] || fail "Cancelled. No release was published."
 
-# Commit only the version files. Artifacts and all unrelated files remain untouched.
 git add -- "${VERSION_FILES[@]}"
 if ! git diff --cached --quiet; then
   git commit -m "chore(release): prepare Airling $VERSION"
