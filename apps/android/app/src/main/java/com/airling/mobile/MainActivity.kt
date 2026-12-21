@@ -630,7 +630,8 @@ class MainActivity : AppCompatActivity() {
                 if (!queuedServices.add(serviceKey)) return
                 pendingServices.addLast(serviceInfo)
                 resolveNext?.invoke()
-            }            override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
+            }
+            override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
                 runOnUiThread {
