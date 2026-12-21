@@ -14,6 +14,7 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.LinearLayout
 import android.view.View
+import okhttp3.WebSocket
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
@@ -68,6 +69,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gestureLaunchView: GestureLaunchView
     private var pendingUploadUri: Uri? = null
     private var pendingDownload: AirlingTransfer? = null
+    private var eventsSocket: WebSocket? = null
+    private var eventsRetryRunnable: Runnable? = null
+    private var eventsActive = false
+    private var uploadInProgress = false
+    private var lastArrivedTransferId: String? = null
 
     private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -114,6 +120,7 @@ class MainActivity : AppCompatActivity() {
         val options = BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         scanner = BarcodeScanning.getClient(options)
         scanButton.setOnClickListener {
+            stopEventStream()
             pairingPayload = null
             sessionToken = null
             transferClient = null
@@ -301,6 +308,7 @@ class MainActivity : AppCompatActivity() {
                     transferPanel.visibility = View.VISIBLE
                     scanBusy.set(true)
                     refreshTransfers()
+                    startEventStream()
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -324,7 +332,9 @@ class MainActivity : AppCompatActivity() {
                         transferStatus.text = "No files shared yet. Send a file to get started."
                     } else {
                         transferStatus.text = "${items.size} shared files"
+                        val arrivedId = lastArrivedTransferId
                         items.forEach { transfer ->
+                            val justArrived = transfer.id == arrivedId
                             val row = LinearLayout(this).apply {
                                 orientation = LinearLayout.VERTICAL
                                 setPadding(0, 16, 0, 16)
@@ -333,6 +343,20 @@ class MainActivity : AppCompatActivity() {
                                 text = transfer.fileName
                                 textSize = 16f
                                 setTextColor(android.graphics.Color.rgb(237, 245, 240))
+                            }
+                            if (justArrived) {
+                                row.background = android.graphics.drawable.GradientDrawable().apply {
+                                    setColor(android.graphics.Color.rgb(29, 53, 43))
+                                    cornerRadius = 16f
+                                    setStroke(1, android.graphics.Color.rgb(120, 201, 161))
+                                }
+                                val arrived = TextView(this).apply {
+                                    text = "JUST ARRIVED"
+                                    textSize = 10f
+                                    setTextColor(android.graphics.Color.rgb(168, 240, 208))
+                                    setPadding(0, 4, 0, 8)
+                                }
+                                row.addView(arrived)
                             }
                             val detail = TextView(this).apply {
                                 text = "${formatBytes(transfer.size)} · ${transfer.createdAt}"
@@ -347,7 +371,13 @@ class MainActivity : AppCompatActivity() {
                             row.addView(detail)
                             row.addView(download)
                             transferList.addView(row)
+                            if (justArrived) {
+                                row.alpha = 0f
+                                row.translationY = 18f
+                                row.animate().alpha(1f).translationY(0f).setDuration(520).start()
+                            }
                         }
+                        lastArrivedTransferId = null
                     }
                 }
             } catch (error: Exception) {
@@ -379,6 +409,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun uploadSelectedFile(uri: Uri) {
         val client = transferClient ?: return
+        uploadInProgress = true
         transferStatus.text = "Preparing upload…"
         networkExecutor.execute {
             try {
@@ -386,13 +417,55 @@ class MainActivity : AppCompatActivity() {
                     runOnUiThread { transferStatus.text = "Sending ${formatBytes(sent)} / ${formatBytes(total)}" }
                 }
                 runOnUiThread {
-                    transferStatus.text = "Uploaded and verified ${uploaded.fileName}."
+                    uploadInProgress = false
+                    transferStatus.text = "Sent and verified ${uploaded.fileName}."
                     refreshTransfers()
                 }
             } catch (error: Exception) {
-                runOnUiThread { transferStatus.text = error.message ?: "Upload failed." }
+                runOnUiThread {
+                    uploadInProgress = false
+                    transferStatus.text = error.message ?: "Upload failed."
+                }
             }
         }
+    }
+
+    private fun startEventStream() {
+        stopEventStream()
+        eventsActive = true
+        connectEventStream()
+    }
+
+    private fun connectEventStream() {
+        if (!eventsActive) return
+        val client = transferClient ?: return
+        eventsSocket = client.listenEvents(
+            onTransferCreated = { transfer ->
+                mainHandler.post {
+                    if (!eventsActive || uploadInProgress) return@post
+                    lastArrivedTransferId = transfer.id
+                    transferStatus.text = "Received from your PC: ${transfer.fileName}"
+                    refreshTransfers()
+                }
+            },
+            onDisconnected = {
+                mainHandler.post {
+                    if (!eventsActive) return@post
+                    eventsSocket = null
+                    eventsRetryRunnable?.let(mainHandler::removeCallbacks)
+                    eventsRetryRunnable = Runnable { connectEventStream() }
+                    mainHandler.postDelayed(eventsRetryRunnable!!, 2500)
+                }
+            }
+        )
+    }
+
+    private fun stopEventStream() {
+        eventsActive = false
+        eventsRetryRunnable?.let(mainHandler::removeCallbacks)
+        eventsRetryRunnable = null
+        eventsSocket?.close(1000, "Activity stopped")
+        eventsSocket = null
     }
 
     private fun formatBytes(bytes: Long): String = when {
@@ -439,6 +512,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         stopServiceDiscovery()
+        stopEventStream()
         transferClient = null
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
         if (::networkExecutor.isInitialized) networkExecutor.shutdown()
