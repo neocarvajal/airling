@@ -20,6 +20,7 @@ class GestureLaunchView @JvmOverloads constructor(
     var onLaunch: (() -> Unit)? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var downY = 0f
+    private var downX = 0f
     private var dragY = 0f
     private var launched = false
     private var animationProgress = 0f
@@ -59,6 +60,7 @@ class GestureLaunchView @JvmOverloads constructor(
                 velocityTracker?.recycle()
                 velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
                 downY = event.y
+                downX = event.x
                 dragY = 0f
                 launched = false
                 invalidate()
@@ -85,7 +87,8 @@ class GestureLaunchView @JvmOverloads constructor(
                 } else {
                     dragY = 0f
                     invalidate()
-                    performClick()
+                    val tapSlop = 12f * resources.displayMetrics.density
+                    if (abs(event.y - downY) < tapSlop && abs(event.x - downX) < tapSlop) performClick()
                 }
                 return true
             }
