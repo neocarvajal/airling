@@ -139,6 +139,7 @@ internal class TransferClient(
         progress: (Long, Long) -> Unit
     ): AirlingTransfer {
         val resolver = context.contentResolver
+        if (cancellationRequested.get()) throw IOException("Transfer cancelled.")
         val metadata = resolver.query(uri, null, null, null, null)?.use { cursor ->
             if (!cursor.moveToFirst()) throw IllegalStateException("Could not read the selected file.")
             val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -152,6 +153,7 @@ internal class TransferClient(
             fileName.none { it.code !in 32..126 }) { "The selected file name is not supported." }
         val size = metadata.second ?: throw IllegalStateException("The selected file does not report a known size.")
         require(size in 0..MAX_FILE_SIZE) { "Airling supports files up to 2 GB." }
+        if (cancellationRequested.get()) throw IOException("Transfer cancelled.")
 
         val digest = MessageDigest.getInstance("SHA-256")
         var prepared = 0L
