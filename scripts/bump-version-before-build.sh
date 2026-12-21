@@ -33,15 +33,6 @@ echo "Next version:     $NEXT_VERSION"
 
 pnpm --dir "$ROOT_DIR" version:set "$NEXT_VERSION"
 
-git add \
-  package.json \
-  apps/server/package.json \
-  apps/windows/package.json \
-  apps/windows/src-tauri/tauri.conf.json \
-  apps/android/app/build.gradle.kts
-
-git commit -m "chore(release): bump version to $NEXT_VERSION"
-
 echo
-echo "Release version committed: $NEXT_VERSION"
-echo "Commit: $(git rev-parse HEAD)"
+echo "Local version metadata updated to: $NEXT_VERSION"
+echo "No Git commit, push, or tag was created."
