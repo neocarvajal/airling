@@ -107,6 +107,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var transferPanel: View
     private lateinit var transferList: LinearLayout
     private lateinit var transferStatus: TextView
+    private lateinit var transferProgressBar: android.widget.ProgressBar
+    private lateinit var transferProgressDetails: TextView
     private lateinit var receiveAnimationPanel: View
     private lateinit var receiveAnimationIcon: TextView
     private lateinit var receiveAnimationLabel: TextView
@@ -168,6 +170,8 @@ class MainActivity : AppCompatActivity() {
         transferPanel = findViewById(R.id.transferPanel)
         transferList = findViewById(R.id.transferList)
         transferStatus = findViewById(R.id.transferStatus)
+        transferProgressBar = findViewById(R.id.transferProgressBar)
+        transferProgressDetails = findViewById(R.id.transferProgressDetails)
         receiveAnimationPanel = findViewById(R.id.receiveAnimationPanel)
         receiveAnimationIcon = findViewById(R.id.receiveAnimationIcon)
         receiveAnimationLabel = findViewById(R.id.receiveAnimationLabel)
@@ -999,6 +1003,59 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private data class TransferRateSample(
+        var lastBytes: Long = 0,
+        var lastAtMs: Long = 0,
+        var lastUiAtMs: Long = 0,
+        var speedBytesPerSecond: Double = 0.0
+    )
+
+    private fun updateTransferProgress(
+        fileName: String,
+        direction: String,
+        transferred: Long,
+        total: Long,
+        sample: TransferRateSample
+    ) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val elapsed = if (sample.lastAtMs > 0) (now - sample.lastAtMs) / 1000.0 else 0.0
+        val delta = (transferred - sample.lastBytes).coerceAtLeast(0)
+        if (elapsed > 0 && delta > 0) {
+            val instant = delta / elapsed
+            sample.speedBytesPerSecond = if (sample.speedBytesPerSecond > 0) {
+                sample.speedBytesPerSecond * 0.68 + instant * 0.32
+            } else instant
+        }
+        sample.lastBytes = transferred
+        sample.lastAtMs = now
+        if (now - sample.lastUiAtMs < 120 && transferred < total) return
+        sample.lastUiAtMs = now
+        val percent = if (total > 0) ((transferred * 1000L) / total).toInt().coerceIn(0, 1000) else 0
+        val remaining = (total - transferred).coerceAtLeast(0)
+        val speed = sample.speedBytesPerSecond
+        val rate = if (speed > 0) "${formatBytes(speed.toLong())}/s" else "Calculating speed…"
+        val eta = if (remaining == 0L && total > 0) "Verifying integrity…"
+            else if (speed > 1.0) {
+                val seconds = (remaining / speed).toLong()
+                if (seconds >= 60) "${seconds / 60}m ${seconds % 60}s left" else "${seconds}s left"
+            } else "Calculating time…"
+        mainHandler.post {
+            transferProgressBar.visibility = View.VISIBLE
+            transferProgressDetails.visibility = View.VISIBLE
+            transferProgressBar.progress = percent
+            transferProgressDetails.text = "$direction · $rate · $eta"
+            val completed = if (total > 0) (transferred * 100 / total).coerceIn(0, 100) else 0
+            receiveAnimationLabel.text = "$fileName · $completed%"
+        }
+    }
+
+    private fun hideTransferProgress() {
+        mainHandler.post {
+            transferProgressBar.visibility = View.GONE
+            transferProgressDetails.visibility = View.GONE
+        }
+    }
+
     private fun showIncomingFileBounce(fileName: String, message: String) {
         receiveAnimationIcon.text = fileTypeIcon(fileName)
         receiveAnimationLabel.text = "$fileName · $message"
@@ -1103,13 +1160,13 @@ class MainActivity : AppCompatActivity() {
         networkExecutor.execute {
             val temporary = java.io.File(cacheDir, "airling-${transfer.id}.part")
             try {
+                val progressSample = TransferRateSample()
                 client.download(transfer, temporary) { received, total ->
-                    runOnUiThread {
-                        val progress = if (total > 0) (received * 100 / total).toInt() else 0
-                        receiveAnimationLabel.text = "${transfer.fileName} · ${progress}%"
-                        transferStatus.text = "Preparing preview · ${formatBytes(received)} / ${formatBytes(total)}"
-                    }
+                    updateTransferProgress(transfer.fileName, "Preparing preview", received, total, progressSample)
+                    val percent = if (total > 0) (received * 100 / total).toInt() else 0
+                    mainHandler.post { transferStatus.text = "Preparing preview · $percent% · ${formatBytes(received)} / ${formatBytes(total)}" }
                 }
+                hideTransferProgress()
                 val previewDirectory = java.io.File(cacheDir, "previews")
                 if (!previewDirectory.exists() && !previewDirectory.mkdirs()) {
                     throw IllegalStateException("Airling could not prepare its private preview storage.")
@@ -1144,6 +1201,7 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (error: Exception) {
                 temporary.delete()
+                hideTransferProgress()
                 runOnUiThread {
                     transferStatus.text = error.message ?: "Could not open the received file."
                     showIncomingFileBounce(transfer.fileName, "Preview unavailable")
@@ -1158,13 +1216,13 @@ class MainActivity : AppCompatActivity() {
         networkExecutor.execute {
             val temporary = java.io.File(cacheDir, "airling-${transfer.id}.part")
             try {
+                val progressSample = TransferRateSample()
                 client.download(transfer, temporary) { received, total ->
-                    runOnUiThread {
-                        val progress = if (total > 0) (received * 100 / total).toInt() else 0
-                        receiveAnimationLabel.text = "${transfer.fileName} · $progress% received"
-                        transferStatus.text = "Receiving ${formatBytes(received)} / ${formatBytes(total)}"
-                    }
+                    updateTransferProgress(transfer.fileName, "Receiving", received, total, progressSample)
+                    val percent = if (total > 0) (received * 100 / total).toInt() else 0
+                    mainHandler.post { transferStatus.text = "Receiving $percent% · ${formatBytes(received)} / ${formatBytes(total)}" }
                 }
+                hideTransferProgress()
                 contentResolver.openOutputStream(uri, "w")?.use { output ->
                     temporary.inputStream().use { input -> input.copyTo(output) }
                 } ?: throw IllegalStateException("Could not write to the selected destination.")
@@ -1176,6 +1234,7 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (error: Exception) {
                 temporary.delete()
+                hideTransferProgress()
                 runOnUiThread { transferStatus.text = error.message ?: "Download failed." }
             }
         }
@@ -1191,9 +1250,13 @@ class MainActivity : AppCompatActivity() {
         transferStatus.text = "Preparing upload…"
         networkExecutor.execute {
             try {
+                val progressSample = TransferRateSample()
                 val uploaded = client.upload(this, uri) { sent, total ->
-                    runOnUiThread { transferStatus.text = "Sending ${formatBytes(sent)} / ${formatBytes(total)}" }
+                    updateTransferProgress("Selected file", "Sending", sent, total, progressSample)
+                    val percent = if (total > 0) (sent * 100 / total).toInt() else 0
+                    mainHandler.post { transferStatus.text = "Sending $percent% · ${formatBytes(sent)} / ${formatBytes(total)}" }
                 }
+                hideTransferProgress()
                 runOnUiThread {
                     uploadInProgress = false
                     recordActivity("Sent to PC", uploaded)
@@ -1201,6 +1264,7 @@ class MainActivity : AppCompatActivity() {
                     refreshTransfers()
                 }
             } catch (error: Exception) {
+                hideTransferProgress()
                 runOnUiThread {
                     uploadInProgress = false
                     transferStatus.text = error.message ?: "Upload failed."
