@@ -568,7 +568,7 @@ async fn upload_transfer(
     };
     let file_name = path.file_name()
         .and_then(|name| name.to_str())
-        .filter(|name| !name.is_empty() && name.len() <= 255 && name.is_ascii() && !name.chars().any(char::is_control))
+        .filter(|name| !name.is_empty() && name.len() <= 255 && !name.chars().any(char::is_control))
         .ok_or_else(|| "The selected file has an unsupported name.".to_string())?
         .to_string();
     let metadata = tokio::fs::metadata(&path).await
@@ -629,7 +629,7 @@ async fn upload_transfer(
         .bearer_auth(token)
         .header("content-type", "application/octet-stream")
         .header("content-length", expected_size)
-        .header("x-airling-file-name", &file_name)
+        .header("x-airling-file-name-utf8", file_name.as_bytes().iter().map(|byte| format!("{byte:02x}")).collect::<String>())
         .header("x-airling-file-size", expected_size)
         .header("x-airling-sha256", &expected_hash)
         .body(reqwest::Body::wrap_stream(stream))
@@ -738,7 +738,7 @@ fn queue_host_file(path: String, state: State<'_, PendingHostFileState>) -> Resu
     }
     let file_name = path.file_name()
         .and_then(|name| name.to_str())
-        .filter(|name| !name.is_empty() && name.len() <= 255 && name.is_ascii() && !name.chars().any(char::is_control))
+        .filter(|name| !name.is_empty() && name.len() <= 255 && !name.chars().any(char::is_control))
         .ok_or_else(|| "The dropped file name is not supported. Use an ASCII file name.".to_string())?
         .to_string();
     let selection = HostFileSelection { file_name, size: metadata.len() };
@@ -760,7 +760,7 @@ fn select_host_file(state: State<'_, PendingHostFileState>) -> Result<Option<Hos
     };
     let file_name = path.file_name()
         .and_then(|name| name.to_str())
-        .filter(|name| !name.is_empty() && name.len() <= 255 && name.is_ascii() && !name.chars().any(char::is_control))
+        .filter(|name| !name.is_empty() && name.len() <= 255 && !name.chars().any(char::is_control))
         .ok_or_else(|| "The selected file has an unsupported name.".to_string())?
         .to_string();
     let metadata = std::fs::metadata(&path)
@@ -781,7 +781,7 @@ async fn upload_selected_file_to_host(
 ) -> Result<String, String> {
     let file_name = path.file_name()
         .and_then(|name| name.to_str())
-        .filter(|name| !name.is_empty() && name.len() <= 255 && name.is_ascii() && !name.chars().any(char::is_control))
+        .filter(|name| !name.is_empty() && name.len() <= 255 && !name.chars().any(char::is_control))
         .ok_or_else(|| "The selected file has an unsupported name.".to_string())?
         .to_string();
     let metadata = tokio::fs::metadata(&path).await
@@ -841,7 +841,7 @@ async fn upload_selected_file_to_host(
         .bearer_auth(token)
         .header("content-type", "application/octet-stream")
         .header("content-length", expected_size)
-        .header("x-airling-file-name", &file_name)
+        .header("x-airling-file-name-utf8", file_name.as_bytes().iter().map(|byte| format!("{byte:02x}")).collect::<String>())
         .header("x-airling-file-size", expected_size)
         .header("x-airling-sha256", &expected_hash)
         .body(reqwest::Body::wrap_stream(stream))
