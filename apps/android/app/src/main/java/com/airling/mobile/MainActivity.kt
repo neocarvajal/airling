@@ -1053,7 +1053,6 @@ class MainActivity : AppCompatActivity() {
             transferProgressBar.visibility = View.VISIBLE
             transferProgressDetails.visibility = View.VISIBLE
             cancelTransferButton.visibility = if (transferred < total) View.VISIBLE else View.GONE
-            cancelTransferButton.isEnabled = true
             transferProgressBar.progress = percent
             transferProgressDetails.text = "$direction · $rate · $eta"
             val completed = if (total > 0) (transferred * 100 / total).coerceIn(0, 100) else 0
