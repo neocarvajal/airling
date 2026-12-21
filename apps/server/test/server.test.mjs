@@ -160,9 +160,14 @@ test("the host can request a graceful local server shutdown", async (t) => {
   const response = await fetch(`${running.baseUrl}/api/host/shutdown`, { method: "POST" });
   assert.equal(response.status, 202);
   assert.deepEqual(await response.json(), { status: "shutting-down" });
+  let timeout;
   await Promise.race([
     once(running.child, "exit"),
-    new Promise((_, reject) => setTimeout(() => reject(new Error("Server did not shut down gracefully.")), 5000))
+    new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new Error("Server did not shut down gracefully.")), 5000);
+      timeout.unref();
+    })
   ]);
+  clearTimeout(timeout);
   assert.notEqual(running.child.exitCode, null);
 });
