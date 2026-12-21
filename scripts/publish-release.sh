@@ -140,9 +140,7 @@ fi
 RELEASE_COMMIT="$(git rev-parse HEAD)"
 
 git push origin main
-if [[ "$TAG_EXISTS" -eq 0 ]]; then
-  git tag -a "$TAG" -m "Airling $VERSION"
-fi
+git tag -a "$TAG" -m "Airling $VERSION"
 git push origin "$TAG"
 
 CHECKSUM_FILE="$ROOT_DIR/artifacts/SHA256SUMS-$VERSION.txt"
