@@ -1298,3 +1298,24 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
 @media (prefers-reduced-motion: reduce) {
   .activity-filters button { transition: none; }
 }
+
+
+.activity-entry-action {
+  color: #55e6df;
+}
+.activity-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  color: #94a5c4;
+  font-size: 10px;
+}
+.history-section .transfer-item:has(.transfer-file-icon) {
+  align-items: center;
+}
+.history-section .transfer-item .transfer-info {
+  min-width: 0;
+}
+.history-section .transfer-info small {
+  line-height: 1.5;
+}
