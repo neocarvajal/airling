@@ -90,16 +90,27 @@ function mergeTransferLists(
 
 function fileTypeIcon(fileName: string): string {
   const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
-  if (["pdf"].includes(extension)) return "📕";
-  if (["doc", "docx", "odt", "rtf"].includes(extension)) return "📘";
-  if (["xls", "xlsx", "csv"].includes(extension)) return "📗";
-  if (["ppt", "pptx"].includes(extension)) return "📙";
-  if (["zip", "rar", "7z", "tar", "gz"].includes(extension)) return "🗜️";
-  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "heic"].includes(extension)) return "🖼️";
-  if (["mp4", "mov", "mkv", "avi", "webm"].includes(extension)) return "🎬";
-  if (["mp3", "wav", "flac", "m4a", "ogg"].includes(extension)) return "🎵";
-  if (["js", "ts", "tsx", "jsx", "py", "rs", "java", "kt", "json", "html", "css"].includes(extension)) return "💻";
-  return "📄";
+  if (extension === "pdf") return "PDF";
+  if (["xls", "xlsx", "csv"].includes(extension)) return "XLS";
+  if (["doc", "docx", "odt", "rtf"].includes(extension)) return "DOC";
+  if (["ppt", "pptx"].includes(extension)) return "PPT";
+  if (["zip", "rar", "7z", "tar", "gz"].includes(extension)) return "ZIP";
+  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "heic"].includes(extension)) return "IMG";
+  if (["mp4", "mov", "mkv", "avi", "webm"].includes(extension)) return "VID";
+  if (["mp3", "wav", "flac", "m4a", "ogg"].includes(extension)) return "AUD";
+  if (["js", "ts", "tsx", "jsx", "py", "rs", "java", "kt", "json", "html", "css"].includes(extension)) return "CODE";
+  return extension ? extension.slice(0, 4).toUpperCase() : "FILE";
+}
+
+function fileTypeTone(fileName: string): string {
+  const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
+  if (extension === "pdf") return "pdf";
+  if (["xls", "xlsx", "csv"].includes(extension)) return "excel";
+  if (["doc", "docx", "odt", "rtf"].includes(extension)) return "word";
+  if (["ppt", "pptx"].includes(extension)) return "powerpoint";
+  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "heic"].includes(extension)) return "image";
+  if (["zip", "rar", "7z", "tar", "gz"].includes(extension)) return "archive";
+  return "generic";
 }
 
 export default function App() {
@@ -132,6 +143,7 @@ export default function App() {
   const [gestureStatus, setGestureStatus] = useState("Waiting for camera…");
   const [gestureProgress, setGestureProgress] = useState(0);
   const [gestureGrabbed, setGestureGrabbed] = useState(false);
+  const [gestureModalOpen, setGestureModalOpen] = useState(false);
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const cameraOverlayRef = useRef<HTMLCanvasElement | null>(null);
   const [fileDropActive, setFileDropActive] = useState(false);
@@ -592,7 +604,8 @@ export default function App() {
       setPendingHostFile(selected);
       setGestureProgress(0);
       setGestureGrabbed(false);
-      setGestureStatus("Show an open hand, then close it to grab the file");
+      setGestureModalOpen(false);
+      setGestureStatus("Show an open hand, then close it to capture the file");
       setNotice("File ready · open your hand, then close it to grab and send.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -609,7 +622,9 @@ export default function App() {
         setPendingHostFile(selected);
         setGestureProgress(0);
         setGestureGrabbed(false);
-        setNotice("File ready · open your hand, then close it to grab and send.");
+        setGestureModalOpen(false);
+        setGestureStatus("Show an open hand, then close it to capture the file");
+        setNotice("File ready · close your hand to capture, then move toward or away to release.");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -622,6 +637,7 @@ export default function App() {
     setPendingHostFile(null);
     setGestureProgress(0);
     setGestureGrabbed(false);
+    setGestureModalOpen(false);
     setGestureStatus("Camera off · choose a file to activate Air Grab");
     setNotice("File selection cancelled. Camera is off.");
     setError("");
@@ -637,6 +653,7 @@ export default function App() {
   async function launchHostTransfer() {
     if (!pendingHostFile || launchingHostTransfer || cancelingHostFile || uploading || downloadingTransferId.length > 0 || !isTauri()) return;
     setLaunchingHostTransfer(true);
+    setGestureModalOpen(false);
     transferSampleRef.current = null;
     setTransferProgress(null);
     setError("");
@@ -659,7 +676,8 @@ export default function App() {
   }
 
 
-  // Air Grab: arm with an open palm, then close the hand to pick up and send the file.
+  // Air Grab: open palm arms the gesture; a sustained fist captures the file.
+  // A clear change in apparent palm size then releases it (toward or away from camera).
   useEffect(() => {
     if (!pendingHostFile || launchingHostTransfer || uploading || downloadingTransferId.length > 0 || !isTauri()) return;
     let cancelled = false;
@@ -669,8 +687,11 @@ export default function App() {
     let lastVideoTime = -1;
     let lastSeenAt = 0;
     let fistStartedAt = 0;
+    let depthStartedAt = 0;
     let armed = false;
+    let captured = false;
     let sent = false;
+    let capturedPalmWidth = 0;
 
     async function startHandTracking() {
       try {
@@ -680,7 +701,7 @@ export default function App() {
         setGestureStatus("Requesting camera permission…");
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
-          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
         });
         if (cancelled) { stream.getTracks().forEach((track) => track.stop()); return; }
         const video = cameraVideoRef.current;
@@ -703,7 +724,7 @@ export default function App() {
           numHands: 1,
         });
         if (cancelled) return;
-        setGestureStatus("Show an open hand, then close it to grab the file");
+        setGestureStatus("Show an open hand to arm Air Grab");
 
         const detect = () => {
           if (cancelled || !landmarker || !video || video.readyState < 2) {
@@ -715,49 +736,72 @@ export default function App() {
             const result = landmarker.detectForVideo(video, performance.now());
             const hand = result.landmarks?.[0];
             if (hand?.length) {
-              lastSeenAt = performance.now();
+              const now = performance.now();
+              lastSeenAt = now;
               const wrist = hand[0];
               const fingerPairs = [[8, 6], [12, 10], [16, 14], [20, 18]];
               const extendedFingers = fingerPairs.filter(([tip, pip]) => {
                 const tipDistance = Math.hypot(hand[tip].x - wrist.x, hand[tip].y - wrist.y);
                 const pipDistance = Math.hypot(hand[pip].x - wrist.x, hand[pip].y - wrist.y);
-                return tipDistance > pipDistance * 1.12;
+                return tipDistance > pipDistance * 1.18;
               }).length;
+              const palmWidth = Math.hypot(hand[5].x - hand[17].x, hand[5].y - hand[17].y);
               const openPalm = extendedFingers >= 3;
               const closedHand = extendedFingers <= 1;
 
-              if (openPalm) {
+              if (!captured && openPalm) {
                 armed = true;
                 fistStartedAt = 0;
                 setGestureGrabbed(false);
                 setGestureProgress(0);
-                setGestureStatus("Open hand detected · close your hand to grab");
-              } else if (armed && closedHand) {
-                const now = performance.now();
+                setGestureStatus("Open hand detected · close your hand to capture");
+              } else if (!captured && armed && closedHand) {
                 if (fistStartedAt === 0) fistStartedAt = now;
-                const progress = Math.max(0, Math.min(1, (now - fistStartedAt) / 280));
-                setGestureGrabbed(true);
+                const progress = Math.max(0, Math.min(1, (now - fistStartedAt) / 340));
                 setGestureProgress(progress);
-                setGestureStatus(progress >= 1 ? "File grabbed · sending to Android…" : "Keep your hand closed…");
-                if (progress >= 1 && !sent) {
-                  sent = true;
-                  void launchHostTransfer();
+                setGestureStatus(progress >= 1 ? "File captured · move toward or away to release" : "Closing hand · hold to capture");
+                if (progress >= 1) {
+                  captured = true;
+                  capturedPalmWidth = Math.max(palmWidth, 0.001);
+                  depthStartedAt = 0;
+                  setGestureGrabbed(true);
+                  setGestureModalOpen(true);
+                  setGestureProgress(0);
+                  setGestureStatus("Captured · move your closed hand toward or away from the screen");
                 }
-              } else if (armed) {
+              } else if (captured && closedHand) {
+                const depthRatio = palmWidth / capturedPalmWidth;
+                const depthDelta = Math.abs(depthRatio - 1);
+                const movedInDepth = depthDelta >= 0.18;
+                if (movedInDepth) {
+                  if (depthStartedAt === 0) depthStartedAt = now;
+                  const progress = Math.max(0, Math.min(1, (now - depthStartedAt) / 190));
+                  setGestureProgress(progress);
+                  setGestureStatus(depthRatio > 1
+                    ? "Moving toward you · releasing file…"
+                    : "Moving away · releasing file…");
+                  if (progress >= 1 && !sent) {
+                    sent = true;
+                    void launchHostTransfer();
+                  }
+                } else {
+                  depthStartedAt = 0;
+                  setGestureProgress(0);
+                  setGestureStatus("Captured · move toward or away from the screen to release");
+                }
+              } else if (!captured && armed) {
                 fistStartedAt = 0;
-                setGestureGrabbed(false);
                 setGestureProgress(0);
-                setGestureStatus("Open hand detected · close your hand to grab");
-              } else {
+                setGestureStatus("Open hand detected · close your hand to capture");
+              } else if (!captured) {
                 setGestureProgress(0);
-                setGestureStatus("Show an open hand to get started");
+                setGestureStatus("Show an open hand to arm Air Grab");
               }
-            } else if (performance.now() - lastSeenAt > 1200) {
+            } else if (nowElapsed() - lastSeenAt > 1200 && !captured) {
               armed = false;
               fistStartedAt = 0;
-              setGestureGrabbed(false);
               setGestureProgress(0);
-              setGestureStatus("Show an open hand to get started");
+              setGestureStatus("Show an open hand to arm Air Grab");
             }
           }
           if (!cancelled) animationFrame = requestAnimationFrame(detect);
@@ -770,6 +814,8 @@ export default function App() {
         }
       }
     }
+
+    function nowElapsed() { return performance.now(); }
 
     void startHandTracking();
     return () => {
@@ -925,7 +971,7 @@ export default function App() {
           </div>
           {pendingHostFile && (
             <>
-              <div className={"host-file-stage" + (gestureGrabbed ? " is-grabbed" : "")} aria-live="polite">
+              <div className={"host-file-stage file-tone-" + fileTypeTone(pendingHostFile.fileName) + (gestureGrabbed ? " is-grabbed" : "")} aria-live="polite">
                 <div
                   key={pendingHostFile.fileName}
                   className={"host-floating-file" + (launchingHostTransfer ? " is-sending" : "")}
@@ -1277,7 +1323,23 @@ export default function App() {
           </section>
         </div>
       )}
-      <footer>DISCOVERY DOES NOT AUTHORIZE ACCESS · ONE-TIME PAIRING REQUIRED</footer>
+      {pendingHostFile && gestureModalOpen && (
+        <div className="air-grab-modal" role="dialog" aria-modal="true" aria-label="Air Grab file capture">
+          <div className={"air-grab-modal-card file-tone-" + fileTypeTone(pendingHostFile.fileName)}>
+            <span className="air-grab-kicker">AIRLING · AIR GRAB</span>
+            <div className="air-grab-file-visual" aria-hidden="true">
+              <span>{fileTypeIcon(pendingHostFile.fileName)}</span>
+              <b>{pendingHostFile.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</b>
+            </div>
+            <strong className="air-grab-file-name">{pendingHostFile.fileName}</strong>
+            <small className="air-grab-instruction">{gestureStatus}</small>
+            <div className="air-grab-meter"><span style={{ width: (gestureProgress * 100) + "%" }} /></div>
+            <small className="air-grab-hint">Keep your fist closed, then bring it closer or move it away from the screen.</small>
+            <button className="select-device air-grab-cancel" type="button" onClick={cancelHostFileSelection}>Cancel selection</button>
+          </div>
+        </div>
+      )}
+      <footer><span className="footer-mark" aria-hidden="true">⌁</span><span>DISCOVERY DOES NOT AUTHORIZE ACCESS · ONE-TIME PAIRING REQUIRED</span></footer>
     </main>
   );
 }
