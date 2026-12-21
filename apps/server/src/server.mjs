@@ -213,6 +213,15 @@ async function loadTransfers() {
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
+
+  // A crash after moving a verified upload into place but before updating
+  // transfers.json can leave an unreferenced UUID blob. Keep only blobs that
+  // were successfully restored into the transfer index.
+  for (const entry of await readdir(storageDirectory, { withFileTypes: true })) {
+    if (entry.isFile() && /^[0-9a-f-]{36}$/iu.test(entry.name) && !transfers.has(entry.name)) {
+      await rm(join(storageDirectory, entry.name), { force: true });
+    }
+  }
 }
 
 async function readJson(request) {
