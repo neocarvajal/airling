@@ -76,7 +76,21 @@ function mergeTransferLists(
   );
 }
 
-export default function App() {
+export default function fileTypeIcon(fileName: string): string {
+  const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
+  if (["pdf"].includes(extension)) return "📕";
+  if (["doc", "docx", "odt", "rtf"].includes(extension)) return "📘";
+  if (["xls", "xlsx", "csv"].includes(extension)) return "📗";
+  if (["ppt", "pptx"].includes(extension)) return "📙";
+  if (["zip", "rar", "7z", "tar", "gz"].includes(extension)) return "🗜️";
+  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "heic"].includes(extension)) return "🖼️";
+  if (["mp4", "mov", "mkv", "avi", "webm"].includes(extension)) return "🎬";
+  if (["mp3", "wav", "flac", "m4a", "ogg"].includes(extension)) return "🎵";
+  if (["js", "ts", "tsx", "jsx", "py", "rs", "java", "kt", "json", "html", "css"].includes(extension)) return "💻";
+  return "📄";
+}
+
+function App() {
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
   const [pairingCode, setPairingCode] = useState("");
@@ -101,6 +115,7 @@ export default function App() {
   const [swipeDistance, setSwipeDistance] = useState(0);
   const [gestureStatus, setGestureStatus] = useState("Waiting for camera…");
   const [gestureProgress, setGestureProgress] = useState(0);
+  const [gestureGrabbed, setGestureGrabbed] = useState(false);
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const cameraOverlayRef = useRef<HTMLCanvasElement | null>(null);
   const [fileDropActive, setFileDropActive] = useState(false);
@@ -466,6 +481,7 @@ export default function App() {
       setSwipeStart(null);
       setSwipeDistance(0);
       setGestureProgress(0);
+      setGestureGrabbed(false);
       setGestureStatus("Show your hand, then move it from left to right");
       setNotice("File ready. Slide to send or use Catch & Drop.");
     } catch (cause) {
@@ -484,6 +500,7 @@ export default function App() {
         setSwipeStart(null);
         setSwipeDistance(0);
         setGestureProgress(0);
+        setGestureGrabbed(false);
         setNotice("File ready. Slide to send or move your hand from left to right.");
       }
     } catch (cause) {
@@ -616,12 +633,14 @@ export default function App() {
               if (!origin) {
                 origin = smoothed;
                 setGestureProgress(0);
+                setGestureGrabbed(false);
                 setGestureStatus("Hand detected · move right to send");
               } else {
                 const dx = smoothed.x - origin.x;
                 const dy = smoothed.y - origin.y;
                 const progress = Math.max(0, Math.min(1, dx / 0.26));
                 setGestureProgress(progress);
+                if (dx > 0.035) setGestureGrabbed(true);
                 if (Math.abs(dy) > 0.24 && dx < 0.26) {
                   setGestureStatus("Keep the movement mostly horizontal");
                 } else if (dx > 0.26 && Math.abs(dy) <= 0.24 && !sent) {
@@ -651,6 +670,7 @@ export default function App() {
                 origin = null;
                 smoothed = null;
                 setGestureProgress(0);
+                setGestureGrabbed(false);
                 setGestureStatus("Show your hand, then move it left to right");
               }
             }
@@ -812,6 +832,17 @@ export default function App() {
                 <div className="host-camera-preview">
                   <video ref={cameraVideoRef} autoPlay muted playsInline />
                   <canvas ref={cameraOverlayRef} className="host-camera-overlay" aria-hidden="true" />
+                  {pendingHostFile && (
+                    <div
+                      className={"host-floating-file " + (gestureGrabbed ? "is-grabbed" : "") + (launchingHostTransfer ? " is-sending" : "")}
+                      style={{ left: `calc(12px + ${gestureProgress * 66}%)` }}
+                      aria-label={pendingHostFile.fileName}
+                    >
+                      <span>{fileTypeIcon(pendingHostFile.fileName)}</span>
+                      <small>{pendingHostFile.fileName}</small>
+                    </div>
+                  )}
+
                   <span className="host-camera-live"><i /> LIVE TRACKING</span>
                 </div>
                 <div className="host-gesture-copy">
