@@ -24,6 +24,9 @@
                 app:scaleType="fillCenter" />
             <View android:layout_width="230dp" android:layout_height="230dp"
                 android:layout_gravity="center" android:background="@drawable/scan_frame" />
+            <View android:id="@+id/scanLine" android:layout_width="190dp"
+                android:layout_height="3dp" android:layout_gravity="center"
+                android:background="@drawable/scan_beam" android:visibility="gone" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="14dp"
                 android:paddingHorizontal="12dp" android:paddingVertical="7dp"
