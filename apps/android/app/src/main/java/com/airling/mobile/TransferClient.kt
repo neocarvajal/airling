@@ -56,6 +56,10 @@ internal class TransferClient(
         cancellationRequested.set(false)
     }
 
+    fun beginDownloadPreparation() {
+        cancellationRequested.set(false)
+    }
+
     fun cancelActiveTransfer(): Boolean {
         // Cancellation can be requested while an upload is still hashing the
         // selected document, before OkHttp has created its active Call.
@@ -243,7 +247,6 @@ internal class TransferClient(
             .header("Authorization", "Bearer $token")
             .get()
             .build()
-        cancellationRequested.set(false)
         val call = http.newCall(request)
         activeCall.set(call)
         try {
