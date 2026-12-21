@@ -1100,16 +1100,16 @@ class MainActivity : AppCompatActivity() {
         val isPending = listOf("finding", "looking for", "verifying", "preparing", "compare the security", "point the camera", "searching").any(normalized::contains)
 
         val color = when {
-            isSuccess -> android.graphics.Color.rgb(168, 240, 208)
-            isError -> android.graphics.Color.rgb(255, 145, 145)
-            isPending -> android.graphics.Color.rgb(238, 196, 112)
-            else -> android.graphics.Color.rgb(145, 163, 154)
+            isSuccess -> android.graphics.Color.rgb(85, 230, 223)
+            isError -> android.graphics.Color.rgb(251, 143, 155)
+            isPending -> android.graphics.Color.rgb(167, 139, 250)
+            else -> android.graphics.Color.rgb(160, 174, 200)
         }
         val backgroundColor = when {
-            isSuccess -> android.graphics.Color.rgb(25, 57, 43)
-            isError -> android.graphics.Color.rgb(65, 31, 35)
-            isPending -> android.graphics.Color.rgb(61, 49, 28)
-            else -> android.graphics.Color.rgb(27, 42, 36)
+            isSuccess -> android.graphics.Color.rgb(20, 45, 55)
+            isError -> android.graphics.Color.rgb(58, 30, 48)
+            isPending -> android.graphics.Color.rgb(38, 32, 65)
+            else -> android.graphics.Color.rgb(20, 29, 51)
         }
         statusText.setTextColor(color)
         statusText.background = android.graphics.drawable.GradientDrawable().apply {
