@@ -570,7 +570,6 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
 async fn start_host_event_listener(
     app: AppHandle,
     state: State<'_, HostWebSocketTaskState>,
-    certificate_pem: String,
     connection_id: String,
 ) -> Result<(), String> {
     if connection_id.is_empty() || connection_id.len() > 64
@@ -578,6 +577,10 @@ async fn start_host_event_listener(
     {
         return Err("The host events connection identifier is invalid.".into());
     }
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    let certificate_pem = std::fs::read_to_string(app_data.join("transfers").join("tls").join("server-cert.pem"))
+        .map_err(|_| "The local host certificate is not available yet.".to_string())?;
     if certificate_pem.len() > 32_768 || !certificate_pem.contains("-----BEGIN CERTIFICATE-----") {
         return Err("The local host certificate is invalid.".into());
     }
