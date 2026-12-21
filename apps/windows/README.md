@@ -16,6 +16,7 @@ The Windows client is a Tauri 2 application with a React frontend and Rust nativ
 - Reconnecting event listener with bounded exponential backoff.
 - Live transfer-list updates from `transfer.created` events and a full refresh after each successful reconnect.
 - Connection state displayed in the paired-device panel.
+- A separate loopback-only host event stream drives the Windows arrival animation when Android uploads directly to the embedded PC server; this local channel does not expose host events to LAN clients.
 
 ## Embedded host server
 
@@ -28,6 +29,8 @@ Host data is stored under the Tauri application data directory in `transfers/`; 
 - **Visible on local network** enables or disables the mDNS advertisement without restarting the server. Existing paired devices can continue to connect when automatic discovery is hidden.
 
 Live status indicators show when the host is starting, ready, paused, or needs attention. The app starts the host service automatically on launch and manages HTTPS, its persistent TLS certificate, storage, and discovery internally. Users do not need to run server commands or configure environment variables.
+
+The host panel also listens to a loopback-only WebSocket event endpoint using the embedded server's pinned local certificate. It displays an arrival notification when an Android device uploads a file directly to this PC; the endpoint accepts only loopback connections and does not use the remote paired-device event route.
 
 The host panel generates a two-minute, single-use pairing QR. The QR contains the pairing code, the public TLS certificate, its SHA-256 fingerprint, the service identity, and protocol paths. It never contains the private key. The six-digit code remains visible as a fallback, and manual certificate copying is available under the advanced pairing details. The Android client matches the advertised service identity, verifies the certificate fingerprint from the scanned payload, and retains normal TLS SAN validation.
 
