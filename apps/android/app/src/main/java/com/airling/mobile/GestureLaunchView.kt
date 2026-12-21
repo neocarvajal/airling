@@ -34,7 +34,7 @@ class GestureLaunchView @JvmOverloads constructor(
         val baseY = height * .72f
         val lift = if (launched) animationProgress * height * .62f else abs(dragY).coerceAtMost(height * .48f)
         val alpha = if (launched) (255 * (1f - animationProgress)).toInt().coerceIn(0, 255) else 255
-        paint.color = 0xFFA8F0D0.toInt()
+        paint.color = 0xFF55E6DF.toInt()
         paint.alpha = alpha
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 3f
@@ -45,9 +45,9 @@ class GestureLaunchView @JvmOverloads constructor(
         canvas.drawPath(path, paint)
         paint.style = Paint.Style.FILL
         canvas.drawCircle(centerX, baseY - lift, 25f + (if (launched) 12f * animationProgress else lift / 20f), paint)
-        paint.color = 0xFF101820.toInt()
+        paint.color = 0xFF0B1020.toInt()
         canvas.drawRoundRect(centerX - 11f, baseY - lift - 11f, centerX + 11f, baseY - lift + 11f, 5f, 5f, paint)
-        paint.color = 0xFFEDF5F0.toInt()
+        paint.color = 0xFFF3F6FF.toInt()
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = 13f
         paint.alpha = 255
