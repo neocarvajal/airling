@@ -43,7 +43,7 @@ class GestureLaunchView @JvmOverloads constructor(
         }
         canvas.drawPath(path, paint)
         paint.style = Paint.Style.FILL
-        canvas.drawCircle(centerX, baseY - lift, 25f + (if (launched) 12f * animationProgress else lift / 20f))
+        canvas.drawCircle(centerX, baseY - lift, 25f + (if (launched) 12f * animationProgress else lift / 20f), paint)
         paint.color = 0xFF101820.toInt()
         canvas.drawRoundRect(centerX - 11f, baseY - lift - 11f, centerX + 11f, baseY - lift + 11f, 5f, 5f, paint)
         paint.color = 0xFFEDF5F0.toInt()
