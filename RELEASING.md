@@ -20,6 +20,24 @@ The command updates:
 
 It also calculates Android's monotonically increasing `versionCode` as `MAJOR * 1,000,000 + MINOR * 1,000 + PATCH`. The current scheme supports major versions up to 2100 and minor/patch values up to 999. Do not reset or manually lower the Android version code.
 
+## Cleaning old build artifacts
+
+Build outputs are stored in `artifacts/android` and `artifacts/windows`. After generating newer builds, preview which older Airling APKs and Windows installers can be removed:
+
+```sh
+pnpm artifacts:clean
+```
+
+The preview is non-destructive. It determines the newest semantic version independently for Android and Windows, keeps the APK for the newest Android version and all EXE/MSI installers for the newest Windows version, and lists older recognized Airling artifacts.
+
+To actually delete the older files, run:
+
+```sh
+pnpm artifacts:clean -- --apply
+```
+
+The script asks you to type `DELETE` before removing anything. Unrecognized filenames and files outside the two artifact directories are left untouched. This cleanup is local only and does not change GitHub releases or files already uploaded there.
+
 ## Release procedure
 
 Run this from an up-to-date `main` checkout:
