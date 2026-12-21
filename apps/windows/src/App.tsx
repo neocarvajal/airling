@@ -128,8 +128,6 @@ export default function App() {
   const [hostTransfers, setHostTransfers] = useState<TransferMetadata[]>([]);
   const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
   const [launchingHostTransfer, setLaunchingHostTransfer] = useState(false);
-  const [swipeStart, setSwipeStart] = useState<{ x: number; y: number } | null>(null);
-  const [swipeDistance, setSwipeDistance] = useState(0);
   const [gestureStatus, setGestureStatus] = useState("Waiting for camera…");
   const [gestureProgress, setGestureProgress] = useState(0);
   const [gestureGrabbed, setGestureGrabbed] = useState(false);
@@ -591,8 +589,6 @@ export default function App() {
     try {
       const selected = await invoke<HostFileSelection>("queue_host_file", { path });
       setPendingHostFile(selected);
-      setSwipeStart(null);
-      setSwipeDistance(0);
       setGestureProgress(0);
       setGestureGrabbed(false);
       setGestureStatus("Show an open hand, then close it to grab the file");
@@ -611,8 +607,7 @@ export default function App() {
       if (selected) {
         setPendingHostFile(selected);
         setSwipeStart(null);
-        setSwipeDistance(0);
-        setGestureProgress(0);
+          setGestureProgress(0);
         setGestureGrabbed(false);
         setNotice("File ready · open your hand, then close it to send.");
       }
@@ -956,7 +951,7 @@ export default function App() {
               </div>
               <Button className="select-device host-send-now" color="jade" variant="solid" size="3" onClick={launchHostTransfer} disabled={launchingHostTransfer || uploading || downloadingTransferId.length > 0}>
                 {launchingHostTransfer ? "Sending…" : "Send file"}
-              </Button>>
+              </Button>
             </>
           )}
         </section>
