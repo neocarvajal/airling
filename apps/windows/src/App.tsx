@@ -1316,6 +1316,14 @@ export default function App() {
                         <strong>{transfer.fileName}</strong>
                         <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
                       </div>
+                      <button
+                        type="button"
+                        className="download-transfer"
+                        onClick={() => void viewHostTransfer(transfer)}
+                        aria-label={`View ${transfer.fileName}`}
+                      >
+                        View
+                      </button>
                     </li>
                   ))}
                 </ul>
