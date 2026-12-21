@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) {
             pendingUploadUri = uri
             gestureLaunchView.visibility = View.VISIBLE
-            transferStatus.text = "File ready. Swipe upward on the panel below to send it to your PC."
+            transferStatus.text = "File ready. Swipe up or tap the send panel to send it to your PC."
             gestureLaunchView.post {
                 rootScrollView.requestChildRectangleOnScreen(
                     gestureLaunchView,
@@ -167,12 +167,14 @@ class MainActivity : AppCompatActivity() {
         receiveSwitch.isChecked = receivingEnabled
         gestureLaunchView = findViewById(R.id.gestureLaunchView)
         gestureLaunchView.visibility = View.GONE
-        gestureLaunchView.onLaunch = {
+        val sendPendingUpload = {
             val uri = pendingUploadUri
             pendingUploadUri = null
             gestureLaunchView.visibility = View.GONE
             if (uri != null) uploadSelectedFile(uri)
         }
+        gestureLaunchView.onLaunch = sendPendingUpload
+        gestureLaunchView.setOnClickListener { sendPendingUpload() }
         transferPanel.visibility = View.GONE
         findViewById<Button>(R.id.uploadButton).setOnClickListener { uploadPicker.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
