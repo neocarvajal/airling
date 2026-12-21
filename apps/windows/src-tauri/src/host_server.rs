@@ -3,7 +3,10 @@ use std::{
     fs::{self, OpenOptions},
     path::PathBuf,
     process::{Child, Command, Stdio},
+    net::TcpStream,
     sync::Mutex,
+    thread,
+    time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -123,7 +126,55 @@ pub fn start_embedded_server(app: &AppHandle) -> Result<(), String> {
             if let Ok(mut last_error) = state.last_error.lock() {
                 *last_error = None;
             }
+            drop(child_slot);
             emit_status(app, "starting", None);
+
+            let monitor_app = app.clone();
+            thread::spawn(move || {
+                for _ in 0..40 {
+                    thread::sleep(Duration::from_millis(250));
+                    let monitor_state = monitor_app.state::<EmbeddedServerState>();
+                    let mut child_slot = match monitor_state.child.lock() {
+                        Ok(value) => value,
+                        Err(_) => return,
+                    };
+                    let Some(child) = child_slot.as_mut() else {
+                        return;
+                    };
+                    match child.try_wait() {
+                        Ok(Some(exit_status)) => {
+                            *child_slot = None;
+                            let message = format!("The embedded Airling server exited during startup ({exit_status}). Check the server.log file in Airling application data.");
+                            if let Ok(mut last_error) = monitor_state.last_error.lock() {
+                                *last_error = Some(message.clone());
+                            }
+                            emit_status(&monitor_app, "error", Some(message));
+                            return;
+                        }
+                        Err(error) => {
+                            let message = format!("Could not inspect the embedded Airling server: {error}");
+                            emit_status(&monitor_app, "error", Some(message));
+                            return;
+                        }
+                        Ok(None) => {}
+                    }
+                    drop(child_slot);
+
+                    if TcpStream::connect_timeout(
+                        &"127.0.0.1:4318".parse().expect("valid loopback socket address"),
+                        Duration::from_millis(300),
+                    ).is_ok() {
+                        emit_status(&monitor_app, "running", None);
+                        return;
+                    }
+                }
+
+                let message = "The embedded Airling server did not become ready within 10 seconds. Check the server.log file in Airling application data.".to_string();
+                if let Ok(mut last_error) = monitor_app.state::<EmbeddedServerState>().last_error.lock() {
+                    *last_error = Some(message.clone());
+                }
+                emit_status(&monitor_app, "error", Some(message));
+            });
             Ok(())
         }
         Err(error) => {
