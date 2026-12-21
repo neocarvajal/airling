@@ -1006,17 +1006,31 @@ class MainActivity : AppCompatActivity() {
 
     private fun fileTypeIcon(fileName: String): String {
         return when (fileName.substringAfterLast('.', "").lowercase()) {
-            "pdf" -> "📕"
-            "doc", "docx", "odt", "rtf" -> "📘"
-            "xls", "xlsx", "csv" -> "📗"
-            "ppt", "pptx" -> "📙"
-            "zip", "rar", "7z", "tar", "gz" -> "🗜️"
-            "png", "jpg", "jpeg", "gif", "webp", "svg", "heic" -> "🖼️"
-            "mp4", "mov", "mkv", "avi", "webm" -> "🎬"
-            "mp3", "wav", "flac", "m4a", "ogg" -> "🎵"
-            "js", "ts", "tsx", "jsx", "py", "rs", "java", "kt", "json", "html", "css" -> "💻"
-            else -> "📄"
+            "pdf" -> "PDF"
+            "doc", "docx", "odt", "rtf" -> "DOC"
+            "xls", "xlsx", "csv" -> "XLS"
+            "ppt", "pptx" -> "PPT"
+            "zip", "rar", "7z", "tar", "gz" -> "ZIP"
+            "png", "jpg", "jpeg", "gif", "webp", "svg", "heic" -> "IMG"
+            "mp4", "mov", "mkv", "avi", "webm" -> "VID"
+            "mp3", "wav", "flac", "m4a", "ogg" -> "AUD"
+            "js", "ts", "tsx", "jsx", "py", "rs", "java", "kt", "json", "html", "css" -> "CODE"
+            else -> fileName.substringAfterLast('.', "FILE").take(4).uppercase()
         }
+    }
+
+    private fun fileTypeColor(fileName: String): Int {
+        val extension = fileName.substringAfterLast('.', "").lowercase()
+        val color = when (extension) {
+            "pdf" -> "#E2231A"
+            "xls", "xlsx", "csv" -> "#217346"
+            "doc", "docx", "odt", "rtf" -> "#185ABD"
+            "ppt", "pptx" -> "#D24726"
+            "png", "jpg", "jpeg", "gif", "webp", "svg", "heic" -> "#8B5CF6"
+            "zip", "rar", "7z", "tar", "gz" -> "#D69B32"
+            else -> "#168F91"
+        }
+        return android.graphics.Color.parseColor(color)
     }
 
     private data class TransferRateSample(
@@ -1113,6 +1127,7 @@ class MainActivity : AppCompatActivity() {
             val density = resources.displayMetrics.density
             fun dp(value: Int) = (value * density).toInt()
             val extension = fileName.substringAfterLast('.', "FILE").uppercase().take(8)
+            val accent = fileTypeColor(fileName)
             val root = android.widget.FrameLayout(this).apply {
                 setBackgroundColor(android.graphics.Color.argb(224, 7, 14, 29))
                 isClickable = true
@@ -1124,7 +1139,7 @@ class MainActivity : AppCompatActivity() {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     setColor(android.graphics.Color.rgb(18, 29, 51))
                     cornerRadius = dp(28).toFloat()
-                    setStroke(dp(1), android.graphics.Color.argb(125, 85, 230, 223))
+                    setStroke(dp(1), android.graphics.Color.argb(190, android.graphics.Color.red(accent), android.graphics.Color.green(accent), android.graphics.Color.blue(accent)))
                 }
                 elevation = dp(24).toFloat()
             }
@@ -1140,57 +1155,64 @@ class MainActivity : AppCompatActivity() {
                 gravity = android.view.Gravity.CENTER
                 setPadding(dp(18), dp(16), dp(18), dp(16))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.Color.rgb(35, 56, 86))
-                    cornerRadius = dp(18).toFloat()
-                    setStroke(dp(1), android.graphics.Color.argb(190, 85, 230, 223))
+                    setColor(android.graphics.Color.rgb(28, 39, 60))
+                    cornerRadius = dp(22).toFloat()
+                    setStroke(dp(2), accent)
                 }
                 elevation = dp(14).toFloat()
             }
             val fileGlyph = TextView(this).apply {
                 text = fileTypeIcon(fileName)
-                textSize = 42f
+                textSize = 27f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
                 gravity = android.view.Gravity.CENTER
+                setTextColor(android.graphics.Color.WHITE)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(accent)
+                    cornerRadius = dp(18).toFloat()
+                }
+                elevation = dp(8).toFloat()
             }
             val format = TextView(this).apply {
                 text = extension
                 textSize = 10f
                 letterSpacing = .12f
-                setTextColor(android.graphics.Color.rgb(174, 248, 244))
+                setTextColor(accent)
                 gravity = android.view.Gravity.CENTER
                 setPadding(dp(8), dp(5), dp(8), dp(5))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.Color.argb(28, 85, 230, 223))
-                    cornerRadius = dp(6).toFloat()
-                    setStroke(dp(1), android.graphics.Color.argb(95, 85, 230, 223))
+                    setColor(android.graphics.Color.argb(32, android.graphics.Color.red(accent), android.graphics.Color.green(accent), android.graphics.Color.blue(accent)))
+                    cornerRadius = dp(7).toFloat()
+                    setStroke(dp(1), android.graphics.Color.argb(125, android.graphics.Color.red(accent), android.graphics.Color.green(accent), android.graphics.Color.blue(accent)))
                 }
             }
             val line = View(this).apply {
-                setBackgroundColor(android.graphics.Color.argb(55, 199, 220, 241))
+                setBackgroundColor(android.graphics.Color.argb(90, android.graphics.Color.red(accent), android.graphics.Color.green(accent), android.graphics.Color.blue(accent)))
             }
             val title = TextView(this).apply {
                 text = fileName
-                textSize = 14f
-                maxLines = 2
+                textSize = 17f
+                maxLines = 3
                 gravity = android.view.Gravity.CENTER
                 setTextColor(android.graphics.Color.rgb(243, 246, 255))
                 setPadding(0, dp(16), 0, 0)
             }
             val status = TextView(this).apply {
                 text = message
-                textSize = 12f
+                textSize = 14f
                 gravity = android.view.Gravity.CENTER
-                setTextColor(android.graphics.Color.rgb(160, 174, 200))
+                setTextColor(android.graphics.Color.rgb(190, 202, 222))
                 setPadding(0, dp(12), 0, 0)
             }
-            document.addView(fileGlyph, android.widget.LinearLayout.LayoutParams(dp(96), dp(86)))
+            document.addView(fileGlyph, android.widget.LinearLayout.LayoutParams(dp(142), dp(126)))
             document.addView(format)
             document.addView(line, android.widget.LinearLayout.LayoutParams(dp(112), dp(1)).apply {
                 topMargin = dp(13)
             })
             document.addView(title)
             card.addView(eyebrow)
-            card.addView(document, android.widget.LinearLayout.LayoutParams(dp(210), android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(22)
+            card.addView(document, android.widget.LinearLayout.LayoutParams(dp(252), android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(26)
             })
             card.addView(status)
             val cardParams = android.widget.FrameLayout.LayoutParams(
@@ -1205,7 +1227,7 @@ class MainActivity : AppCompatActivity() {
 
             val dialog = android.app.Dialog(this).apply {
                 setContentView(root)
-                setCancelable(true)
+                setCancelable(false)
                 window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
                 window?.setLayout(
                     android.view.WindowManager.LayoutParams.MATCH_PARENT,
@@ -1222,6 +1244,14 @@ class MainActivity : AppCompatActivity() {
                 android.view.WindowManager.LayoutParams.MATCH_PARENT,
                 android.view.WindowManager.LayoutParams.MATCH_PARENT
             )
+            dialog.window?.decorView?.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                )
             card.alpha = 0f
             card.scaleX = .72f
             card.scaleY = .72f
@@ -1232,10 +1262,18 @@ class MainActivity : AppCompatActivity() {
                 .setInterpolator(android.view.animation.OvershootInterpolator(1.25f))
                 .start()
             val dismiss = Runnable {
-                if (receiveOverlayDialog === dialog) dialog.dismiss()
+                if (receiveOverlayDialog === dialog) {
+                    card.animate()
+                        .alpha(0f).scaleX(.78f).scaleY(.78f).translationY(dp(18).toFloat())
+                        .setDuration(240)
+                        .withEndAction {
+                            if (receiveOverlayDialog === dialog) dialog.dismiss()
+                        }
+                        .start()
+                }
             }
             receiveOverlayDismiss = dismiss
-            mainHandler.postDelayed(dismiss, 2300)
+            mainHandler.postDelayed(dismiss, 2350)
         }
     }
 
