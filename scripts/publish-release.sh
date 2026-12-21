@@ -110,11 +110,21 @@ WINDOWS_CANDIDATES=("$WINDOWS_DIR"/*.exe "$WINDOWS_DIR"/*.msi)
 shopt -u nullglob
 WINDOWS_ASSETS=()
 for asset in "${WINDOWS_CANDIDATES[@]}"; do
-  if [[ "$(basename "$asset")" == *"_${VERSION}_"* ]]; then
+  base="$(basename "$asset")"
+  if [[ "$base" == Airling_${VERSION}_* && "$base" =~ \\.(exe|msi)$ ]]; then
     WINDOWS_ASSETS+=("$asset")
   fi
 done
-(("${#WINDOWS_ASSETS[@]}" > 0)) || fail "The Windows installer for $VERSION is missing. Build it with 'pnpm windows:installer'."
+(("${#WINDOWS_ASSETS[@]}" > 0)) || fail "A versioned Windows installer named Airling_${VERSION}_*.exe or .msi is missing. Build it with 'pnpm windows:installer'."
+
+# GitHub Releases uploads each asset using its original basename. Never rename
+# installers to generic names: the exact version must remain visible per tag.
+[[ "$(basename "$APK")" == "Airling_${VERSION}.apk" ]] ||
+  fail "The Android release asset must be named Airling_${VERSION}.apk."
+for asset in "${WINDOWS_ASSETS[@]}"; do
+  [[ "$(basename "$asset")" == Airling_${VERSION}_* ]] ||
+    fail "The Windows release asset must retain version $VERSION in its filename: $(basename "$asset")"
+done
 
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
   fail "Tag $TAG already exists locally. Releases are immutable; choose a new version."
@@ -127,9 +137,10 @@ ASSETS=("$APK" "${WINDOWS_ASSETS[@]}")
 echo
 echo "Release candidate: Airling $VERSION"
 echo "Source commit:     $LOCAL_HEAD"
-echo "Required assets:"
+echo "Required assets (original versioned filenames are preserved in GitHub Releases):"
 for asset in "${ASSETS[@]}"; do
   [[ -s "$asset" ]] || fail "Build artifact is empty: $asset"
+  printf '  %s\n' "$(basename "$asset")"
   ls -lh "$asset"
 done
 echo
