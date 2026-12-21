@@ -1180,12 +1180,52 @@ class MainActivity : AppCompatActivity() {
         )
         list.adapter = adapter
         list.emptyView = emptyView
+        var selectedFilter = "all"
+        val filterButtons = linkedMapOf<String, Button>()
         fun applyFilter(query: String) {
             val normalized = query.trim().lowercase()
+            val filtered = historyItems.filter { item ->
+                val matchesSearch = item.first.lowercase().contains(normalized)
+                val isShared = item.second.startsWith("Sent to PC")
+                val matchesDirection = selectedFilter == "all" ||
+                    (selectedFilter == "shared" && isShared) ||
+                    (selectedFilter == "received" && !isShared)
+                matchesSearch && matchesDirection
+            }
             adapter.clear()
-            adapter.addAll(historyItems.filter { it.first.lowercase().contains(normalized) }.map { it.second })
+            adapter.addAll(filtered.map { it.second })
             adapter.notifyDataSetChanged()
         }
+        fun updateFilterButtons() {
+            filterButtons.forEach { (key, button) ->
+                button.isSelected = key == selectedFilter
+                button.setTextColor(
+                    if (button.isSelected) android.graphics.Color.rgb(85, 230, 223)
+                    else android.graphics.Color.rgb(160, 174, 200)
+                )
+            }
+        }
+        val filterRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+        }
+        listOf("all" to "All", "received" to "Received", "shared" to "Shared").forEach { (key, label) ->
+            val button = Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 12f
+                setOnClickListener {
+                    selectedFilter = key
+                    updateFilterButtons()
+                    applyFilter(search.text?.toString().orEmpty())
+                }
+            }
+            filterButtons[key] = button
+            filterRow.addView(button, LinearLayout.LayoutParams(
+                0, 42.dp(), 1f
+            ))
+        }
+        updateFilterButtons()
         applyFilter("")
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -1198,6 +1238,9 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(18.dp(), 4.dp(), 18.dp(), 4.dp())
             addView(search, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(filterRow, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
             addView(emptyView, LinearLayout.LayoutParams(
