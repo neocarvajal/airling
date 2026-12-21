@@ -713,6 +713,33 @@ fn list_host_transfers(app: AppHandle) -> Result<Vec<TransferMetadata>, String> 
 }
 
 #[tauri::command]
+fn open_host_transfer(app: AppHandle, transfer_id: String) -> Result<String, String> {
+    if transfer_id.len() != 36
+        || !transfer_id.chars().all(|character| character.is_ascii_hexdigit() || character == '-')
+    {
+        return Err("The received file identifier is invalid.".into());
+    }
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    let source = app_data.join("transfers").join(&transfer_id);
+    let metadata = fs::metadata(&source)
+        .map_err(|_| "The received file is no longer available in Airling.".to_string())?;
+    if !metadata.is_file() {
+        return Err("The received item is not a regular file.".into());
+    }
+
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("explorer.exe").arg(&source).spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(&source).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let result = std::process::Command::new("xdg-open").arg(&source).spawn();
+
+    result.map_err(|_| "Windows could not open this file with its default application.".to_string())?;
+    Ok("Opened the received file.".into())
+}
+
+#[tauri::command]
 fn save_host_transfer(app: AppHandle, transfer_id: String) -> Result<String, String> {
     if transfer_id.len() != 36
         || !transfer_id.chars().all(|character| character.is_ascii_hexdigit() || character == '-')
@@ -1292,6 +1319,7 @@ pub fn run() {
             record_activity,
             list_host_transfers,
             save_host_transfer,
+            open_host_transfer,
             claim_pairing,
             list_transfers,
             download_transfer,
