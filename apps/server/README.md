@@ -78,9 +78,9 @@ The server advertises `_airling._tcp.local` on non-loopback bindings. TXT metada
 
 ## Limitations
 
-- No certificate provisioning or rotation workflow yet.
+- LAN hosts automatically provision and persist a self-signed certificate and private key. A user-facing certificate renewal and rotation workflow is not implemented yet.
 - The Windows pairing flow accepts the host's public PEM certificate as an explicit trust anchor; the certificate must be transferred through a trusted out-of-band channel.
-- The Windows authenticated WebSocket client has been implemented but is not yet compiled or verified against a live host. Android native discovery remains pending.
+- The Windows authenticated WebSocket client compiles in CI, but its handshake and reconnect behavior still require validation against a live host. Android native discovery remains pending.
 - No device revocation UI, storage quota, or transfer expiry policy.
 
 Run server tests with `pnpm --filter @airling/server test`.
