@@ -1258,10 +1258,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun cleanupExpiredPreviews() {
+        val now = System.currentTimeMillis()
+        val previewExpiration = now - 7L * 24 * 60 * 60 * 1000
+        val partialExpiration = now - 24L * 60 * 60 * 1000
         val previewDirectory = java.io.File(cacheDir, "previews")
-        val expiration = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
         previewDirectory.listFiles()?.forEach { file ->
-            if (file.isFile && file.lastModified() < expiration) file.delete()
+            if (file.isFile && file.lastModified() < previewExpiration) file.delete()
+        }
+        // Downloads interrupted by a process kill cannot run their normal finally
+        // cleanup. Remove only Airling's own UUID-named staging files after 24 hours.
+        cacheDir.listFiles()?.forEach { file ->
+            if (file.isFile &&
+                file.name.matches(Regex("airling-[0-9a-fA-F-]{36}\\.part")) &&
+                file.lastModified() < partialExpiration
+            ) {
+                file.delete()
+            }
         }
     }
 
