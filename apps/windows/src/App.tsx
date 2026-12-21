@@ -461,6 +461,12 @@ export default function App() {
     }
   }
 
+  function openTransferCenter() {
+    setHistoryOpen(true);
+    void refreshHostTransfers();
+    void refreshTransfers();
+  }
+
   async function saveHostTransfer(transfer: TransferMetadata) {
     if (!isTauri()) return;
     setError("");
@@ -761,7 +767,7 @@ export default function App() {
       <header className="topbar">
         <div className="wordmark"><span className="mark">A</span> airling</div>
         <div className="topbar-actions">
-          <button className="history-link" onClick={() => setHistoryOpen(true)}>Transfer history <span>{hostTransfers.length + transfers.length}</span></button>
+          <button className="history-link" onClick={openTransferCenter}>Files &amp; activity <span>{hostTransfers.length + transfers.length}</span></button>
           <Badge className={`status host-${hostServerStatus.status}`} color={hostServerStatus.status === "running" ? "jade" : hostServerStatus.status === "error" ? "red" : "gray"} variant="soft" title={hostServerStatus.message ?? "Airling local sharing status"}>
             {hostServerStatus.status === "running" ? "Sharing ready" : hostServerStatus.status === "starting" ? "Starting Airling" : hostServerStatus.status === "stopped" ? "Sharing paused" : "Host needs attention"}
           </Badge>
@@ -804,8 +810,8 @@ export default function App() {
 
         {hostTransfers.length > 0 && (
           <div className="history-entry-row">
-            <div><strong>Received on this PC</strong><small>{hostTransfers.length} file{hostTransfers.length === 1 ? "" : "s"} ready in transfer history</small></div>
-            <button className="text-action" onClick={() => setHistoryOpen(true)}>View history →</button>
+            <div><strong>Received on this PC</strong><small>{hostTransfers.length} file{hostTransfers.length === 1 ? "" : "s"} available in Airling</small></div>
+            <button className="text-action" onClick={openTransferCenter}>View files →</button>
           </div>
         )}
 
@@ -1055,8 +1061,8 @@ export default function App() {
    </div>
  )}
  <div className="history-entry-row peer-history-entry">
-   <div><strong>Shared with this device</strong><small>{transfers.length} available file{transfers.length === 1 ? "" : "s"}</small></div>
-   <button className="text-action" onClick={() => setHistoryOpen(true)}>View history →</button>
+   <div><strong>Shared with this device</strong><small>{transfers.length} file{transfers.length === 1 ? "" : "s"} available</small></div>
+   <button className="text-action" onClick={openTransferCenter}>View history →</button>
  </div>
             </>
           ) : (
@@ -1092,7 +1098,7 @@ export default function App() {
         <div className="history-overlay" role="dialog" aria-modal="true" aria-labelledby="history-title">
           <section className="history-window">
             <header className="history-window-header">
-              <div><p className="eyebrow">AIRLING ACTIVITY</p><h2 id="history-title">Transfer history</h2><small>Your recent files, kept out of the send workspace.</small></div>
+              <div><p className="eyebrow">AIRLING FILES</p><h2 id="history-title">Files &amp; activity</h2><small>Manage files currently available through your paired devices.</small></div>
               <button className="history-close" onClick={() => setHistoryOpen(false)} aria-label="Close transfer history">×</button>
             </header>
             <div className="history-section">
@@ -1102,26 +1108,26 @@ export default function App() {
                   {hostTransfers.map((transfer) => (
                     <li key={transfer.id} className="transfer-item">
                       <div className="transfer-info"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></div>
-                      <button className="download-transfer" onClick={() => void saveHostTransfer(transfer)}>Save file</button>
+                      <button className="download-transfer" onClick={() => void saveHostTransfer(transfer)}>Save to PC</button>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
             <div className="history-section">
-              <div className="history-section-heading"><h3>Available from connected device</h3><span>{transfers.length}</span></div>
+              <div className="history-section-heading"><h3>Available from selected device</h3><span>{transfers.length}</span></div>
               {transfers.length === 0 ? <p className="transfer-empty">No shared files are available from the selected device.</p> : (
                 <ul className="transfer-list">
                   {transfers.map((transfer) => (
                     <li key={transfer.id} className={"transfer-item " + (incomingTransferId === transfer.id ? "transfer-arrived" : "")}>
                       <div className="transfer-info"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></div>
-                      <button className="download-transfer" onClick={() => void downloadTransfer(transfer)} disabled={downloadingTransferId.length > 0 || uploading}>{downloadingTransferId === transfer.id ? "Saving…" : "Download"}</button>
+                      <button className="download-transfer" onClick={() => void downloadTransfer(transfer)} disabled={downloadingTransferId.length > 0 || uploading}>{downloadingTransferId === transfer.id ? "Downloading…" : "Download to PC"}</button>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
-            <div className="history-window-footer"><span>Transfers are shared only with paired devices.</span><button className="select-device" onClick={() => { void refreshHostTransfers(); void refreshTransfers(); }}>Refresh history</button></div>
+            <div className="history-window-footer"><span>Received files stay in Airling until you save a copy. Shared files remain on the selected device.</span><button className="select-device" onClick={() => { void refreshHostTransfers(); void refreshTransfers(); }}>Refresh files</button></div>
           </section>
         </div>
       )}
