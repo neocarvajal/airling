@@ -567,7 +567,6 @@ mod pairing_qr_tests {
             events_path: "/api/events",
             code: "012345",
             expires_at_unix_ms: 1_800_000_000_000,
-            certificate_pem: "-----BEGIN CERTIFICATE-----\nPUBLIC\n-----END CERTIFICATE-----",
             fingerprint_sha256: "AA:BB:CC",
         };
         let value = serde_json::to_value(payload).expect("payload should serialize");
@@ -578,7 +577,7 @@ mod pairing_qr_tests {
         assert_eq!(value["port"], 4318);
         assert_eq!(value["scheme"], "https");
         assert_eq!(value["code"], "012345");
-        assert!(value.get("certificatePem").is_some());
+        assert_eq!(value["fingerprintSha256"], "AA:BB:CC");
         assert!(value.get("privateKey").is_none());
     }
 }
