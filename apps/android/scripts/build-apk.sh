@@ -95,8 +95,8 @@ echo "Gradle: $("$GRADLE_BIN" --version | awk '/^Gradle / { print $2; exit }')"
 echo "Android SDK: $SDK_DIR"
 echo ""
 
-node "$ROOT_DIR/scripts/set-version.mjs" "$NEXT_VERSION"
 VERSION_BUMPED=1
+node "$ROOT_DIR/scripts/set-version.mjs" "$NEXT_VERSION"
 
 "$GRADLE_BIN" --no-daemon assembleDebug
 
