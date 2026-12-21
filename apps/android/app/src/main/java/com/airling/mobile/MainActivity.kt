@@ -1157,12 +1157,20 @@ class MainActivity : AppCompatActivity() {
             setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
         }
         val list = android.widget.ListView(this)
+        val emptyView = TextView(this).apply {
+            text = "No activity matches your search."
+            gravity = android.view.Gravity.CENTER
+            setTextColor(android.graphics.Color.rgb(160, 174, 200))
+            textSize = 13f
+            visibility = View.GONE
+        }
         val adapter = android.widget.ArrayAdapter(
             this,
             android.R.layout.simple_list_item_1,
             mutableListOf<String>()
         )
         list.adapter = adapter
+        list.emptyView = emptyView
         fun applyFilter(query: String) {
             val normalized = query.trim().lowercase()
             adapter.clear()
@@ -1182,6 +1190,9 @@ class MainActivity : AppCompatActivity() {
             setPadding(18.dp(), 4.dp(), 18.dp(), 4.dp())
             addView(search, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(emptyView, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 72.dp()
             ))
             addView(list, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 360.dp()
