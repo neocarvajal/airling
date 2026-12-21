@@ -6,13 +6,15 @@ The Android client is a native Kotlin application for secure local file transfer
 
 On first launch, Airling explains the same-Wi-Fi requirement and requests camera access. Once permission is granted, the camera preview and QR analyzer start automatically; the user does not need to press a separate scan button. Keep the Windows pairing QR inside the on-screen frame until Airling recognizes it.
 
-If the camera cannot read the QR, use the manual fallback:
+If the camera cannot read the QR, use any of the alternative pairing paths:
 
-1. Expand **Manual pairing and certificate details** in the Windows pairing panel.
-2. Enter the six-digit backup code in Android.
-3. Compare the six-digit security number shown in Android with the number displayed by Windows.
-4. Confirm only when both numbers match. Airling then pins the retrieved certificate and completes pairing.
-5. Keep both devices on the same local network while Airling discovers the Windows host.
+1. Tap **Find nearby Airling devices** on Android and select the Windows host when it appears. This uses local mDNS discovery and does not pair by itself.
+2. If discovery is unavailable, enter the Windows PC's local IP address or host name in the optional address field.
+3. On Windows, expand **Pair a new device**, generate a fresh QR/code, and expand the manual pairing details if needed.
+4. Enter the six-digit backup code in Android.
+5. Compare the six-digit security number shown in Android with the number displayed by Windows.
+6. Confirm only when both numbers match. Airling then pins the retrieved certificate and completes pairing.
+7. Keep both devices on the same local network. The code is single-use and expires after two minutes.
 
 The code is short-lived. Generate a fresh pairing QR/code on Windows if it expires. The certificate is public and may be copied; never share the server private key.
 
