@@ -8,6 +8,7 @@ import android.os.Looper
 import android.content.pm.PackageManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.util.Base64
 import android.widget.Button
@@ -80,6 +81,7 @@ class MainActivity : AppCompatActivity() {
     private var discoveryTimeout: Runnable? = null
     private val scanBusy = AtomicBoolean(false)
     private var discoveryListener: NsdManager.DiscoveryListener? = null
+    private var discoveryMulticastLock: WifiManager.MulticastLock? = null
     private var pairingPayload: PairingPayload? = null
     private var sessionToken: String? = null
     private var transferClient: TransferClient? = null
@@ -505,6 +507,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun startServiceDiscovery(expectedName: String) {
         stopServiceDiscovery()
+        // Android Wi-Fi firmware commonly filters multicast packets while the
+        // screen is idle. Hold a multicast lock for the short mDNS discovery
+        // window so NSD can receive the host's _airling._tcp advertisement.
+        val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        discoveryMulticastLock = wifiManager.createMulticastLock("airling-mdns-discovery").apply {
+            setReferenceCounted(false)
+            acquire()
+        }
         val listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) = Unit
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
@@ -829,13 +839,19 @@ class MainActivity : AppCompatActivity() {
     private fun stopServiceDiscovery() {
         discoveryTimeout?.let(mainHandler::removeCallbacks)
         discoveryTimeout = null
-        val listener = discoveryListener ?: return
+        val listener = discoveryListener
         discoveryListener = null
-        try {
-            nsdManager.stopServiceDiscovery(listener)
-        } catch (_: IllegalArgumentException) {
-            // The system may already have stopped this discovery session.
+        if (listener != null) {
+            try {
+                nsdManager.stopServiceDiscovery(listener)
+            } catch (_: IllegalArgumentException) {
+                // The system may already have stopped this discovery session.
+            }
         }
+        discoveryMulticastLock?.let { lock ->
+            if (lock.isHeld) lock.release()
+        }
+        discoveryMulticastLock = null
     }
 
     override fun onDestroy() {
