@@ -23,7 +23,13 @@ The Windows desktop app now starts its local Airling transfer server as a manage
 
 The build preparation script stages a pinned Node.js 24.23.0 Windows x64 runtime and the server's production dependencies under `src-tauri/resources/`. The Node.js archive SHA-256 is checked before extraction. These generated resources are ignored by Git and included in the Tauri bundle. End users do not need to install Node.js separately.
 
-Host data is stored under the Tauri application data directory in `transfers/`; the embedded service log is `server.log` in the application data directory. The header displays the embedded server lifecycle status. The host panel can generate a two-minute, single-use pairing code and display the public TLS certificate with its SHA-256 fingerprint. The certificate and code can be copied separately; never share the private key.
+Host data is stored under the Tauri application data directory in `transfers/`; the embedded service log is `server.log` in the application data directory. The host panel exposes two controls:
+- **Share files from this PC** starts or gracefully pauses the embedded transfer service. Received files remain stored when sharing is paused.
+- **Visible on local network** enables or disables the mDNS advertisement without restarting the server. Existing paired devices can continue to connect when automatic discovery is hidden.
+
+Live status indicators show when the host is starting, ready, paused, or needs attention. The app starts the host service automatically on launch and manages HTTPS, its persistent TLS certificate, storage, and discovery internally. Users do not need to run server commands or configure environment variables.
+
+The host panel can generate a two-minute, single-use pairing code and display the public TLS certificate fingerprint. The certificate can be copied from the interface when a client still requires an out-of-band trust step; never share the private key.
 
 ## Development
 
