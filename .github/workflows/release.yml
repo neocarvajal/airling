@@ -13,8 +13,64 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    name: Validate release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate tag and project versions
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag: $TAG (expected vMAJOR.MINOR.PATCH[-prerelease])"
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const expected = process.env.RELEASE_VERSION;
+          const root = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+          const server = JSON.parse(fs.readFileSync("apps/server/package.json", "utf8")).version;
+          const windowsPackage = JSON.parse(fs.readFileSync("apps/windows/package.json", "utf8")).version;
+          const tauri = JSON.parse(fs.readFileSync("apps/windows/src-tauri/tauri.conf.json", "utf8")).version;
+          const gradle = fs.readFileSync("apps/android/app/build.gradle.kts", "utf8");
+          const android = gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1];
+
+          const versions = {
+            "root package.json": root,
+            "server package.json": server,
+            "Windows package.json": windowsPackage,
+            "Tauri config": tauri,
+            "Android versionName": android,
+          };
+
+          const mismatches = Object.entries(versions)
+            .filter(([, value]) => value !== expected)
+            .map(([name, value]) => `${name}: expected ${expected}, found ${value ?? "missing"}`);
+
+          if (mismatches.length) {
+            console.error("Release version mismatch:");
+            for (const mismatch of mismatches) console.error(`- ${mismatch}`);
+            process.exit(1);
+          }
+
+          console.log(`All application versions match ${expected}.`);
+          NODE
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        env:
+          RELEASE_VERSION: ${{ github.ref_name }}
+
   android:
     name: Build Android APK
+    needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -59,6 +115,7 @@ jobs:
 
   windows:
     name: Build Windows installer
+    needs: validate
     runs-on: windows-latest
     timeout-minutes: 45
 
@@ -110,6 +167,7 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs:
+      - validate
       - android
       - windows
     runs-on: ubuntu-latest
@@ -129,6 +187,10 @@ jobs:
           name: windows-release-asset
           path: release-assets
 
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: sha256sum Airling-Android.apk Airling-Windows-Setup.exe > SHA256SUMS.txt
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -136,6 +198,23 @@ jobs:
           name: Airling ${{ github.ref_name }}
           generate_release_notes: true
           prerelease: true
+          body: |
+            ## Airling ${{ needs.validate.outputs.version }}
+
+            This is an early-access release for testing Windows-to-Android local file transfers.
+
+            ### Downloads
+            - **Android:** `Airling-Android.apk`
+            - **Windows:** `Airling-Windows-Setup.exe`
+            - **Integrity:** `SHA256SUMS.txt`
+
+            ### Important
+            - The Android APK is debug-signed.
+            - The Windows installer is not code-signed; Windows SmartScreen may show a warning.
+            - Validate installation, pairing, transfers, reconnection, and firewall behavior before relying on this build.
+
+            See the automatically generated notes below for changes included in this version.
           files: |
             release-assets/Airling-Android.apk
             release-assets/Airling-Windows-Setup.exe
+            release-assets/SHA256SUMS.txt
