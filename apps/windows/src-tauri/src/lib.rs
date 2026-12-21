@@ -549,6 +549,63 @@ async fn upload_transfer(
 }
 
 
+#[tauri::command]
+fn list_host_transfers(app: AppHandle) -> Result<Vec<TransferMetadata>, String> {
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    let index_path = app_data.join("transfers").join("transfers.json");
+    let content = match fs::read_to_string(index_path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(_) => return Err("Could not read the files received by this PC.".into()),
+    };
+    let mut transfers: Vec<TransferMetadata> = serde_json::from_str(&content)
+        .map_err(|_| "The local received-file index is invalid.".to_string())?;
+    transfers.retain(|transfer| {
+        transfer.id.len() == 36
+            && transfer.id.chars().all(|character| character.is_ascii_hexdigit() || character == '-')
+            && !transfer.file_name.is_empty()
+            && transfer.file_name.len() <= 255
+            && !transfer.file_name.contains('/')
+            && !transfer.file_name.contains('\\')
+            && !transfer.file_name.chars().any(char::is_control)
+            && app_data.join("transfers").join(&transfer.id).is_file()
+    });
+    transfers.sort_by(|left, right| right.created_at.cmp(&left.created_at));
+    Ok(transfers)
+}
+
+#[tauri::command]
+fn save_host_transfer(app: AppHandle, transfer_id: String) -> Result<String, String> {
+    if transfer_id.len() != 36
+        || !transfer_id.chars().all(|character| character.is_ascii_hexdigit() || character == '-')
+    {
+        return Err("The received file identifier is invalid.".into());
+    }
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    let directory = app_data.join("transfers");
+    let index_path = directory.join("transfers.json");
+    let content = fs::read_to_string(index_path)
+        .map_err(|_| "Could not read the received-file index.".to_string())?;
+    let transfers: Vec<TransferMetadata> = serde_json::from_str(&content)
+        .map_err(|_| "The local received-file index is invalid.".to_string())?;
+    let transfer = transfers.into_iter().find(|item| item.id == transfer_id)
+        .ok_or_else(|| "This received file is no longer available.".to_string())?;
+    let source = directory.join(&transfer.id);
+    let metadata = fs::metadata(&source)
+        .map_err(|_| "The received file is missing from Airling storage.".to_string())?;
+    if !metadata.is_file() || metadata.len() != transfer.size {
+        return Err("The received file failed its size check.".into());
+    }
+    let Some(destination) = rfd::FileDialog::new().set_file_name(&transfer.file_name).save_file() else {
+        return Ok("Save cancelled.".into());
+    };
+    fs::copy(&source, &destination)
+        .map_err(|_| "Airling could not save the received file to that location.".to_string())?;
+    Ok(format!("Saved {} to your PC.", transfer.file_name))
+}
+
 #[derive(Default)]
 struct PendingHostFileState(Mutex<Option<PathBuf>>);
 
@@ -1042,6 +1099,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             discover_airling_servers,
+            list_host_transfers,
+            save_host_transfer,
             claim_pairing,
             list_transfers,
             download_transfer,
