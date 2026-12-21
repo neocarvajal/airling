@@ -128,6 +128,7 @@ export default function App() {
   const [hostTransfers, setHostTransfers] = useState<TransferMetadata[]>([]);
   const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
   const [launchingHostTransfer, setLaunchingHostTransfer] = useState(false);
+  const [cancelingHostFile, setCancelingHostFile] = useState(false);
   const [gestureStatus, setGestureStatus] = useState("Waiting for camera…");
   const [gestureProgress, setGestureProgress] = useState(0);
   const [gestureGrabbed, setGestureGrabbed] = useState(false);
@@ -584,7 +585,7 @@ export default function App() {
   }
 
   async function queueHostFile(path: string) {
-    if (!isTauri() || launchingHostTransfer) return;
+    if (!isTauri() || launchingHostTransfer || cancelingHostFile) return;
     setError("");
     try {
       const selected = await invoke<HostFileSelection>("queue_host_file", { path });
@@ -599,15 +600,14 @@ export default function App() {
   }
 
   async function chooseHostFile() {
-    if (!isTauri() || launchingHostTransfer) return;
+    if (!isTauri() || launchingHostTransfer || cancelingHostFile) return;
     setError("");
     setNotice("");
     try {
       const selected = await invoke<HostFileSelection | null>("select_host_file");
       if (selected) {
         setPendingHostFile(selected);
-        setSwipeStart(null);
-          setGestureProgress(0);
+        setGestureProgress(0);
         setGestureGrabbed(false);
         setNotice("File ready · open your hand, then close it to grab and send.");
       }
@@ -616,8 +616,26 @@ export default function App() {
     }
   }
 
+  async function cancelHostFileSelection() {
+    if (!pendingHostFile || launchingHostTransfer || cancelingHostFile || !isTauri()) return;
+    setCancelingHostFile(true);
+    setPendingHostFile(null);
+    setGestureProgress(0);
+    setGestureGrabbed(false);
+    setGestureStatus("Camera off · choose a file to activate Air Grab");
+    setNotice("File selection cancelled. Camera is off.");
+    setError("");
+    try {
+      await invoke("clear_pending_host_file");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setCancelingHostFile(false);
+    }
+  }
+
   async function launchHostTransfer() {
-    if (!pendingHostFile || launchingHostTransfer || uploading || downloadingTransferId.length > 0 || !isTauri()) return;
+    if (!pendingHostFile || launchingHostTransfer || cancelingHostFile || uploading || downloadingTransferId.length > 0 || !isTauri()) return;
     setLaunchingHostTransfer(true);
     transferSampleRef.current = null;
     setTransferProgress(null);
@@ -628,7 +646,6 @@ export default function App() {
       setNotice(result);
       if (pendingHostFile) await recordActivity("sent_to_device", pendingHostFile.fileName, pendingHostFile.size);
       setPendingHostFile(null);
-      setSwipeDistance(0);
       await refreshTransfers();
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
@@ -949,9 +966,14 @@ export default function App() {
                   <small>Open your palm, then close your hand to grab the document.</small>
                 </div>
               </div>
-              <Button className="select-device host-send-now" color="jade" variant="solid" size="3" onClick={launchHostTransfer} disabled={launchingHostTransfer || uploading || downloadingTransferId.length > 0}>
-                {launchingHostTransfer ? "Sending…" : "Send file"}
-              </Button>
+              <div className="host-file-actions">
+                <Button className="select-device host-send-now" color="jade" variant="solid" size="3" onClick={launchHostTransfer} disabled={launchingHostTransfer || cancelingHostFile || uploading || downloadingTransferId.length > 0}>
+                  {launchingHostTransfer ? "Sending…" : "Send file"}
+                </Button>
+                <Button className="select-device host-cancel-selection" color="gray" variant="soft" size="3" onClick={cancelHostFileSelection} disabled={launchingHostTransfer || cancelingHostFile || uploading || downloadingTransferId.length > 0}>
+                  {cancelingHostFile ? "Cancelling…" : "Cancel"}
+                </Button>
+              </div>
             </>
           )}
         </section>
