@@ -715,7 +715,7 @@ class MainActivity : AppCompatActivity() {
                 val certificate = retrieveHostCertificate(host, payload.port)
                 if (payload.fingerprint.isNotBlank()) {
                     val actualFingerprint = sha256Fingerprint(certificate)
-                    require(actualFingerprint.equals(payload.fingerprint, ignoreCase = true)) {
+                    require(normalizeFingerprint(actualFingerprint) == normalizeFingerprint(payload.fingerprint)) {
                         "TLS certificate mismatch for $host:${payload.port}. Expected ${payload.fingerprint}; received $actualFingerprint."
                     }
                     val verifiedPayload = payload.copy(certificate = certificate)
@@ -894,7 +894,7 @@ class MainActivity : AppCompatActivity() {
                                     val certificate = retrieveHostCertificate(host, payload.port)
                                     if (payload.fingerprint.isNotBlank()) {
                                         val actualFingerprint = sha256Fingerprint(certificate)
-                                        require(actualFingerprint.equals(payload.fingerprint, ignoreCase = true)) {
+                                        require(normalizeFingerprint(actualFingerprint) == normalizeFingerprint(payload.fingerprint)) {
                                             "TLS certificate mismatch for $host:${payload.port}. Expected ${payload.fingerprint}; received $actualFingerprint."
                                         }
                                         val verifiedPayload = payload.copy(certificate = certificate)
@@ -2358,7 +2358,7 @@ class MainActivity : AppCompatActivity() {
             leaf.checkValidity()
             val fingerprint = MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
                 .joinToString(":") { "%02X".format(it) }
-            if (!fingerprint.equals(expectedFingerprint, ignoreCase = true) ||
+            if (normalizeFingerprint(fingerprint) != normalizeFingerprint(expectedFingerprint) ||
                 !leaf.encoded.contentEquals(pinnedCertificate.encoded)
             ) throw CertificateException("The host certificate does not match the QR code.")
         }
