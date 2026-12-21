@@ -3,25 +3,25 @@ package com.airling.mobile
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Call
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import okhttp3.RequestBody
 import okio.BufferedSink
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
@@ -43,15 +43,6 @@ internal class TransferClient(
     private val activeCall = AtomicReference<Call?>(null)
     private val cancellationRequested = AtomicBoolean(false)
 
-    fun cancelActiveTransfer(): Boolean {
-        val call = activeCall.get() ?: return false
-        cancellationRequested.set(true)
-        call.cancel()
-        return true
-    }
-
-    fun consumeCancellation(): Boolean = cancellationRequested.getAndSet(false)
-
     init {
         val trustManager = PinnedTrustManager(certificate)
         val sslContext = SSLContext.getInstance("TLS")
@@ -60,6 +51,15 @@ internal class TransferClient(
             .sslSocketFactory(sslContext.socketFactory, trustManager)
             .build()
     }
+
+    fun cancelActiveTransfer(): Boolean {
+        val call = activeCall.get() ?: return false
+        cancellationRequested.set(true)
+        call.cancel()
+        return true
+    }
+
+    fun consumeCancellation(): Boolean = cancellationRequested.getAndSet(false)
 
     fun listenEvents(
         onTransferCreated: (AirlingTransfer) -> Unit,
@@ -107,10 +107,7 @@ internal class TransferClient(
             .header("Authorization", "Bearer $token")
             .get()
             .build()
-        val call = http.newCall(request)
-        activeCall.set(call)
-        try {
-        call.execute().use { response ->
+        http.newCall(request).execute().use { response ->
             if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
             if (!response.isSuccessful) throw IllegalStateException("Could not load transfers (HTTP ${response.code}).")
             val json = JSONObject(response.body?.string() ?: "{}")
@@ -164,6 +161,7 @@ internal class TransferClient(
                     val buffer = ByteArray(64 * 1024)
                     var sent = 0L
                     while (true) {
+                        if (cancellationRequested.get()) throw IOException("Transfer cancelled.")
                         val count = input.read(buffer)
                         if (count < 0) break
                         sink.write(buffer, 0, count)
@@ -182,28 +180,29 @@ internal class TransferClient(
             .header("X-Airling-SHA256", hash)
             .post(body)
             .build()
+        cancellationRequested.set(false)
         val call = http.newCall(request)
         activeCall.set(call)
         try {
-        call.execute().use { response ->
-            if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
-            if (!response.isSuccessful) {
-                val errorJson = try { JSONObject(response.body?.string() ?: "{}") } catch (_: Exception) { JSONObject() }
-                val message = errorJson.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
-                throw IllegalStateException(message ?: "The host rejected the upload (HTTP ${response.code}).")
+            call.execute().use { response ->
+                if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
+                if (!response.isSuccessful) {
+                    val errorJson = try { JSONObject(response.body?.string() ?: "{}") } catch (_: Exception) { JSONObject() }
+                    val message = errorJson.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+                    throw IllegalStateException(message ?: "The host rejected the upload (HTTP ${response.code}).")
+                }
+                val json = JSONObject(response.body?.string() ?: "{}")
+                require(json.optString("protocolVersion") == "1") { "The host returned an unsupported transfer protocol." }
+                val item = json.getJSONObject("transfer")
+                val transfer = AirlingTransfer(
+                    item.getString("id"), item.getString("fileName"), item.getLong("size"),
+                    item.getString("sha256"), item.getString("createdAt")
+                )
+                require(transfer.fileName == fileName && transfer.size == size && transfer.sha256 == hash) {
+                    "The host did not confirm the uploaded file integrity."
+                }
+                return transfer
             }
-            val json = JSONObject(response.body?.string() ?: "{}")
-            require(json.optString("protocolVersion") == "1") { "The host returned an unsupported transfer protocol." }
-            val item = json.getJSONObject("transfer")
-            val transfer = AirlingTransfer(
-                item.getString("id"), item.getString("fileName"), item.getLong("size"),
-                item.getString("sha256"), item.getString("createdAt")
-            )
-            require(transfer.fileName == fileName && transfer.size == size && transfer.sha256 == hash) {
-                "The host did not confirm the uploaded file integrity."
-            }
-            return transfer
-        }
         } catch (error: IOException) {
             if (cancellationRequested.get()) throw IllegalStateException("Transfer cancelled.")
             throw error
@@ -219,36 +218,41 @@ internal class TransferClient(
             .header("Authorization", "Bearer $token")
             .get()
             .build()
-        http.newCall(request).execute().use { response ->
-            if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
-            if (!response.isSuccessful) throw IllegalStateException("Could not download this file (HTTP ${response.code}).")
-            val body = response.body ?: throw IllegalStateException("The host returned an empty file.")
-            require(body.contentLength() == transfer.size) { "The downloaded file size does not match its metadata." }
-            require(response.header("X-Airling-SHA256")?.equals(transfer.sha256, true) == true) {
-                "The host checksum does not match the transfer metadata."
-            }
-            val digest = MessageDigest.getInstance("SHA-256")
-            var received = 0L
-            FileOutputStream(destination).use { output ->
-                body.byteStream().use { input ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        output.write(buffer, 0, count)
-                        digest.update(buffer, 0, count)
-                        received += count
-                        progress(received, transfer.size)
+        cancellationRequested.set(false)
+        val call = http.newCall(request)
+        activeCall.set(call)
+        try {
+            call.execute().use { response ->
+                if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
+                if (!response.isSuccessful) throw IllegalStateException("Could not download this file (HTTP ${response.code}).")
+                val body = response.body ?: throw IllegalStateException("The host returned an empty file.")
+                require(body.contentLength() == transfer.size) { "The downloaded file size does not match its metadata." }
+                require(response.header("X-Airling-SHA256")?.equals(transfer.sha256, true) == true) {
+                    "The host checksum does not match the transfer metadata."
+                }
+                val digest = MessageDigest.getInstance("SHA-256")
+                var received = 0L
+                FileOutputStream(destination).use { output ->
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            if (cancellationRequested.get()) throw IOException("Transfer cancelled.")
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            digest.update(buffer, 0, count)
+                            received += count
+                            progress(received, transfer.size)
+                        }
+                        output.fd.sync()
                     }
-                    output.fd.sync()
+                }
+                val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+                require(received == transfer.size && actualHash.equals(transfer.sha256, true)) {
+                    destination.delete()
+                    "The downloaded file failed its size or SHA-256 integrity check."
                 }
             }
-            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
-            require(received == transfer.size && actualHash.equals(transfer.sha256, true)) {
-                destination.delete()
-                "The downloaded file failed its size or SHA-256 integrity check."
-            }
-        }
         } catch (error: IOException) {
             if (cancellationRequested.get()) {
                 destination.delete()
