@@ -1,0 +1,176 @@
+use serde::Serialize;
+use std::{
+    fs::{self, OpenOptions},
+    path::PathBuf,
+    process::{Child, Command, Stdio},
+    sync::Mutex,
+};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+#[derive(Default)]
+pub struct EmbeddedServerState {
+    child: Mutex<Option<Child>>,
+    last_error: Mutex<Option<String>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmbeddedServerStatus {
+    pub status: String,
+    pub message: Option<String>,
+}
+
+fn runtime_directory(app: &AppHandle) -> Result<PathBuf, String> {
+    #[cfg(debug_assertions)]
+    {
+        let _ = app;
+        Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources"))
+    }
+
+    #[cfg(not(debug_assertions))]
+    {
+        app.path()
+            .resource_dir()
+            .map_err(|error| format!("Could not locate Airling application resources: {error}"))
+    }
+}
+
+fn emit_status(app: &AppHandle, status: &str, message: Option<String>) {
+    let _ = app.emit(
+        "airling-host-server-status",
+        EmbeddedServerStatus {
+            status: status.to_string(),
+            message,
+        },
+    );
+}
+
+pub fn start_embedded_server(app: &AppHandle) -> Result<(), String> {
+    let state = app.state::<EmbeddedServerState>();
+    let mut child_slot = state
+        .child
+        .lock()
+        .map_err(|_| "Could not access the embedded server state.".to_string())?;
+
+    if let Some(child) = child_slot.as_mut() {
+        match child.try_wait() {
+            Ok(None) => {
+                emit_status(app, "running", None);
+                return Ok(());
+            }
+            Ok(Some(_)) => *child_slot = None,
+            Err(error) => {
+                let message = format!("Could not inspect the embedded server process: {error}");
+                emit_status(app, "error", Some(message.clone()));
+                return Err(message);
+            }
+        }
+    }
+
+    let resources = runtime_directory(app)?;
+    let node_executable = resources.join("node.exe");
+    let server_directory = resources.join("airling-server");
+    let server_entry = server_directory.join("src").join("server.mjs");
+
+    if !node_executable.is_file() || !server_entry.is_file() {
+        let message = "The embedded Airling server runtime is missing. Rebuild the desktop app after preparing its runtime resources.".to_string();
+        if let Ok(mut last_error) = state.last_error.lock() {
+            *last_error = Some(message.clone());
+        }
+        emit_status(app, "error", Some(message.clone()));
+        return Err(message);
+    }
+
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    let storage_directory = app_data.join("transfers");
+    fs::create_dir_all(&storage_directory)
+        .map_err(|error| format!("Could not create Airling transfer storage: {error}"))?;
+
+    let log_path = app_data.join("server.log");
+    let stdout = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_path)
+        .map_err(|error| format!("Could not open the Airling server log: {error}"))?;
+    let stderr = stdout
+        .try_clone()
+        .map_err(|error| format!("Could not prepare the Airling server log: {error}"))?;
+
+    let mut command = Command::new(&node_executable);
+    command
+        .arg(&server_entry)
+        .current_dir(&server_directory)
+        .env("AIRLING_HOST", "0.0.0.0")
+        .env("AIRLING_PORT", "4318")
+        .env("AIRLING_STORAGE_DIR", &storage_directory)
+        .env("AIRLING_MDNS", "true")
+        .env("AIRLING_DEVICE_NAME", "Airling Windows")
+        .stdout(Stdio::from(stdout))
+        .stderr(Stdio::from(stderr));
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+
+    match command.spawn() {
+        Ok(child) => {
+            *child_slot = Some(child);
+            if let Ok(mut last_error) = state.last_error.lock() {
+                *last_error = None;
+            }
+            emit_status(app, "starting", None);
+            Ok(())
+        }
+        Err(error) => {
+            let message = format!("Could not start the embedded Airling server: {error}");
+            if let Ok(mut last_error) = state.last_error.lock() {
+                *last_error = Some(message.clone());
+            }
+            emit_status(app, "error", Some(message.clone()));
+            Err(message)
+        }
+    }
+}
+
+pub fn stop_embedded_server(app: &AppHandle) {
+    let state = app.state::<EmbeddedServerState>();
+    if let Ok(mut child_slot) = state.child.lock() {
+        if let Some(mut child) = child_slot.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+    emit_status(app, "stopped", None);
+}
+
+#[tauri::command]
+pub fn get_host_server_status(
+    state: State<'_, EmbeddedServerState>,
+) -> EmbeddedServerStatus {
+    let mut status = "stopped";
+    if let Ok(mut child_slot) = state.child.lock() {
+        if let Some(child) = child_slot.as_mut() {
+            match child.try_wait() {
+                Ok(None) => status = "running",
+                Ok(Some(_)) => {
+                    *child_slot = None;
+                }
+                Err(_) => status = "error",
+            }
+        }
+    }
+
+    let message = state.last_error.lock().ok().and_then(|value| value.clone());
+    if message.is_some() && status == "stopped" {
+        status = "error";
+    }
+    EmbeddedServerStatus {
+        status: status.to_string(),
+        message,
+    }
+}
