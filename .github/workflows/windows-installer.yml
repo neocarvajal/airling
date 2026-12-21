@@ -2,16 +2,6 @@ name: Windows Installer
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "apps/windows/**"
-      - "apps/server/**"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "package.json"
-      - ".github/workflows/windows-installer.yml"
 
 permissions:
   contents: read
