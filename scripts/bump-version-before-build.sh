@@ -27,7 +27,7 @@ echo "=== PREPARING AIRLING RELEASE ==="
 echo "Previous version: $CURRENT_VERSION"
 echo "Next version:     $NEXT_VERSION"
 
-pnpm --dir "$ROOT_DIR" version:set "$NEXT_VERSION"
+node "$ROOT_DIR/scripts/set-version.mjs" "$NEXT_VERSION"
 
 echo
 echo "Local version metadata updated to: $NEXT_VERSION"
