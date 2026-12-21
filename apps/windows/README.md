@@ -1,92 +1,197 @@
-# Windows Client
+# Airling Windows Client
 
-The Windows client is a Tauri 2 application with a React frontend and Rust native layer.
+The Windows desktop application is built with Tauri 2, React, TypeScript and Rust. It is both the Airling desktop experience and the local host for transfers: it manages an embedded Node.js service, advertises the host on the LAN, generates Android pairing QR codes, stores received files, and presents transfer activity.
+
+Normal users install the Windows app and use its interface. They do not need to install Node.js, open a terminal, configure TLS certificates, or run the server separately.
 
 ## Current capabilities
 
-- Bounded mDNS discovery for `_airling._tcp.local.`.
-- Protocol TXT validation and device selection.
-- Six-digit pairing claim through native Rust HTTPS.
-- Authenticated transfer listing through the native Rust client.
-- Streaming upload and download through native file dialogs, with live byte-level progress and SHA-256 verification.
-- Explicit host-certificate trust for pairing and subsequent API requests; certificate hostname/IP validation remains enabled.
-- Session bearer token held in React memory only.
-- Authenticated WSS client using the `airling` and `bearer.<token>` subprotocols.
-- Explicit host-certificate trust for WebSocket connections, with normal TLS hostname/IP validation.
-- Reconnecting event listener with bounded exponential backoff.
-- Live transfer-list updates from `transfer.created` events and a full refresh after each successful reconnect.
-- Connection state displayed in the paired-device panel.
-- A separate loopback-only host event stream drives the Windows arrival animation when Android uploads directly to the embedded PC server; this local channel does not expose host events to LAN clients.
+- Native mDNS discovery for `_airling._tcp.local.`, with protocol TXT validation and service selection.
+- Embedded local server lifecycle management, including startup, graceful shutdown and reconnect/status handling.
+- Host controls for **Share files from this PC** and **Visible on local network**.
+- Automatic HTTPS certificate provisioning and persistent reuse for LAN connections.
+- Two-minute, single-use Android pairing QR with public certificate data and SHA-256 fingerprint.
+- Native file selection and save dialogs.
+- Streaming transfer operations with byte-level progress and SHA-256/size validation.
+- Authenticated WebSocket connectivity and live transfer-list updates.
+- Loopback-only host event listener for animated arrival notifications when a paired Android device uploads a file to this PC.
+- Persistent host storage under the Windows application data directory.
+- NSIS installer configuration with current-user installation, English/Spanish resources, Airling branding and WebView2 bootstrapper support.
 
 ## Embedded host server
 
-The Windows desktop app now starts its local Airling transfer server as a managed child process and stops it when the app exits. The bundled service binds to the local network on port `4318`, advertises through mDNS, and provisions HTTPS for LAN connections.
+The Windows app starts the bundled Airling server as a managed child process and stops it when the app exits. The service listens on port `4318`, advertises through mDNS when visibility is enabled, and provisions HTTPS for LAN connections.
 
-The build preparation script stages a pinned Node.js 24.23.0 Windows x64 runtime and the server's production dependencies under `src-tauri/resources/`. The Node.js archive SHA-256 is checked before extraction. These generated resources are ignored by Git and included in the Tauri bundle. End users do not need to install Node.js separately.
+The build preparation script stages:
+- A pinned Node.js 24.23.0 Windows x64 runtime.
+- The Airling server entry point and production dependencies.
+- A SHA-256 verification of the official Node.js archive before extracting `node.exe`.
 
-Host data is stored under the Tauri application data directory in `transfers/`; the embedded service log is `server.log` in the application data directory. The host panel exposes two controls:
-- **Share files from this PC** starts or gracefully pauses the embedded transfer service. Received files remain stored when sharing is paused.
-- **Visible on local network** enables or disables the mDNS advertisement without restarting the server. Existing paired devices can continue to connect when automatic discovery is hidden.
+The staged runtime is included in the Tauri bundle. End users do not need to install Node.js or pnpm.
 
-Live status indicators show when the host is starting, ready, paused, or needs attention. The app starts the host service automatically on launch and manages HTTPS, its persistent TLS certificate, storage, and discovery internally. Users do not need to run server commands or configure environment variables.
+### Host controls
 
-The host panel also listens to a loopback-only WebSocket event endpoint using the embedded server's pinned local certificate. It displays an arrival notification when an Android device uploads a file directly to this PC; the endpoint accepts only loopback connections and does not use the remote paired-device event route.
+- **Share files from this PC** starts or gracefully pauses the embedded transfer service. Files already received remain stored when sharing is paused.
+- **Visible on local network** enables or disables the mDNS advertisement without restarting the server. Devices that already know the host address may still be able to connect while discovery is hidden.
 
-The host panel generates a two-minute, single-use pairing QR. The QR contains the pairing code, the public TLS certificate, its SHA-256 fingerprint, the service identity, and protocol paths. It never contains the private key. The six-digit code remains visible as a fallback, and manual certificate copying is available under the advanced pairing details. The Android client matches the advertised service identity, verifies the certificate fingerprint from the scanned payload, and retains normal TLS SAN validation.
+The app starts the host service automatically and manages its TLS certificate, storage, logs and discovery. Live status indicators report when the host is starting, ready, paused or needs attention.
 
-## Development
+### Persistent host data
+
+Host data is stored under the Tauri application data directory in `transfers/`. This includes transfer payloads, metadata, paired-token digests and TLS material. The embedded service log is stored as `server.log` in the application data directory.
+
+The server stores only SHA-256 digests of Android bearer tokens in `sessions.json`; it does not persist raw bearer tokens. The TLS private key remains on the Windows host. These files survive normal application restarts and updates. Do not manually delete the application data directory while Airling is running.
+
+## Android pairing: scan once
+
+The Windows host generates a two-minute, single-use pairing QR. It contains:
+- The short-lived pairing code.
+- Public TLS certificate material and its SHA-256 fingerprint.
+- The Airling service identity, protocol version and API paths.
+
+The QR never contains the TLS private key. The six-digit code is also shown as a fallback, and advanced pairing details retain a manual certificate-copy path.
+
+Android scans the QR, discovers the matching mDNS service, checks its metadata, validates the certificate fingerprint and claims the code over HTTPS. The Android app then encrypts its token, pinned certificate and host identity using AES-GCM backed by a non-exportable Android Keystore key.
+
+After the first successful pairing, Android restores the saved session automatically. It tries the last known host address first and rediscovers the same mDNS service if the address changes. Scanning again is normally required only if the pairing is revoked, app data is cleared, or the Android app is reinstalled.
+
+The Windows host's loopback-only management requests may trust the app-owned local self-signed certificate for that fixed local endpoint. This exception is limited to local host management. Remote clients continue to validate the explicit certificate and its SAN; remote TLS validation is never bypassed.
+
+## File transfer and live events
+
+The Windows host stores transfers locally and exposes them through the authenticated server API. Transfers are streamed instead of buffering entire files in memory. Uploads include the file name, declared size and SHA-256; the server verifies the payload before making it available. Downloads are written to a temporary file and verified before being finalized.
+
+When Android uploads a file, the Windows host receives a `transfer.created` event through a loopback-only WebSocket and displays an arrival animation. The loopback event endpoint is not available to LAN clients.
+
+The Windows client also supports authenticated WebSocket events using the `airling` and `bearer.<token>` subprotocols. It reconnects with bounded backoff, refreshes the transfer list after reconnecting and displays connection status.
+
+On Android, the **Available to receive** switch controls the live event connection. Turning it off pauses automatic arrival detection without deleting the pairing or preventing manual refresh/download. Its selection persists across app restarts.
+
+The Android client includes a velocity-based gesture to launch a selected file toward the paired Windows host, with a conventional send action as an accessible alternative. The broader gesture-driven Windows-to-Android experience is still being refined; use the regular file and transfer controls for dependable testing.
+
+## Windows installer
+
+GitHub Actions builds a Windows NSIS `.exe` installer. The installer configuration aims for a familiar, low-friction first run:
+
+- **Current-user installation:** installs for the signed-in Windows user by default and normally does not require administrator privileges.
+- **Airling branding:** uses the application icon for the installer, installed app and uninstaller.
+- **Language:** English and Spanish installer resources are available; the operating-system language is selected automatically without an extra language-selection screen.
+- **Start Menu:** creates an Airling folder.
+- **Compression:** uses LZMA to reduce installer size.
+- **WebView2:** downloads and silently runs the Microsoft Edge WebView2 bootstrapper when required; an existing runtime is reused.
+
+The desktop application and embedded transfer server are packaged together. The installer does not require a separate Node.js installation or manual server configuration.
+
+The current installer is not code-signed. Windows SmartScreen may therefore show a reputation warning when installing it. Production code signing is still pending.
+
+## Build and development
+
+### Requirements
+
+- Windows 10/11 development environment
+- Node.js 22 or newer
+- pnpm 10
+- Rust stable toolchain
+- Tauri 2 build prerequisites, including Microsoft C++ Build Tools and WebView2 runtime
+
+Install dependencies from the repository root:
 
 ```sh
 pnpm install
+```
+
+Run the Vite frontend:
+
+```sh
 pnpm --filter @airling/windows dev
+```
+
+Run the desktop app:
+
+```sh
 pnpm --filter @airling/windows tauri dev
+```
+
+Build the frontend and native desktop app:
+
+```sh
+pnpm --filter @airling/windows build
 pnpm --filter @airling/windows tauri build
+```
+
+Run native Rust tests:
+
+```sh
 pnpm --filter @airling/windows test:native
 ```
 
-Tauri's development and build hooks automatically run `prepare:runtime`. To stage the resources manually:
+Tauri's development and build hooks run `prepare:runtime` automatically. To stage the embedded runtime manually:
 
 ```powershell
 pnpm --filter @airling/windows prepare:runtime
 ```
 
-The preparation step downloads the pinned Node.js archive, verifies its SHA-256 checksum, extracts `node.exe`, and installs only production dependencies for the local server.
+The preparation script downloads the pinned Node.js archive, verifies its SHA-256 checksum, extracts `node.exe`, and installs only production dependencies for the local server.
 
-## TLS trust
+To build only the NSIS installer:
 
-For HTTPS pairing, obtain `server-cert.pem` directly from the host device over a trusted out-of-band channel. Paste its PEM contents into the pairing form. The native client adds that exact certificate as a temporary trust anchor for the pairing request and validates its subject alternative name against the discovered IP. This is explicit certificate pinning for the pairing session; mDNS metadata alone is never trusted. Do not transfer or paste the private key. Do not disable certificate validation.
+```sh
+pnpm --filter @airling/windows tauri build --bundles nsis
+```
 
-The Windows pairing command refuses HTTP-advertised hosts. HTTPS is required for pairing in the desktop client. The server can still run in HTTP mode for isolated server/API development, but the Windows client will not submit pairing codes or bearer tokens over that connection.
+The installer is generated under:
 
-## Pairing
+```text
+apps/windows/src-tauri/target/release/bundle/nsis/
+```
 
-1. In the Windows host panel, generate a short-lived pairing QR.
-2. The mobile client scans the QR and discovers the matching host service over mDNS.
-3. The client validates that the certificate fingerprint matches the scanned payload and validates the TLS subject alternative name for the discovered host address.
-4. The client claims the six-digit code over HTTPS. The code is single-use and expires after two minutes.
-5. The returned bearer token remains in memory. The client then requests the authenticated transfer listing over HTTPS.
+## GitHub Actions and releases
 
-The Windows host now generates the QR payload and SVG locally. The Android client now implements QR scanning, mDNS matching, certificate pinning, and the HTTPS pairing claim. The existing Windows manual pairing path remains available as a fallback.
+The repository provides:
+- **CI:** Windows frontend/native tests, server tests and Android build checks.
+- **Windows Installer:** builds the NSIS installer on Windows and uploads the `airling-windows-installer` artifact.
+- **Android APK:** builds the Android debug APK and uploads the `airling-android-debug-apk` artifact.
+- **Release:** when a tag matching `v*` is pushed, builds Android and Windows in parallel and publishes both files to a GitHub Pre-release if both builds succeed.
 
-The Windows client can send a selected file through a native open dialog. It calculates SHA-256 in a bounded-memory pass, then streams the file to the host with declared size and checksum metadata; the server verifies both before accepting it. The client can also download through a native save dialog, streaming to a temporary file and verifying size and SHA-256 before finalizing the destination. The Windows client also opens an authenticated WSS connection after pairing. It listens for `connection.ready` and `transfer.created`, updates the transfer list in real time, and refreshes the listing after reconnecting. Connection status is shown in the paired-device panel. The local pairing-code request is made only to the fixed loopback HTTPS endpoint; certificate validation is bypassed only for this local host-management request. Remote client connections continue to validate the supplied certificate and its SAN.
+To trigger a version release after the code is ready and tested:
 
-## Security status
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
 
-TLS transport is configured on the server with `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`, or automatically provisioned for LAN bindings unless disabled. The Windows host panel exposes the public certificate and SHA-256 fingerprint for out-of-band verification. The local management request uses the embedded server's loopback endpoint only; remote pairing, transfer, and WebSocket clients still validate the explicit host certificate. mDNS advertisements are not trusted certificate authorities.
+The release assets are:
+- `Airling-Windows-Setup.exe`
+- `Airling-Android.apk`
 
-## Validation
+Useful links:
+- [GitHub Actions](https://github.com/neocarvajal/airling/actions)
+- [GitHub Releases](https://github.com/neocarvajal/airling/releases)
 
-The server test suite, Windows frontend build, native Windows Rust tests, and embedded runtime preparation are validated by the current CI workflow when its latest run succeeds. Real Windows-to-host and Windows-to-Android transfers still require manual device testing. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous.
+The current Android release artifact is a debug APK, not a production-signed Play Store build. The Windows installer is also unsigned. Both are intended for controlled testing until signing and release validation are completed.
 
-## Windows installer experience
+## TLS and security
 
-The Windows NSIS installer is configured for a straightforward first-run experience:
+- LAN connections use HTTPS/WSS with TLS 1.2 minimum.
+- The server automatically provisions a persistent self-signed certificate for LAN bindings unless automatic TLS is disabled or a custom certificate is supplied.
+- The Windows host QR exposes only public certificate material and its SHA-256 fingerprint.
+- Android validates the fingerprint from the QR, pins the certificate and retains normal hostname/IP SAN validation.
+- mDNS metadata is untrusted discovery information and never replaces certificate validation.
+- Pairing codes expire after two minutes, are single-use and are rate-limited.
+- Remote transfer APIs and WebSocket events require bearer-token authorization.
+- Bearer tokens are not placed in URLs.
+- Only token SHA-256 digests are persisted server-side.
+- The host's TLS private key must never be copied to a client or committed to the repository.
 
-- Uses the Airling application icon for the installer, installed app, and uninstaller.
-- Installs for the current Windows user by default, so it does not request administrator access for a normal installation.
-- Uses the operating system language automatically, with English and Spanish translations available.
-- Creates the Airling Start Menu folder.
-- Uses LZMA compression to keep the installer smaller.
-- Downloads the Microsoft Edge WebView2 bootstrapper when the required runtime is missing; existing installations are reused.
+See the [server documentation](../server/README.md) for endpoint, storage and TLS configuration details.
 
-The installer keeps the standard Windows setup flow familiar: welcome, installation, and completion. The app and its embedded transfer server are installed together; users do not need to install Node.js or configure the server separately.
+## Validation and known limitations
+
+Automated CI validates compilation and tests, but it does not replace real-device testing. Windows firewall rules, Wi-Fi client isolation, network changes, sleep/resume, large transfers and multiple simultaneous devices need continued validation.
+
+- Android live events are active while the transfer activity is running; background delivery after the app is fully stopped is not implemented.
+- Certificate renewal/rotation has no dedicated user-facing workflow.
+- A user-facing paired-device management/revocation screen is not implemented.
+- Storage quotas and transfer expiry policies are not implemented.
+- The wider cross-device gesture experience remains under development.
+- Production signing for the Windows installer and Android app is pending.
