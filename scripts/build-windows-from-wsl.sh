@@ -93,17 +93,17 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$WIN_SCRIPT" \
   -OutputDirectory "$WIN_OUTPUT_DIR"
 
 shopt -s nullglob
-installers=("$OUTPUT_DIR"/*.exe "$OUTPUT_DIR"/*.msi)
-if (( ${#installers[@]} == 0 )); then
-  echo "ERROR: No EXE or MSI installer was copied to $OUTPUT_DIR."
-  exit 1
-fi
-for installer in "${installers[@]}"; do
-  if [[ "$(basename "$installer")" != *"$NEXT_VERSION"* ]]; then
-    echo "ERROR: Installer filename does not include expected version $NEXT_VERSION: $installer"
-    exit 1
+all_installers=("$OUTPUT_DIR"/*.exe "$OUTPUT_DIR"/*.msi)
+installers=()
+for installer in "${all_installers[@]}"; do
+  if [[ "$(basename "$installer")" == *"$NEXT_VERSION"* ]]; then
+    installers+=("$installer")
   fi
 done
+if (( ${#installers[@]} == 0 )); then
+  echo "ERROR: No EXE or MSI installer for version $NEXT_VERSION was copied to $OUTPUT_DIR."
+  exit 1
+fi
 
 echo "=== WINDOWS INSTALLERS ==="
 printf '%s\n' "${installers[@]##*/}"
