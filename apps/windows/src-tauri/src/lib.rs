@@ -646,7 +646,7 @@ async fn upload_selected_file_to_host(
         .body(reqwest::Body::wrap_stream(stream))
         .send()
         .await
-        .map_err(|_| "The local Airling host could not store the selected file.".to_string())?;
+        .map_err(|error| format!("The local Airling host could not store the selected file: {error}"))?;
     if !response.status().is_success() {
         return Err(match response.status().as_u16() {
             401 => "The local upload session expired. Try again.".into(),
