@@ -13,6 +13,7 @@ import android.util.Base64
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import android.app.AlertDialog
 import android.widget.Switch
 import android.widget.LinearLayout
 import android.view.View
@@ -38,6 +39,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.net.Inet4Address
+import javax.net.ssl.HttpsURLConnection
+import java.net.URL
+import javax.net.ssl.HostnameVerifier
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.SecureRandom
@@ -57,7 +61,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var scanButton: Button
     private lateinit var manualPairingCode: EditText
-    private lateinit var manualCertificate: EditText
+    private lateinit var manualVerificationPanel: View
+    private lateinit var manualVerificationCode: TextView
+    private lateinit var confirmManualPairButton: Button
+    private lateinit var cancelManualPairButton: Button
+    private var pendingManualHost: String? = null
     private lateinit var manualPairButton: Button
     private lateinit var manualPairingPanel: View
     private lateinit var cameraExecutor: ExecutorService
@@ -111,7 +119,10 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.statusText)
         scanButton = findViewById(R.id.scanButton)
         manualPairingCode = findViewById(R.id.manualPairingCode)
-        manualCertificate = findViewById(R.id.manualCertificate)
+        manualVerificationPanel = findViewById(R.id.manualVerificationPanel)
+        manualVerificationCode = findViewById(R.id.manualVerificationCode)
+        confirmManualPairButton = findViewById(R.id.confirmManualPairButton)
+        cancelManualPairButton = findViewById(R.id.cancelManualPairButton)
         manualPairButton = findViewById(R.id.manualPairButton)
         manualPairingPanel = findViewById(R.id.manualPairingPanel)
         scannerContainer = findViewById(R.id.scannerContainer)
@@ -151,6 +162,21 @@ class MainActivity : AppCompatActivity() {
         val options = BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         scanner = BarcodeScanning.getClient(options)
         manualPairButton.setOnClickListener { pairUsingManualCode() }
+        confirmManualPairButton.setOnClickListener {
+            val host = pendingManualHost
+            val payload = pairingPayload
+            if (host != null && payload?.certificate != null) {
+                manualVerificationPanel.visibility = View.GONE
+                pairWithHost(host, payload)
+            }
+        }
+        cancelManualPairButton.setOnClickListener {
+            pendingManualHost = null
+            pairingPayload = null
+            manualVerificationPanel.visibility = View.GONE
+            scanBusy.set(false)
+            showStatus("Pairing cancelled. You can scan the QR instead.")
+        }
         scanButton.setOnClickListener {
             stopEventStream()
             pairingPayload = null
@@ -325,30 +351,71 @@ class MainActivity : AppCompatActivity() {
     private fun pairUsingManualCode() {
         try {
             val code = manualPairingCode.text.toString().trim()
-            val certificatePem = manualCertificate.text.toString().trim()
             require(code.matches(Regex("[0-9]{6}"))) { "Enter the 6-digit backup pairing code." }
-            require(certificatePem.isNotBlank()) {
-                "Paste the public TLS certificate copied from Windows → Manual pairing and certificate details."
+            if (!scanBusy.compareAndSet(false, true)) {
+                showStatus("Pairing is already in progress.")
+                return
             }
-            val certificate = parseCertificate(certificatePem)
-            certificate.checkValidity()
-            val fingerprint = sha256Fingerprint(certificate)
             pairingPayload = PairingPayload(
                 serviceName = "Airling Windows",
                 port = 4318,
                 code = code,
                 expiresAtUnixMs = System.currentTimeMillis() + 120_000,
-                certificate = certificate,
-                fingerprint = fingerprint
+                certificate = null,
+                fingerprint = ""
             )
-            if (!scanBusy.compareAndSet(false, true)) {
-                showStatus("Pairing is already in progress.")
-                return
-            }
-            showStatus("Code and certificate accepted. Finding your Airling PC on the local network…")
+            manualVerificationPanel.visibility = View.GONE
+            showStatus("Finding your Airling PC and preparing a secure identity check…")
             startServiceDiscovery("Airling Windows")
         } catch (error: Exception) {
             showStatus(error.message ?: "Could not start manual pairing.")
+        }
+    }
+
+    private fun retrieveHostCertificate(host: String, port: Int): X509Certificate {
+        val trustAll = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+        }
+        val context = SSLContext.getInstance("TLS")
+        context.init(null, arrayOf(trustAll), SecureRandom())
+        val connection = (URL("https://$host:$port/health").openConnection() as HttpsURLConnection).apply {
+            sslSocketFactory = context.socketFactory
+            hostnameVerifier = HostnameVerifier { _, _ -> true }
+            connectTimeout = 5000
+            readTimeout = 5000
+            requestMethod = "GET"
+        }
+        try {
+            connection.connect()
+            val certificate = connection.serverCertificates.firstOrNull() as? X509Certificate
+                ?: throw IllegalStateException("The Airling host did not provide a valid TLS certificate.")
+            certificate.checkValidity()
+            return certificate
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun verificationNumber(certificate: X509Certificate): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+        val number = (((digest[0].toLong() and 0xff) shl 24) or
+            ((digest[1].toLong() and 0xff) shl 16) or
+            ((digest[2].toLong() and 0xff) shl 8) or
+            (digest[3].toLong() and 0xff)) % 1_000_000L
+        return "%06d".format(number)
+    }
+
+    private fun showManualVerification(host: String, payload: PairingPayload, certificate: X509Certificate) {
+        val fingerprint = sha256Fingerprint(certificate)
+        val updated = payload.copy(certificate = certificate, fingerprint = fingerprint)
+        pairingPayload = updated
+        pendingManualHost = host
+        runOnUiThread {
+            manualVerificationCode.text = verificationNumber(certificate)
+            manualVerificationPanel.visibility = View.VISIBLE
+            showStatus("Compare the security number with the one shown in Airling on Windows.")
         }
     }
 
@@ -416,7 +483,22 @@ class MainActivity : AppCompatActivity() {
                             return
                         }
                         stopServiceDiscovery()
-                        pairWithHost(address.hostAddress ?: return, payload)
+                        val host = address.hostAddress ?: return
+                        if (payload.certificate == null) {
+                            networkExecutor.execute {
+                                try {
+                                    val certificate = retrieveHostCertificate(host, payload.port)
+                                    showManualVerification(host, payload, certificate)
+                                } catch (error: Exception) {
+                                    runOnUiThread {
+                                        scanBusy.set(false)
+                                        showStatus(error.message ?: "Could not verify the Airling host.")
+                                    }
+                                }
+                            }
+                        } else {
+                            pairWithHost(host, payload)
+                        }
                     }
                 })
             }
@@ -453,7 +535,8 @@ class MainActivity : AppCompatActivity() {
                 require(payload.expiresAtUnixMs > System.currentTimeMillis()) {
                     "The pairing code expired. Generate a new QR on the host."
                 }
-                val trustManager = PinnedCertificateTrustManager(payload.certificate, payload.fingerprint)
+                val certificate = payload.certificate ?: throw IllegalStateException("Confirm the host security number before pairing.")
+                val trustManager = PinnedCertificateTrustManager(certificate, payload.fingerprint)
                 val sslContext = SSLContext.getInstance("TLS")
                 sslContext.init(null, arrayOf(trustManager), SecureRandom())
                 val client = OkHttpClient.Builder().sslSocketFactory(sslContext.socketFactory, trustManager).build()
@@ -477,10 +560,10 @@ class MainActivity : AppCompatActivity() {
                         "The host returned an invalid session token."
                     }
                     SecureSessionStore.save(this@MainActivity, StoredAirlingSession(
-                        host, payload.port, payload.serviceName, payload.certificate.encoded, token
+                        host, payload.port, payload.serviceName, certificate.encoded, token
                     ))
                     sessionToken = token
-                    transferClient = TransferClient(host, payload.port, payload.certificate, token)
+                    transferClient = TransferClient(host, payload.port, certificate, token)
                 }
                 runOnUiThread {
                     showStatus("Securely paired with ${payload.serviceName}. This device will reconnect without another QR scan.")
@@ -709,7 +792,7 @@ class MainActivity : AppCompatActivity() {
         val port: Int,
         val code: String,
         val expiresAtUnixMs: Long,
-        val certificate: X509Certificate,
+        val certificate: X509Certificate?,
         val fingerprint: String
     )
 
