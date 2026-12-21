@@ -248,3 +248,32 @@ footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; le
   .host-qr-frame { width: 196px; height: 196px; }
   .host-qr-copy { width: 100%; }
 }
+
+
+.transfer-item.transfer-arrived {
+  animation: airling-arrival 900ms cubic-bezier(.2,.8,.2,1) both;
+  border-color: #78c9a1;
+  box-shadow: 0 0 0 1px #78c9a144, 0 12px 32px #76d8aa18;
+}
+.arrival-label {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 3px 7px;
+  border: 1px solid #426c58;
+  border-radius: 999px;
+  color: #a8f0d0;
+  background: #1d352b;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .12em;
+}
+@keyframes airling-arrival {
+  0% { opacity: 0; transform: translateY(16px) scale(.985); filter: blur(4px); }
+  55% { opacity: 1; transform: translateY(-3px) scale(1.008); filter: blur(0); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transfer-item.transfer-arrived { animation: none; }
+}
