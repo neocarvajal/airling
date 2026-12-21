@@ -726,8 +726,9 @@ class MainActivity : AppCompatActivity() {
             } catch (error: Exception) {
                 if (fallbackToDiscovery && payload.expiresAtUnixMs > System.currentTimeMillis()) {
                     runOnUiThread {
-                        showStatus("Direct connection unavailable. Finding the Airling PC on your local network…")
-                        startServiceDiscovery(payload.serviceName)
+                        val directError = error.message ?: error.javaClass.simpleName
+                        showStatus("Direct connection failed: $directError. Checking the local network…")
+                        startServiceDiscovery(payload.serviceName, directError)
                     }
                 } else {
                     runOnUiThread {
@@ -839,7 +840,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startServiceDiscovery(expectedName: String) {
+    private fun startServiceDiscovery(expectedName: String, directConnectionError: String? = null) {
         stopServiceDiscovery()
         // Android Wi-Fi firmware commonly filters multicast packets while the
         // screen is idle. Hold a multicast lock for the short mDNS discovery
@@ -932,7 +933,11 @@ class MainActivity : AppCompatActivity() {
         discoveryTimeout = Runnable {
             stopServiceDiscovery()
             scanBusy.set(false)
-            showStatus("No matching Airling host was found. Check that both devices share the same Wi-Fi network and that visibility is enabled on Windows.")
+            val discoveryError = "No matching Airling host was found. Check that both devices share the same Wi-Fi network and that visibility is enabled on Windows."
+            showStatus(
+                if (directConnectionError.isNullOrBlank()) discoveryError
+                else "Direct connection failed: $directConnectionError. $discoveryError"
+            )
         }
         mainHandler.postDelayed(discoveryTimeout!!, 15_000)
         try {
