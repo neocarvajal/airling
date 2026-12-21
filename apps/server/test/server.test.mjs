@@ -306,6 +306,7 @@ test("a new pairing code invalidates the previous code", async (t) => {
   const firstResponse = await fetch(`${running.baseUrl}/api/pairing/start`, { method: "POST" });
   const first = await firstResponse.json();
   assert.equal(firstResponse.status, 201);
+  assert.equal(first.expiresInSeconds, 180);
   assert.equal(typeof first.expiresAtUnixMs, "number");
   assert.ok(first.expiresAtUnixMs > Date.now());
 
