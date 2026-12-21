@@ -1276,7 +1276,9 @@ pub fn run() {
         .expect("failed to build Airling desktop application");
 
     app.run(|app_handle, event| {
-        if matches!(event, tauri::RunEvent::Exit) {
+        // Stop the embedded Node server as soon as Windows requests application exit.
+        // This releases the bundled node.exe image before NSIS attempts to remove it.
+        if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
             host_server::stop_embedded_server(&app_handle);
         }
     });
