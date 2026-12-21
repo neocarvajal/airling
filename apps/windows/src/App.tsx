@@ -494,11 +494,17 @@ export default function App() {
             Your devices, connected privately on the same network.
           </p>
         </div>
-        <button className="scan" onClick={discover} disabled={scanning || pairing}>
-          {scanning ? "Searching…" : "⌕  Find devices"}
-        </button>
-        {error && <p className="error" role="alert">{error}</p>}
-        {notice && <p className="notice" role="status">{notice}</p>}
+        <div className="hero-actions">
+          <button className="scan" onClick={discover} disabled={scanning || pairing}>
+            {scanning ? "Searching…" : "⌕  Find devices"}
+          </button>
+        </div>
+        {(error || notice) && (
+          <div className="hero-feedback" aria-live="polite">
+            {error && <p className="error" role="alert">{error}</p>}
+            {!error && notice && <p className="notice" role="status">{notice}</p>}
+          </div>
+        )}
       </section>
 
       <section className="host-control-card">

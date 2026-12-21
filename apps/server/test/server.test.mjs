@@ -246,3 +246,35 @@ test("a new pairing code invalidates the previous code", async (t) => {
   assert.equal((await claim(first.code)).status, 401);
   assert.equal((await claim(second.code)).status, 200);
 });
+
+
+test("loopback host can claim repeated one-use sessions without LAN throttling", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-loopback-"));
+  const port = 45000 + Math.floor(Math.random() * 1000);
+  const running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const start = await fetch(`${running.baseUrl}/api/pairing/start`, { method: "POST" });
+    assert.equal(start.status, 201);
+    const { code } = await start.json();
+    const claim = await fetch(`${running.baseUrl}/api/pairing/claim`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code })
+    });
+    assert.equal(claim.status, 200, `loopback claim ${attempt + 1} should not be rate limited`);
+    const { token } = await claim.json();
+    const revoke = await fetch(`${running.baseUrl}/api/pairing/revoke`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` }
+    });
+    assert.equal(revoke.status, 200);
+  }
+});

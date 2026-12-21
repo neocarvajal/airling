@@ -239,15 +239,20 @@ function startPairing(response) {
 
 async function claimPairing(request, response) {
   const address = request.socket.remoteAddress ?? "unknown";
-  const now = Date.now();
-  const recentAttempts = (pairingAttempts.get(address) ?? []).filter((timestamp) => now - timestamp < 60_000);
-  if (recentAttempts.length >= 5) {
-    sendJson(response, 429, { error: { code: "PAIRING_RATE_LIMITED", message: "Too many pairing attempts. Try again in one minute." } });
-    request.resume();
-    return;
+  // The Windows host creates a fresh one-use pairing session for each
+  // local upload. Loopback requests are trusted app-to-own-service traffic;
+  // keep the brute-force throttle for devices connecting over the LAN.
+  if (!isLoopbackAddress(address)) {
+    const now = Date.now();
+    const recentAttempts = (pairingAttempts.get(address) ?? []).filter((timestamp) => now - timestamp < 60_000);
+    if (recentAttempts.length >= 5) {
+      sendJson(response, 429, { error: { code: "PAIRING_RATE_LIMITED", message: "Too many pairing attempts. Try again in one minute." } });
+      request.resume();
+      return;
+    }
+    recentAttempts.push(now);
+    pairingAttempts.set(address, recentAttempts);
   }
-  recentAttempts.push(now);
-  pairingAttempts.set(address, recentAttempts);
   const body = await readJson(request);
   if (typeof body.code !== "string" || !/^\d{6}$/u.test(body.code)) {
     sendJson(response, 400, { error: { code: "INVALID_PAIRING_CODE", message: "A six-digit pairing code is required." } });
