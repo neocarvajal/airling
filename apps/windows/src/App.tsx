@@ -144,6 +144,7 @@ export default function App() {
   const [gestureProgress, setGestureProgress] = useState(0);
   const [gestureGrabbed, setGestureGrabbed] = useState(false);
   const [gestureModalOpen, setGestureModalOpen] = useState(false);
+  const [gestureModalClosing, setGestureModalClosing] = useState(false);
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const cameraOverlayRef = useRef<HTMLCanvasElement | null>(null);
   const [fileDropActive, setFileDropActive] = useState(false);
@@ -605,6 +606,7 @@ export default function App() {
       setGestureProgress(0);
       setGestureGrabbed(false);
       setGestureModalOpen(false);
+      setGestureModalClosing(false);
       setGestureStatus("Show an open hand, then close it to capture the file");
       setNotice("File ready · open your hand, then close it to grab and send.");
     } catch (cause) {
@@ -623,6 +625,7 @@ export default function App() {
         setGestureProgress(0);
         setGestureGrabbed(false);
         setGestureModalOpen(false);
+        setGestureModalClosing(false);
         setGestureStatus("Show an open hand, then close it to capture the file");
         setNotice("File ready · close your hand to capture, then move toward or away to release.");
       }
@@ -638,6 +641,7 @@ export default function App() {
     setGestureProgress(0);
     setGestureGrabbed(false);
     setGestureModalOpen(false);
+    setGestureModalClosing(false);
     setGestureStatus("Camera off · choose a file to activate Air Grab");
     setNotice("File selection cancelled. Camera is off.");
     setError("");
@@ -782,7 +786,11 @@ export default function App() {
                     : "Moving away · releasing file…");
                   if (progress >= 1 && !sent) {
                     sent = true;
-                    void launchHostTransfer();
+                    setGestureModalClosing(true);
+                    setGestureStatus("Released · sending file to Android…");
+                    window.setTimeout(() => {
+                      if (!cancelled) void launchHostTransfer();
+                    }, 360);
                   }
                 } else {
                   depthStartedAt = 0;
@@ -1324,7 +1332,7 @@ export default function App() {
         </div>
       )}
       {pendingHostFile && gestureModalOpen && (
-        <div className="air-grab-modal" role="dialog" aria-modal="true" aria-label="Air Grab file capture">
+        <div className={"air-grab-modal" + (gestureModalClosing ? " is-closing" : "")} role="dialog" aria-modal="true" aria-label="Air Grab file capture">
           <div className={"air-grab-modal-card file-tone-" + fileTypeTone(pendingHostFile.fileName)}>
             <span className="air-grab-kicker">AIRLING · AIR GRAB</span>
             <div className="air-grab-file-visual" aria-hidden="true">
