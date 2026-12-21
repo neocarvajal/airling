@@ -50,6 +50,8 @@ interface TransferProgress {
   fileName: string;
   transferredBytes: number;
   totalBytes: number;
+  speedBytesPerSecond: number;
+  etaSeconds: number | null;
 }
 
 interface HostFileSelection { fileName: string; size: number; }
@@ -118,6 +120,7 @@ export default function App() {
   const [downloadingTransferId, setDownloadingTransferId] = useState("");
   const [uploading, setUploading] = useState(false);
   const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
+  const transferSampleRef = useRef<{ direction: TransferProgress["direction"]; fileName: string; bytes: number; at: number; speed: number } | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
   const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", enabled: true, discoverable: true });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
@@ -153,8 +156,23 @@ export default function App() {
     if (!isTauri()) return;
     let disposed = false;
     let unlisten: UnlistenFn | undefined;
-    void listen<TransferProgress>("airling-transfer-progress", ({ payload }) => {
-      setTransferProgress(payload);
+    void listen<Omit<TransferProgress, "speedBytesPerSecond" | "etaSeconds">>("airling-transfer-progress", ({ payload }) => {
+      const now = performance.now();
+      const previous = transferSampleRef.current;
+      const sameTransfer = previous?.direction === payload.direction && previous.fileName === payload.fileName;
+      const elapsedSeconds = sameTransfer && previous ? (now - previous.at) / 1000 : 0;
+      const deltaBytes = sameTransfer && previous ? Math.max(0, payload.transferredBytes - previous.bytes) : 0;
+      const instantSpeed = elapsedSeconds > 0 ? deltaBytes / elapsedSeconds : 0;
+      const speed = sameTransfer && previous && previous.speed > 0
+        ? previous.speed * 0.68 + instantSpeed * 0.32
+        : instantSpeed;
+      transferSampleRef.current = { direction: payload.direction, fileName: payload.fileName, bytes: payload.transferredBytes, at: now, speed };
+      const remaining = Math.max(0, payload.totalBytes - payload.transferredBytes);
+      setTransferProgress({
+        ...payload,
+        speedBytesPerSecond: speed,
+        etaSeconds: speed > 1 && remaining > 0 ? remaining / speed : remaining === 0 ? 0 : null,
+      });
     }).then((stop) => {
       if (disposed) stop();
       else unlisten = stop;
@@ -1132,7 +1150,14 @@ export default function App() {
        value={Math.min(transferProgress.transferredBytes, transferProgress.totalBytes)}
        aria-label={`${transferProgress.direction === "upload" ? "Upload" : "Download"} progress`}
      />
-     <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB of {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
+     <div className="transfer-progress-meta">
+       <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB of {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
+       <small>{transferProgress.transferredBytes >= transferProgress.totalBytes && transferProgress.totalBytes > 0
+         ? "Verifying integrity…"
+         : transferProgress.speedBytesPerSecond > 0
+           ? `${(transferProgress.speedBytesPerSecond / 1024 / 1024).toFixed(1)} MB/s · ${transferProgress.etaSeconds === null ? "Calculating time…" : `${Math.ceil(transferProgress.etaSeconds)}s left`}`
+           : "Calculating transfer speed…"}</small>
+     </div>
    </div>
  )}
  <div className="history-entry-row peer-history-entry">
