@@ -43,8 +43,7 @@ impl Default for EmbeddedServerState {
 pub struct HostPairingInfo {
     pub code: String,
     pub expires_in_seconds: u64,
-    pub certificate_pem: String,
-    pub fingerprint_sha256: String,
+    pub verification_code: String,
     pub qr_svg: String,
 }
 
@@ -137,6 +136,8 @@ pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, Stri
         .map(|byte| format!("{byte:02X}"))
         .collect::<Vec<_>>()
         .join(":");
+    let verification_number = u32::from_be_bytes([fingerprint[0], fingerprint[1], fingerprint[2], fingerprint[3]]) % 1_000_000;
+    let verification_code = format!("{verification_number:06}");
 
     let expires_at_unix_ms = u128::from(pairing.expires_at_unix_ms);
 
@@ -160,8 +161,7 @@ pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, Stri
     Ok(HostPairingInfo {
         code: pairing.code,
         expires_in_seconds: pairing.expires_in_seconds,
-        certificate_pem,
-        fingerprint_sha256,
+        verification_code,
         qr_svg,
     })
 }
