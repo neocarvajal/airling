@@ -16,6 +16,20 @@ fi
 echo "=== AIRLING WINDOWS BUILD FROM WSL ==="
 echo "Repository: $REPO_ROOT"
 
+CURRENT_BRANCH="$(git -C "$REPO_ROOT" branch --show-current)"
+if [[ "$CURRENT_BRANCH" != "main" ]]; then
+  echo "ERROR: Windows builds must be started from the main branch (current: $CURRENT_BRANCH)."
+  exit 1
+fi
+if [[ -n "$(git -C "$REPO_ROOT" status --porcelain)" ]]; then
+  echo "ERROR: Commit or stash local changes before building; the script will not pull over a modified working tree."
+  exit 1
+fi
+
+echo
+echo "=== UPDATING MAIN ==="
+git -C "$REPO_ROOT" pull --ff-only origin main
+
 WIN_TEMP_RAW="$(powershell.exe -NoProfile -NonInteractive -Command '[System.IO.Path]::GetTempPath()' | tr -d '\r')"
 WIN_TEMP="$(wslpath -u "$WIN_TEMP_RAW")"
 BUILD_DIR="$(mktemp -d "$WIN_TEMP/airling-windows.XXXXXX")"
