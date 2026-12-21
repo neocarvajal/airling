@@ -1304,6 +1304,15 @@ pub fn run() {
         .manage(ActivityStore::default())
         .manage(TransferCancellationState::default())
         .setup(|app| {
+            // Apply the bundled Airling icon to the live window as well as the
+            // executable and installer resources so the taskbar uses the same artwork.
+            if let (Some(icon), Some(window)) = (
+                app.default_window_icon().cloned(),
+                app.get_webview_window("main"),
+            ) {
+                let _ = window.set_icon(icon);
+            }
+
             // Host preferences are persisted so sharing/discovery switches retain their
             // state across desktop restarts. A host startup failure does not block transfers
             // initiated from another device.
