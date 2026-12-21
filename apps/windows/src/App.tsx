@@ -62,6 +62,7 @@ interface HostPairingInfo {
   code: string;
   expiresInSeconds: number;
   verificationCode: string;
+  hostAddress: string;
   qrSvg: string;
 }
 
@@ -449,7 +450,7 @@ export default function App() {
       const info = await invoke<HostPairingInfo>("create_host_pairing");
       setHostPairingClosing(false);
       setHostPairingInfo(info);
-      setNotice("A new one-time pairing code is ready. It expires in two minutes.");
+      setNotice("A new one-time pairing code is ready. It expires in three minutes.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -1127,10 +1128,17 @@ export default function App() {
                     <small>Scan once to connect. Airling securely saves the pairing and reconnects automatically after app or PC restarts.</small>
                     <div className="host-code-row">
                       <div>
-                        <small>BACKUP PAIRING CODE · 2 MINUTES</small>
+                        <small>BACKUP PAIRING CODE · 3 MINUTES</small>
                         <strong className="host-code">{hostPairingInfo.code}</strong>
                       </div>
                       <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy</button>
+                    </div>
+                    <div className="host-code-row">
+                      <div>
+                        <small>THIS PC · LOCAL IP ADDRESS</small>
+                        <strong className="host-code">{hostPairingInfo.hostAddress}</strong>
+                      </div>
+                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.hostAddress, "Host IP address")}>Copy IP</button>
                     </div>
                   </div>
                 </div>
