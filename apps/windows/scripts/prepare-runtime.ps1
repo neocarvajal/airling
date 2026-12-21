@@ -1,11 +1,15 @@
+param(
+    [Parameter(Mandatory = $true)][string]$RepositoryRoot
+)
+
 $ErrorActionPreference = "Stop"
+$windowsRoot = Join-Path (Resolve-Path $RepositoryRoot).Path "apps\windows"
 
 $nodeVersion = "24.23.0"
 $archiveName = "node-v$nodeVersion-win-x64.zip"
 $archiveUrl = "https://nodejs.org/dist/v$nodeVersion/$archiveName"
 $archiveSha256 = "7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772"
 
-$windowsRoot = Split-Path -Parent $PSScriptRoot
 $tauriRoot = Join-Path $windowsRoot "src-tauri"
 $resourcesRoot = Join-Path $tauriRoot "resources"
 $serverRoot = Join-Path $windowsRoot "..\server"
