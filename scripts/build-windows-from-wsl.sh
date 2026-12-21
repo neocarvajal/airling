@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 REPO_ROOT="$(cd "$REPO_ROOT" && pwd)"
+WINDOWS_REPO_RAW='C:\Users\neoca\airling'
 
 if ! command -v powershell.exe >/dev/null 2>&1; then
   echo "ERROR: powershell.exe was not found. Enable WSL interop with Windows."
@@ -14,60 +15,34 @@ if ! command -v wslpath >/dev/null 2>&1; then
 fi
 
 echo "=== AIRLING WINDOWS BUILD FROM WSL ==="
-echo "Repository: $REPO_ROOT"
+echo "Windows repository: $WINDOWS_REPO_RAW"
 
-CURRENT_BRANCH="$(git -C "$REPO_ROOT" branch --show-current)"
-if [[ "$CURRENT_BRANCH" != "main" ]]; then
-  echo "ERROR: Windows builds must be started from the main branch (current: $CURRENT_BRANCH)."
+WIN_BUILD_DIR="$(wslpath -u "$WINDOWS_REPO_RAW")"
+if [[ ! -d "$WIN_BUILD_DIR/.git" ]]; then
+  echo "ERROR: The Windows repository was not found at $WIN_BUILD_DIR."
   exit 1
 fi
-if [[ -n "$(git -C "$REPO_ROOT" status --porcelain)" ]]; then
-  echo "ERROR: Commit or stash local changes before building; the script will not pull over a modified working tree."
+if [[ ! -d "$WIN_BUILD_DIR/node_modules" ]]; then
+  echo "ERROR: Windows node_modules is missing. Install dependencies manually in the Windows repository first."
   exit 1
 fi
 
-echo
-echo "=== UPDATING MAIN ==="
-git -C "$REPO_ROOT" pull --ff-only origin main
-
-WIN_BUILD_ROOT_RAW='C:\AirlingBuild'
-WIN_BUILD_ROOT="$(wslpath -u "$WIN_BUILD_ROOT_RAW")"
-BUILD_DIR="$WIN_BUILD_ROOT/airling-windows"
-mkdir -p "$WIN_BUILD_ROOT"
-rm -rf "$BUILD_DIR"
-mkdir -p "$BUILD_DIR"
 OUTPUT_DIR="$REPO_ROOT/artifacts/windows"
 mkdir -p "$OUTPUT_DIR"
 
-cleanup() {
-  rm -rf "$BUILD_DIR"
-}
-trap cleanup EXIT
-
-echo
-echo "=== COPYING SOURCE TO STABLE WINDOWS BUILD DIRECTORY ==="
-tar \
-  --exclude='./.git' \
-  --exclude='./node_modules' \
-  --exclude='*/node_modules' \
-  --exclude='./.pnpm-store' \
-  --exclude='./artifacts' \
-  --exclude='*/target' \
-  --exclude='*/dist' \
-  --exclude='*/build' \
-  --exclude='*/.gradle' \
-  -C "$REPO_ROOT" -cf - . | tar -C "$BUILD_DIR" -xf -
-
-WIN_BUILD_DIR="$(wslpath -w "$BUILD_DIR")"
+WIN_BUILD_DIR="$(wslpath -w "$WIN_BUILD_DIR")"
 WIN_OUTPUT_DIR="$(wslpath -w "$OUTPUT_DIR")"
 WIN_SCRIPT="$WIN_BUILD_DIR\\apps\\windows\\scripts\\build-from-wsl.ps1"
 
 echo
-echo "=== RUNNING WINDOWS BUILD ==="
+echo "=== USING EXISTING WINDOWS CHECKOUT (NO COPY / NO INSTALL) ==="
+echo "Repository: $WIN_BUILD_DIR"
+echo "Output: $WIN_OUTPUT_DIR"
+
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$WIN_SCRIPT" \
   -RepositoryRoot "$WIN_BUILD_DIR" \
   -OutputDirectory "$WIN_OUTPUT_DIR"
 
 echo
 echo "=== WINDOWS INSTALLERS ==="
-find "$OUTPUT_DIR" -maxdepth 1 -type f \\( -iname '*.exe' -o -iname '*.msi' \\) -printf '%f  %k KB\\n' | sort
+find "$OUTPUT_DIR" -maxdepth 1 -type f \( -iname '*.exe' -o -iname '*.msi' \) -printf '%f  %k KB\n' | sort
