@@ -273,7 +273,11 @@ pub fn start_embedded_server(app: &AppHandle) -> Result<(), String> {
     if let Some(child) = child_slot.as_mut() {
         match child.try_wait() {
             Ok(None) => {
-                emit_status(app, "running", None);
+                let certificate_ready = app.path().app_data_dir()
+                    .ok()
+                    .map(|directory| directory.join("transfers").join("tls").join("server-cert.pem").is_file())
+                    .unwrap_or(false);
+                emit_status(app, if certificate_ready { "running" } else { "starting" }, None);
                 return Ok(());
             }
             Ok(Some(_)) => *child_slot = None,
@@ -419,13 +423,23 @@ pub fn stop_embedded_server(app: &AppHandle) {
 
 #[tauri::command]
 pub fn get_host_server_status(
+    app: AppHandle,
     state: State<'_, EmbeddedServerState>,
 ) -> EmbeddedServerStatus {
     let mut status = "stopped";
     if let Ok(mut child_slot) = state.child.lock() {
         if let Some(child) = child_slot.as_mut() {
             match child.try_wait() {
-                Ok(None) => status = "running",
+                Ok(None) => {
+                    // The child process can exist before Node has finished provisioning
+                    // its persistent TLS certificate and opened the HTTPS listener.
+                    // Do not announce readiness until the certificate is on disk.
+                    let certificate_ready = app.path().app_data_dir()
+                        .ok()
+                        .map(|directory| directory.join("transfers").join("tls").join("server-cert.pem").is_file())
+                        .unwrap_or(false);
+                    status = if certificate_ready { "running" } else { "starting" };
+                }
                 Ok(Some(_)) => {
                     *child_slot = None;
                 }
