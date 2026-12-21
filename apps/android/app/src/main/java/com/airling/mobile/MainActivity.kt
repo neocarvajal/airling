@@ -1499,6 +1499,10 @@ class MainActivity : AppCompatActivity() {
                     ) {
                         transferStatus.text = "Ready to receive. Listening for incoming files…"
                     }
+                    // Reconcile the transfer list after every reconnect so files
+                    // created while this device was offline are not missed.
+                    if (transferBusy.get()) transferRefreshPending.set(true)
+                    else refreshTransfers()
                 }
             },
             onDisconnected = {
