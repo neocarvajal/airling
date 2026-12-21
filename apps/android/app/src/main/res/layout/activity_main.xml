@@ -154,8 +154,12 @@
             <com.airling.mobile.GestureLaunchView android:id="@+id/gestureLaunchView"
                 android:layout_width="match_parent" android:layout_height="150dp"
                 android:layout_marginBottom="10dp" android:background="@drawable/panel_surface" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="To send a file to Windows, attach it here. Air Grab will open the camera and guide you through the hand gesture."
+                android:textColor="#A0AEC8" android:textSize="12sp" />
             <Button android:id="@+id/uploadButton" android:layout_width="match_parent"
-                android:layout_height="54dp" android:text="Send a file"
+                android:layout_height="54dp" android:text="Examinar / Adjuntar archivo"
                 android:textAllCaps="false" android:textColor="#0b1020"
                 android:backgroundTint="#55E6DF" android:textStyle="bold" />
             <Button android:id="@+id/refreshButton" android:layout_width="match_parent"
