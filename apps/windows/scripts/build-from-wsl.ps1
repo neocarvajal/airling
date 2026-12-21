@@ -55,6 +55,22 @@ try {
         throw "Windows runtime preparation failed with exit code $LASTEXITCODE."
     }
 
+    $signingThumbprint = ($env:AIRLING_SIGNING_CERT_THUMBPRINT -replace '\s', '').ToUpperInvariant()
+    $nodeRuntime = Join-Path $RepositoryRoot "apps\windows\src-tauri\resources\node.exe"
+    if (-not [string]::IsNullOrWhiteSpace($signingThumbprint)) {
+        $nodeSignature = Get-AuthenticodeSignature -FilePath $nodeRuntime
+        if ($nodeSignature.Status -eq "NotSigned") {
+            $signScript = Join-Path $RepositoryRoot "scripts\sign-windows.ps1"
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $signScript $nodeRuntime
+            if ($LASTEXITCODE -ne 0) {
+                throw "Could not sign the bundled Node.js runtime."
+            }
+        }
+        elseif ($nodeSignature.Status -ne "Valid") {
+            throw "The bundled Node.js runtime has an invalid Authenticode signature: $($nodeSignature.Status)."
+        }
+    }
+
     # Keep all build output inside the dedicated airling-build worktree.
     # Never read from, write to, or clean the user's original Windows checkout.
     $env:CARGO_TARGET_DIR = Join-Path $RepositoryRoot "apps\windows\src-tauri\target"
@@ -92,7 +108,8 @@ try {
     $signingThumbprint = ($env:AIRLING_SIGNING_CERT_THUMBPRINT -replace '\s', '').ToUpperInvariant()
     if (-not [string]::IsNullOrWhiteSpace($signingThumbprint)) {
         $signatureTargets = @(
-            (Join-Path $env:CARGO_TARGET_DIR "release\airling-windows.exe")
+            (Join-Path $env:CARGO_TARGET_DIR "release\airling-windows.exe"),
+            $nodeRuntime
         ) + @(Get-ChildItem $bundleRoot -Recurse -File -Include "*.exe", "*.msi" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
 
         foreach ($signatureTarget in $signatureTargets) {
