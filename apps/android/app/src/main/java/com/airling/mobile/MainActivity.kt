@@ -110,6 +110,9 @@ class MainActivity : AppCompatActivity() {
         transferList = findViewById(R.id.transferList)
         transferStatus = findViewById(R.id.transferStatus)
         receiveSwitch = findViewById(R.id.receiveSwitch)
+        receivingEnabled = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+            .getBoolean("receiving_enabled", true)
+        receiveSwitch.isChecked = receivingEnabled
         gestureLaunchView = findViewById(R.id.gestureLaunchView)
         gestureLaunchView.visibility = View.GONE
         gestureLaunchView.onLaunch = {
@@ -123,6 +126,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
         receiveSwitch.setOnCheckedChangeListener { _, enabled ->
             receivingEnabled = enabled
+            getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+                .edit().putBoolean("receiving_enabled", enabled).apply()
             if (enabled && transferClient != null) {
                 startEventStream()
                 transferStatus.text = "Ready to receive. Listening for incoming files…"
