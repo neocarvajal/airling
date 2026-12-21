@@ -131,7 +131,26 @@ if (( ${#installers[@]} == 0 )); then
   exit 1
 fi
 
-echo "=== WINDOWS INSTALLERS ==="
+# Keep only the current Airling version in the published artifact directory.
+# Unrecognized filenames and all build-cache files remain untouched.
+old_installers=()
+for installer in "${all_installers[@]}"; do
+  base="$(basename "$installer")"
+  if [[ "$base" =~ ^Airling_([0-9]+\\.[0-9]+\\.[0-9]+)(_|.).+\\.(exe|msi)$ ]]; then
+    version="${BASH_REMATCH[1]}"
+    if [[ "$version" != "$NEXT_VERSION" ]]; then
+      old_installers+=("$installer")
+    fi
+  fi
+done
+
+if (( ${#old_installers[@]} > 0 )); then
+  echo "=== REMOVING OLDER WINDOWS INSTALLERS ==="
+  printf 'Removing: %s\\n' "${old_installers[@]##*/}"
+  rm -- "${old_installers[@]}"
+fi
+
+echo "=== WINDOWS INSTALLERS (VERSION $NEXT_VERSION) ==="
 printf '%s\n' "${installers[@]##*/}"
 echo "Version metadata remains updated locally; no Git commit or push was created."
 BUILD_SUCCEEDED=1
