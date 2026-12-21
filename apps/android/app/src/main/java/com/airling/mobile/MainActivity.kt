@@ -1850,7 +1850,7 @@ class MainActivity : AppCompatActivity() {
                         try { onGestureLandmarks(result) } finally { inputImage.close() }
                     }
                     .setErrorListener { error ->
-                        mainHandler.post { showGestureInstruction("Hand tracking error: " + (error.message ?: "try again") })
+                        mainHandler.post { showGestureInstruction("Hand tracking error: " + (error.message ?: "try again")) }
                     }
                     .build()
                 gestureLandmarker = HandLandmarker.createFromOptions(this, options)
@@ -1886,7 +1886,7 @@ class MainActivity : AppCompatActivity() {
                         val mpImage = BitmapImageBuilder(bitmap).build()
                         gestureLandmarker?.detectAsync(mpImage, SystemClock.uptimeMillis())
                     } catch (_: Exception) {
-                        mainHandler.post { showGestureInstruction("Hand tracking is warming up. Keep your hand in view." })
+                        mainHandler.post { showGestureInstruction("Hand tracking is warming up. Keep your hand in view.") }
                     } finally {
                         imageProxy.close()
                     }
@@ -1925,7 +1925,7 @@ class MainActivity : AppCompatActivity() {
 
         if (!gestureCaptured && open) {
             gestureArmedAt = now
-            mainHandler.post { showGestureInstruction("Open hand detected · close your fist and hold." })
+            mainHandler.post { showGestureInstruction("Open hand detected · close your fist and hold.") }
             return
         }
         if (!gestureCaptured && fist && gestureArmedAt > 0L) {
@@ -1938,7 +1938,7 @@ class MainActivity : AppCompatActivity() {
                     gestureProgressView?.animate()?.scaleX(1f)?.setDuration(180)?.start()
                 }
             } else {
-                mainHandler.post { showGestureInstruction("Closing fist · hold to capture…" })
+                mainHandler.post { showGestureInstruction("Closing fist · hold to capture…") }
             }
             return
         }
@@ -1968,11 +1968,11 @@ class MainActivity : AppCompatActivity() {
                 }
             } else {
                 gestureDepthStartedAt = 0L
-                mainHandler.post { showGestureInstruction("Captured · move your closed fist closer or farther to send." })
+                mainHandler.post { showGestureInstruction("Captured · move your closed fist closer or farther to send.") }
             }
         } else if (!gestureCaptured && !open && !fist) {
             gestureArmedAt = 0L
-            mainHandler.post { showGestureInstruction("Show your open hand to the camera." })
+            mainHandler.post { showGestureInstruction("Show your open hand to the camera.") }
         }
     }
 
