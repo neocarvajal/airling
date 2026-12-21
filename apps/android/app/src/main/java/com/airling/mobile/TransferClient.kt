@@ -205,7 +205,7 @@ internal class TransferClient(
         val request = Request.Builder()
             .url(baseUrl() + "/api/transfers")
             .header("Authorization", "Bearer $token")
-            .header("X-Airling-File-Name-Utf8", fileName.toByteArray(Charsets.UTF_8).joinToString("") { "%02x".format(it) })
+            .header("X-Airling-File-Name-Utf8", fileName.toByteArray(Charsets.UTF_8).joinToString("") { "%02x".format(it.toInt() and 0xff) })
             .header("X-Airling-File-Size", size.toString())
             .header("X-Airling-SHA256", hash)
             .post(body)
