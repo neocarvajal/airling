@@ -1,10 +1,9 @@
-$ErrorActionPreference = "Stop"
-
 param(
     [Parameter(Mandatory = $true)][string]$RepositoryRoot,
     [Parameter(Mandatory = $true)][string]$OutputDirectory
 )
 
+$ErrorActionPreference = "Stop"
 $RepositoryRoot = (Resolve-Path $RepositoryRoot).Path
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 
