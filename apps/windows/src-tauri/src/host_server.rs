@@ -10,6 +10,7 @@ use std::{
     thread,
     time::Duration,
 };
+use native_tls::TlsConnector;
 use qrcodegen::{QrCode, QrCodeEcc};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -62,6 +63,27 @@ struct PairingQrPayload<'a> {
     fingerprint_sha256: &'a str,
 }
 
+
+fn served_host_certificate_der() -> Result<Vec<u8>, String> {
+    let address = "127.0.0.1:4318".parse()
+        .map_err(|_| "The local Airling server address is invalid.".to_string())?;
+    let tcp = TcpStream::connect_timeout(&address, Duration::from_secs(5))
+        .map_err(|_| "The local Airling HTTPS server is not ready.".to_string())?;
+    tcp.set_read_timeout(Some(Duration::from_secs(5))).ok();
+    tcp.set_write_timeout(Some(Duration::from_secs(5))).ok();
+    let connector = TlsConnector::builder()
+        .danger_accept_invalid_certs(true)
+        .build()
+        .map_err(|_| "Could not inspect the local Airling TLS certificate.".to_string())?;
+    let tls = connector.connect("localhost", tcp)
+        .map_err(|_| "Could not read the certificate served by Airling.".to_string())?;
+    let certificate = tls.peer_certificate()
+        .map_err(|_| "The local Airling server did not provide a TLS certificate.".to_string())?
+        .ok_or_else(|| "The local Airling server did not provide a TLS certificate.".to_string())?;
+    certificate.to_der()
+        .map_err(|_| "The served Airling TLS certificate could not be encoded.".to_string())
+}
+
 fn pairing_qr_svg(payload: &str) -> Result<String, String> {
     let qr = QrCode::encode_text(payload, QrCodeEcc::Low)
         .map_err(|_| "The secure pairing QR payload is too large to encode.".to_string())?;
@@ -92,7 +114,7 @@ struct PairingStartResponse {
 }
 
 #[tauri::command]
-pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, String> {
+pub async fn create_host_pairing() -> Result<HostPairingInfo, String> {
     // This intentionally bypasses certificate validation only for the fixed loopback
     // endpoint owned by this desktop process. Remote device connections still validate
     // the host certificate normally in the pairing and transfer commands.
@@ -122,15 +144,10 @@ pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, Stri
         return Err("The local Airling server returned invalid pairing-code details.".into());
     }
 
-    let app_data = app.path().app_data_dir()
-        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
-    let certificate_path = app_data.join("transfers").join("tls").join("server-cert.pem");
-    let certificate_pem = fs::read_to_string(&certificate_path)
-        .map_err(|_| "The local TLS certificate is not available yet. Wait for the host server to finish starting.".to_string())?;
-    let certificate = native_tls::Certificate::from_pem(certificate_pem.as_bytes())
-        .map_err(|_| "The local TLS certificate could not be read.".to_string())?;
-    let fingerprint = Sha256::digest(certificate.to_der()
-        .map_err(|_| "The local TLS certificate could not be encoded.".to_string())?);
+    // Fingerprint the certificate actually presented by the running HTTPS server.
+    // This avoids stale or mismatched PEM files producing an unusable QR code.
+    let served_certificate_der = served_host_certificate_der()?;
+    let fingerprint = Sha256::digest(&served_certificate_der);
     let fingerprint_sha256 = fingerprint.iter()
         .map(|byte| format!("{byte:02X}"))
         .collect::<Vec<_>>()
