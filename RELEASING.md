@@ -43,9 +43,11 @@ The script asks you to type `DELETE` before removing anything. Unrecognized file
 Run this from an up-to-date `main` checkout:
 
 1. Complete and test the changes intended for the release.
-2. Update every project version with `pnpm version:set X.Y.Z`.
-3. Review the changed version fields and run the normal checks/builds.
-4. Commit the version bump on `main`, for example:
+2. Prepare one shared version with `pnpm release:prepare` (increments the patch once), or set an exact version with `pnpm version:set X.Y.Z`.
+3. Run `pnpm android:apk` and `pnpm windows:installer` in either order. Both commands build the version already recorded in the five metadata files; neither increments it independently. To create both artifacts in one operation, use `pnpm build:all`, which increments once and runs both platform builds.
+4. If one platform build fails, fix it and rerun that platform command. The shared version is retained so the second artifact keeps the same version. Use `pnpm version:set X.Y.Z` if you intentionally want to abandon that release version.
+5. Review the changed version fields and run the normal checks/builds.
+6. Commit the version bump on `main`, for example:
 
    ```sh
    git add package.json apps/server/package.json apps/windows/package.json apps/windows/src-tauri/tauri.conf.json apps/android/app/build.gradle.kts
@@ -53,7 +55,7 @@ Run this from an up-to-date `main` checkout:
    git push origin main
    ```
 
-5. Create and push an annotated tag pointing to that commit:
+7. Create and push an annotated tag pointing to that commit:
 
    ```sh
    git tag -a v0.1.1 -m "Airling v0.1.1"
