@@ -832,22 +832,20 @@ export default function App() {
           </div>
           {pendingHostFile && (
             <>
-              <div className="host-gesture-row">
-                <div className="host-camera-preview">
+              <div className="host-file-stage" aria-live="polite">
+                <div
+                  key={pendingHostFile.fileName}
+                  className={"host-floating-file" + (launchingHostTransfer ? " is-sending" : "")}
+                  aria-label={pendingHostFile.fileName}
+                >
+                  <span>{fileTypeIcon(pendingHostFile.fileName)}</span>
+                  <small>{pendingHostFile.fileName}</small>
+                </div>
+              </div>
+              <div className="host-gesture-row" aria-label="Hand gesture recognition status">
+                <div className="host-camera-preview" aria-hidden="true">
                   <video ref={cameraVideoRef} autoPlay muted playsInline />
-                  <canvas ref={cameraOverlayRef} className="host-camera-overlay" aria-hidden="true" />
-                  {pendingHostFile && (
-                    <div
-                      className={"host-floating-file" + (launchingHostTransfer ? " is-sending" : "")}
-                      data-gesture-active={gestureGrabbed}
-                      aria-label={pendingHostFile.fileName}
-                    >
-                      <span>{fileTypeIcon(pendingHostFile.fileName)}</span>
-                      <small>{pendingHostFile.fileName}</small>
-                    </div>
-                  )}
-
-                  <span className="host-camera-live"><i /> LIVE TRACKING</span>
+                  <canvas ref={cameraOverlayRef} className="host-camera-overlay" />
                 </div>
                 <div className="host-gesture-copy">
                   <strong>Catch &amp; Drop</strong>
