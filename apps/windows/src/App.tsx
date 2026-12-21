@@ -465,7 +465,9 @@ export default function App() {
         certificatePem,
       });
       setNotice(result);
-      await recordActivity("downloaded_to_pc", transfer.fileName, transfer.size, transfer.id);
+      if (result.startsWith("Downloaded and verified ")) {
+        await recordActivity("downloaded_to_pc", transfer.fileName, transfer.size, transfer.id);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -538,7 +540,9 @@ export default function App() {
     try {
       const message = await invoke<string>("save_host_transfer", { transferId: transfer.id });
       setNotice(message);
-      await recordActivity("saved_to_pc", transfer.fileName, transfer.size, transfer.id);
+      if (message.startsWith("Saved ")) {
+        await recordActivity("saved_to_pc", transfer.fileName, transfer.size, transfer.id);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
