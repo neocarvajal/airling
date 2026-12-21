@@ -118,14 +118,23 @@ The repository includes these automated workflows:
 | Windows Installer | Windows/server/workspace changes on `main` or manual run | `airling-windows-installer` artifact |
 | Release | Push a version tag matching `v*` | GitHub Pre-release with Android APK and Windows NSIS installer |
 
-To create a release after validating a version, push a version tag, for example:
+Prepare a version consistently across all components with:
 
 ```sh
-git tag v0.1.0
-git push origin v0.1.0
+pnpm version:set 0.1.1
 ```
 
-The Release workflow builds both platforms in parallel and publishes the assets only if both builds succeed. Release assets are named `Airling-Android.apk` and `Airling-Windows-Setup.exe`. Releases are initially marked as pre-releases.
+Commit and push the version bump to `main`, then create and push an annotated tag for that exact version:
+
+```sh
+git add package.json apps/server/package.json apps/windows/package.json apps/windows/src-tauri/tauri.conf.json apps/android/app/build.gradle.kts
+git commit -m "chore(release): prepare v0.1.1"
+git push origin main
+git tag -a v0.1.1 -m "Airling v0.1.1"
+git push origin v0.1.1
+```
+
+The Release workflow validates that the tag matches every component version, builds both platforms in parallel, and publishes only if both builds succeed. Each Pre-release includes `Airling-Android.apk`, `Airling-Windows-Setup.exe`, and `SHA256SUMS.txt`. See [RELEASING.md](RELEASING.md) for the complete release procedure and signing requirements.
 
 - [GitHub Actions](https://github.com/neocarvajal/airling/actions)
 - [Airling Releases](https://github.com/neocarvajal/airling/releases)
