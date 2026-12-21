@@ -10,6 +10,7 @@
     "windows:installer": "bash scripts/build-windows-from-wsl.sh",
     "artifacts:clean": "bash scripts/cleanup-old-artifacts.sh",
     "release:publish": "bash scripts/publish-release.sh",
-    "build:all": "bash scripts/build-all-from-wsl.sh"
+    "build:all": "bash scripts/build-all-from-wsl.sh",
+    "release:prepare": "bash scripts/bump-version-before-build.sh"
   }
 }
