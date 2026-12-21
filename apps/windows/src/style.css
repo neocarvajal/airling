@@ -1114,3 +1114,91 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
     transform: translate(-50%, -50%);
   }
 }
+
+/* The selected file is a fixed center-stage cue; hand coordinates only drive progress. */
+.host-file-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 184px;
+  margin: 14px 0 4px;
+  overflow: hidden;
+  border: 1px solid rgba(85, 230, 223, .16);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(85, 230, 223, .12), transparent 48%),
+    linear-gradient(145deg, rgba(25, 37, 65, .72), rgba(11, 16, 32, .8));
+}
+.host-file-stage::before,
+.host-file-stage::after {
+  content: "";
+  position: absolute;
+  width: 116px;
+  height: 116px;
+  border: 1px solid rgba(85, 230, 223, .12);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.host-file-stage::after { width: 154px; height: 154px; border-color: rgba(167, 139, 250, .1); }
+.host-floating-file {
+  position: relative;
+  z-index: 1;
+  top: auto;
+  left: auto;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(180px, 70%);
+  opacity: 1;
+  transform: none;
+  pointer-events: none;
+  animation: airling-file-center-enter 560ms cubic-bezier(.2, 1.45, .42, 1) both;
+}
+.host-floating-file > span {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 72px;
+  border: 1px solid rgba(85, 230, 223, .78);
+  border-radius: 13px 18px 13px 13px;
+  color: #f3f6ff;
+  background: linear-gradient(150deg, #263d63, #141d33);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .34), 0 0 26px rgba(85, 230, 223, .16);
+  font-size: 34px;
+}
+.host-floating-file small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 4px 9px;
+  border: 1px solid rgba(160, 174, 200, .16);
+  border-radius: 7px;
+  color: #f3f6ff;
+  background: rgba(11, 16, 32, .88);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.host-floating-file.is-sending { animation: airling-file-delivery 520ms cubic-bezier(.2, 1.4, .4, 1) both; }
+.host-gesture-row { position: relative; grid-template-columns: minmax(0, 1fr); }
+.host-camera-preview {
+  position: fixed !important;
+  left: -10000px !important;
+  top: 0 !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+@keyframes airling-file-center-enter {
+  0% { opacity: 0; transform: translateY(22px) scale(.58); }
+  62% { opacity: 1; transform: translateY(-8px) scale(1.1); }
+  82% { transform: translateY(3px) scale(.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-floating-file, .host-floating-file.is-sending { animation: none !important; }
+  .host-file-stage::before, .host-file-stage::after { display: none; }
+}
+
