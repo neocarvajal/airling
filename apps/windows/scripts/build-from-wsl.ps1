@@ -32,11 +32,31 @@ Write-Host "Using pnpm: $($pnpmCommand.Source)"
 Push-Location $RepositoryRoot
 try {
     Write-Host ""
-    Write-Host "=== PREPARING BUNDLED WINDOWS RUNTIME ==="
-    & $pnpmCommand.Source --filter @airling/windows prepare:runtime
+    Write-Host "=== PREPARING BUNDLED WINDOWS RUNTIME (PERSISTENT CACHE) ==="
+    $runtimeScript = Join-Path $PSScriptRoot "prepare-runtime.ps1"
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $runtimeScript -RepositoryRoot $RepositoryRoot
     if ($LASTEXITCODE -ne 0) {
         throw "Windows runtime preparation failed with exit code $LASTEXITCODE."
     }
+
+    # Rust installed with rustup normally exposes cargo.exe through this directory.
+    $cargoDirectories = @(
+        (Join-Path $env:USERPROFILE ".cargo\bin"),
+        (Join-Path $env:CARGO_HOME "bin")
+    ) | Where-Object { $_ -and (Test-Path (Join-Path $_ "cargo.exe")) }
+
+    foreach ($directory in $cargoDirectories) {
+        if (($env:PATH -split ';') -notcontains $directory) {
+            $env:PATH = "$directory;$env:PATH"
+        }
+    }
+
+    $cargoCommand = Get-Command "cargo.exe" -ErrorAction SilentlyContinue
+    if (-not $cargoCommand) {
+        throw "cargo.exe was not found. Install Rust with rustup in Windows and ensure %USERPROFILE%\.cargo\bin contains cargo.exe."
+    }
+
+    Write-Host "Using Cargo: $($cargoCommand.Source)"
 
     Write-Host ""
     Write-Host "=== BUILDING WINDOWS INSTALLERS WITH TAURI ==="
