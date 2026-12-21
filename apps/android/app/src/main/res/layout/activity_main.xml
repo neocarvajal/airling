@@ -41,8 +41,20 @@
                 android:textSize="16sp" android:textStyle="bold" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="4dp" android:layout_marginBottom="10dp"
-                android:text="Enter the 6-digit backup code shown on Windows. Airling will verify a matching security number before connecting."
+                android:text="Scan the QR, find the PC automatically, select a nearby device, or enter its local address. Then enter the six-digit code and verify the security number."
                 android:textColor="#91A39A" android:textSize="12sp" />
+            <Button android:id="@+id/discoverDevicesButton" android:layout_width="match_parent"
+                android:layout_height="46dp" android:layout_marginBottom="8dp"
+                android:backgroundTint="#294239" android:text="Find nearby Airling devices"
+                android:textAllCaps="false" android:textColor="#EDF5F0" />
+            <LinearLayout android:id="@+id/discoveredDevicesContainer" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" />
+            <EditText android:id="@+id/manualHostAddress" android:layout_width="match_parent"
+                android:layout_height="52dp" android:layout_marginTop="8dp"
+                android:hint="Optional PC address (e.g. 192.168.1.20)"
+                android:inputType="textUri" android:singleLine="true"
+                android:textColor="#EDF5F0" android:textColorHint="#82968C"
+                android:backgroundTint="#80D5AC" />
             <EditText android:id="@+id/manualPairingCode" android:layout_width="match_parent"
                 android:layout_height="52dp" android:hint="6-digit pairing code"
                 android:inputType="number" android:imeOptions="actionDone" android:maxLength="6" android:singleLine="true"
