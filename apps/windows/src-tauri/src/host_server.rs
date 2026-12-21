@@ -65,7 +65,7 @@ struct PairingQrPayload<'a> {
 }
 
 fn pairing_qr_svg(payload: &str) -> Result<String, String> {
-    let qr = QrCode::encode_text(payload, QrCodeEcc::Quartile)
+    let qr = QrCode::encode_text(payload, QrCodeEcc::Low)
         .map_err(|_| "The secure pairing QR payload is too large to encode.".to_string())?;
     let size = qr.size();
     let quiet_zone = 4;
@@ -81,7 +81,7 @@ fn pairing_qr_svg(payload: &str) -> Result<String, String> {
 
     let dimension = size + quiet_zone * 2;
     Ok(format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {dimension} {dimension}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#ffffff"/><path fill="#101820" d="{path}"/></svg>"##
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 {dimension} {dimension}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#ffffff"/><path transform="translate({quiet_zone} {quiet_zone})" fill="#101820" d="{path}"/></svg>"##
     ))
 }
 
