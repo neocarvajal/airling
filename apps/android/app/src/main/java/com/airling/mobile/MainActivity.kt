@@ -1614,6 +1614,320 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showGestureSendDialog(uri: Uri) {
+        val fileName = selectedFileName(uri)
+        val accent = when (fileName.substringAfterLast('.', "").lowercase()) {
+            "pdf" -> Color.rgb(226, 35, 26)
+            "xls", "xlsx", "csv" -> Color.rgb(33, 115, 70)
+            "doc", "docx", "odt", "rtf" -> Color.rgb(24, 90, 189)
+            "ppt", "pptx" -> Color.rgb(210, 71, 38)
+            else -> Color.rgb(22, 166, 161)
+        }
+        stopGestureCamera()
+        gestureStarted = true
+        gestureCaptured = false
+        gestureSending = false
+        gestureArmedAt = 0L
+        gestureDepthStartedAt = 0L
+        gestureBaselinePalm = 0f
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(22), dp(24), dp(22), dp(24))
+            setBackgroundColor(Color.rgb(10, 16, 31))
+        }
+        val heading = TextView(this).apply {
+            text = "AIRLING · AIR GRAB"
+            textSize = 11f
+            letterSpacing = .18f
+            setTextColor(Color.rgb(85, 230, 223))
+            gravity = Gravity.CENTER
+        }
+        val fileLabel = TextView(this).apply {
+            text = fileName
+            textSize = 18f
+            maxLines = 2
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(10), 0, dp(12))
+        }
+        val fileBadge = TextView(this).apply {
+            text = fileName.substringAfterLast('.', "FILE").uppercase().take(5)
+            textSize = 25f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(accent)
+                cornerRadius = dp(18).toFloat()
+            }
+            elevation = dp(10).toFloat()
+        }
+        val preview = PreviewView(this).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+        gesturePreview = preview
+        val previewFrame = FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(22, 32, 53))
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(2), accent)
+            }
+            clipToOutline = true
+            addView(preview, FrameLayout.LayoutParams(-1, -1))
+            addView(fileBadge, FrameLayout.LayoutParams(dp(104), dp(94), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = dp(12)
+            })
+        }
+        val status = TextView(this).apply {
+            text = "Show your open hand to the camera to get ready."
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(221, 231, 246))
+            setPadding(dp(8), dp(16), dp(8), dp(8))
+        }
+        gestureStatusLabel = status
+        val hint = TextView(this).apply {
+            text = "1  Open hand   ·   2  Close fist to capture   ·   3  Move your fist closer or farther to send"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(150, 169, 197))
+            setPadding(dp(4), dp(4), dp(4), dp(14))
+        }
+        val progress = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(accent)
+                cornerRadius = dp(4).toFloat()
+            }
+            scaleX = 0f
+            pivotX = 0f
+        }
+        gestureProgressView = progress
+        val progressTrack = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(40, 52, 75))
+            addView(progress, FrameLayout.LayoutParams(-1, dp(5)))
+        }
+        val cancel = Button(this).apply {
+            text = "Cancelar archivo"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(43, 57, 82))
+            setOnClickListener {
+                pendingUploadUri = null
+                gestureStarted = false
+                stopGestureCamera()
+                gestureDialog?.dismiss()
+                gestureDialog = null
+                transferStatus.text = "No file attached. Choose Examinar / Adjuntar archivo when ready."
+            }
+        }
+        panel.addView(heading, LinearLayout.LayoutParams(-1, -2))
+        panel.addView(fileLabel, LinearLayout.LayoutParams(-1, -2))
+        panel.addView(previewFrame, LinearLayout.LayoutParams(-1, dp(300)))
+        panel.addView(status, LinearLayout.LayoutParams(-1, -2))
+        panel.addView(hint, LinearLayout.LayoutParams(-1, -2))
+        panel.addView(progressTrack, LinearLayout.LayoutParams(-1, dp(5)).apply {
+            bottomMargin = dp(16)
+        })
+        panel.addView(cancel, LinearLayout.LayoutParams(-1, dp(50)))
+        val dialog = android.app.Dialog(this)
+        dialog.setContentView(panel)
+        dialog.setCancelable(false)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                )
+        }
+        dialog.setOnDismissListener {
+            if (gestureDialog === dialog) {
+                gestureDialog = null
+                gesturePreview = null
+                gestureStatusLabel = null
+                gestureProgressView = null
+            }
+        }
+        gestureDialog = dialog
+        dialog.show()
+        dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        panel.alpha = 0f
+        panel.scaleX = .88f
+        panel.scaleY = .88f
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(380).start()
+        startGestureCamera()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun startGestureCamera() {
+        if (!gestureStarted || pendingUploadUri == null) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            gestureStatusLabel?.text = "Camera permission is required for gesture sending."
+            cameraPermission.launch(Manifest.permission.CAMERA)
+            return
+        }
+        gestureStatusLabel?.text = "Preparing hand tracking…"
+        gestureExecutor.execute {
+            try {
+                val model = java.io.File(cacheDir, "airling-hand-landmarker.task")
+                if (!model.exists() || model.length() < 1_000_000L) {
+                    val connection = URL("https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task")
+                        .openConnection() as HttpsURLConnection
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 30000
+                    connection.inputStream.use { input ->
+                        model.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    connection.disconnect()
+                }
+                if (model.length() < 1_000_000L) throw IllegalStateException("Hand tracking model download was incomplete.")
+                gestureLandmarker?.close()
+                val options = HandLandmarker.HandLandmarkerOptions.builder()
+                    .setBaseOptions(BaseOptions.builder().setModelAssetPath(model.absolutePath).build())
+                    .setRunningMode(RunningMode.LIVE_STREAM)
+                    .setNumHands(1)
+                    .setResultListener { result, _ -> onGestureLandmarks(result) }
+                    .setErrorListener { error ->
+                        mainHandler.post { gestureStatusLabel?.text = "Hand tracking error: " + (error.message ?: "try again") }
+                    }
+                    .build()
+                gestureLandmarker = HandLandmarker.createFromOptions(this, options)
+                mainHandler.post {
+                    if (gestureStarted && gestureDialog?.isShowing == true) bindGestureCamera()
+                }
+            } catch (error: Exception) {
+                mainHandler.post {
+                    gestureStatusLabel?.text = "Could not start gesture camera: " + (error.message ?: "unknown error")
+                }
+            }
+        }
+    }
+
+    private fun bindGestureCamera() {
+        val previewView = gesturePreview ?: return
+        val providerFuture = ProcessCameraProvider.getInstance(this)
+        providerFuture.addListener({
+            try {
+                val provider = providerFuture.get()
+                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                val analysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                analysis.setAnalyzer(gestureExecutor) { imageProxy ->
+                    try {
+                        val bitmap = imageProxy.toBitmap()
+                        val mpImage = BitmapImageBuilder(bitmap).build()
+                        gestureLandmarker?.detectAsync(mpImage, SystemClock.uptimeMillis())
+                        imageProxy.close()
+                    } catch (_: Exception) {
+                        imageProxy.close()
+                    }
+                }
+                provider.unbindAll()
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
+                gestureStatusLabel?.text = "Camera ready · show an open hand."
+            } catch (error: Exception) {
+                gestureStatusLabel?.text = "Could not open front camera: " + (error.message ?: "unknown error")
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun onGestureLandmarks(result: HandLandmarkerResult) {
+        val hand = result.landmarks().firstOrNull()
+        val now = SystemClock.uptimeMillis()
+        if (hand == null || hand.size < 21) {
+            if (!gestureCaptured && now - gestureArmedAt > 1400L) {
+                gestureArmedAt = 0L
+                mainHandler.post { gestureStatusLabel?.text = "Show your open hand to the camera." }
+            }
+            return
+        }
+        fun distance(a: Int, b: Int): Float {
+            val dx = hand[a].x() - hand[b].x()
+            val dy = hand[a].y() - hand[b].y()
+            return kotlin.math.sqrt(dx * dx + dy * dy)
+        }
+        val extended = listOf(8 to 6, 12 to 10, 16 to 14, 20 to 18).count { (tip, pip) ->
+            distance(tip, 0) > distance(pip, 0) * 1.12f
+        }
+        val palmWidth = distance(5, 17).coerceAtLeast(.001f)
+        val open = extended >= 3
+        val fist = extended <= 1
+
+        if (!gestureCaptured && open) {
+            gestureArmedAt = now
+            mainHandler.post { gestureStatusLabel?.text = "Open hand detected · close your fist and hold." }
+            return
+        }
+        if (!gestureCaptured && fist && gestureArmedAt > 0L) {
+            if (now - gestureArmedAt >= 450L) {
+                gestureCaptured = true
+                gestureBaselinePalm = palmWidth
+                gestureDepthStartedAt = 0L
+                mainHandler.post {
+                    gestureStatusLabel?.text = "File captured · move your closed fist closer to or farther from the phone."
+                    gestureProgressView?.animate()?.scaleX(1f)?.setDuration(180)?.start()
+                }
+            } else {
+                mainHandler.post { gestureStatusLabel?.text = "Closing fist · hold to capture…" }
+            }
+            return
+        }
+        if (gestureCaptured && fist && !gestureSending) {
+            val ratio = palmWidth / gestureBaselinePalm.coerceAtLeast(.001f)
+            val depthMoved = ratio >= 1.20f || ratio <= .80f
+            if (depthMoved) {
+                if (gestureDepthStartedAt == 0L) gestureDepthStartedAt = now
+                mainHandler.post {
+                    gestureStatusLabel?.text = if (ratio > 1f) "Moving closer · releasing to Windows…" else "Moving away · releasing to Windows…"
+                }
+                if (now - gestureDepthStartedAt >= 320L) {
+                    gestureSending = true
+                    mainHandler.post {
+                        gestureStatusLabel?.text = "Released · sending to your Windows PC…"
+                        val dialog = gestureDialog
+                        dialog?.findViewById<View>(android.R.id.content)?.animate()
+                            ?.alpha(0f)?.scaleX(.78f)?.scaleY(.78f)?.setDuration(260)
+                            ?.withEndAction {
+                                val uriToSend = pendingUploadUri
+                                pendingUploadUri = null
+                                dialog.dismiss()
+                                stopGestureCamera()
+                                if (uriToSend != null) uploadSelectedFile(uriToSend)
+                            }?.start()
+                    }
+                }
+            } else {
+                gestureDepthStartedAt = 0L
+                mainHandler.post { gestureStatusLabel?.text = "Captured · move your closed fist closer or farther to send." }
+            }
+        } else if (!gestureCaptured && !open && !fist) {
+            gestureArmedAt = 0L
+            mainHandler.post { gestureStatusLabel?.text = "Show your open hand to the camera." }
+        }
+    }
+
+    private fun stopGestureCamera() {
+        gestureStarted = false
+        try {
+            if (::gestureExecutor.isInitialized) {
+                gestureExecutor.execute {
+                    gestureLandmarker?.close()
+                    gestureLandmarker = null
+                }
+            }
+            val providerFuture = ProcessCameraProvider.getInstance(this)
+            providerFuture.addListener({ try { providerFuture.get().unbindAll() } catch (_: Exception) { } },
+                ContextCompat.getMainExecutor(this))
+        } catch (_: Exception) { }
+    }
+
     private fun uploadSelectedFile(uri: Uri) {
         val client = transferClient
         if (client == null) {
