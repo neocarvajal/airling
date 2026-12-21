@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { Badge, Button } from "@radix-ui/themes";
+import { Button } from "@radix-ui/themes";
 
 interface DiscoveredServer {
   serviceName: string;
