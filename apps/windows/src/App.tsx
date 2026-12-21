@@ -479,7 +479,7 @@ export default function App() {
     try {
       const results = await invoke<DiscoveredServer[]>(
         "discover_airling_servers",
-        { timeoutMs: 5000 },
+        { timeoutMs: 9000 },
       );
       setServers(results);
       if (selectedServer) {
