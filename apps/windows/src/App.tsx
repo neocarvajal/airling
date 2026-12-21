@@ -40,6 +40,8 @@ interface TransferProgress {
   totalBytes: number;
 }
 
+interface HostFileSelection { fileName: string; size: number; }
+
 interface HostPairingInfo {
   code: string;
   expiresInSeconds: number;
@@ -88,6 +90,10 @@ export default function App() {
   const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", enabled: true, discoverable: true });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
   const [hostIncomingTransfer, setHostIncomingTransfer] = useState<TransferMetadata | null>(null);
+  const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
+  const [launchingHostTransfer, setLaunchingHostTransfer] = useState(false);
+  const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
+  const [swipeDistance, setSwipeDistance] = useState(0);
   const [creatingHostPairing, setCreatingHostPairing] = useState(false);
   const [updatingHostSettings, setUpdatingHostSettings] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -385,6 +391,42 @@ export default function App() {
     }
   }
 
+  async function chooseHostFile() {
+    if (!isTauri() || launchingHostTransfer) return;
+    setError("");
+    setNotice("");
+    try {
+      const selected = await invoke<HostFileSelection | null>("select_host_file");
+      if (selected) {
+        setPendingHostFile(selected);
+        setSwipeDistance(0);
+        setNotice("File selected. Swipe it toward the Android device to send.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  async function launchHostTransfer() {
+    if (!pendingHostFile || launchingHostTransfer || !isTauri()) return;
+    setLaunchingHostTransfer(true);
+    setTransferProgress(null);
+    setError("");
+    setNotice("");
+    try {
+      const result = await invoke<string>("launch_host_transfer");
+      setNotice(result);
+      setPendingHostFile(null);
+      setSwipeDistance(0);
+      await refreshTransfers();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setLaunchingHostTransfer(false);
+      setTransferProgress(null);
+    }
+  }
+
   async function uploadTransfer() {
     if (!selectedServer || !sessionToken || !isTauri()) return;
     setUploading(true);
@@ -469,7 +511,7 @@ export default function App() {
           <div className="host-arrival-banner" role="status" aria-live="polite">
             <span className="host-arrival-orbit"><i /></span>
             <div>
-              <strong>File received from Android</strong>
+              <strong>New file available to paired devices</strong>
               <small>{hostIncomingTransfer.fileName} · {(hostIncomingTransfer.size / 1024 / 1024).toFixed(2)} MB · verified by Airling</small>
             </div>
           </div>
@@ -608,6 +650,50 @@ export default function App() {
           {paired && sessionToken.length > 0 ? (
             <>
             <div className="paired-state"><span className="paired-dot" /> Paired · secure session active <span className={`connection-state ${connectionStatus}`}>{connectionStatus}</span></div>
+            <section className="host-send-panel">
+              <div className="host-send-heading">
+                <div>
+                  <strong>Send to this Android</strong>
+                  <small>Choose a file, then swipe it toward the phone to launch the transfer.</small>
+                </div>
+                <button className="select-device" onClick={chooseHostFile} disabled={launchingHostTransfer}>
+                  {pendingHostFile ? "Choose another file" : "Choose file"}
+                </button>
+              </div>
+              {pendingHostFile && (
+                <div
+                  className={"host-swipe-target " + (swipeDistance > 0 ? "dragging" : "") + (launchingHostTransfer ? " sending" : "")}
+                  role="group"
+                  aria-label="Swipe selected file toward Android to send"
+                  onPointerDown={(event) => {
+                    if (launchingHostTransfer) return;
+                    setSwipeStartX(event.clientX);
+                    setSwipeDistance(0);
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onPointerMove={(event) => {
+                    if (swipeStartX !== null) setSwipeDistance(Math.max(0, Math.min(180, event.clientX - swipeStartX)));
+                  }}
+                  onPointerUp={(event) => {
+                    if (swipeStartX !== null && event.clientX - swipeStartX >= 100) void launchHostTransfer();
+                    setSwipeStartX(null);
+                    setSwipeDistance(0);
+                  }}
+                  onPointerCancel={() => { setSwipeStartX(null); setSwipeDistance(0); }}
+                >
+                  <div className="host-swipe-file" style={{ transform: "translateX(" + swipeDistance + "px)" }}>
+                    <span className="host-swipe-file-icon">↗</span>
+                    <span><strong>{pendingHostFile.fileName}</strong><small>{(pendingHostFile.size / 1024 / 1024).toFixed(2)} MB</small></span>
+                  </div>
+                  <div className="host-swipe-arrow">⟶</div>
+                  <div className="host-swipe-phone"><span>▯</span><small>ANDROID</small></div>
+                  <small className="host-swipe-hint">{launchingHostTransfer ? "Sending and verifying…" : "Swipe right to send"}</small>
+                </div>
+              )}
+              {pendingHostFile && !launchingHostTransfer && (
+                <button className="send-now" onClick={launchHostTransfer}>Send now instead</button>
+              )}
+            </section>
 <div className="transfer-heading">
   <h3>Available transfers</h3>
   <div className="transfer-actions">
