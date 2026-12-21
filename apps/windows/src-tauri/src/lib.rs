@@ -20,7 +20,7 @@ const SERVICE_TYPE: &str = "_airling._tcp.local.";
 const PROTOCOL_VERSION: &str = "1";
 const HTTP_PATH: &str = "/api/transfers";
 const EVENTS_PATH: &str = "/api/events";
-const MAX_DISCOVERY_TIMEOUT_MS: u64 = 10_000;
+const MAX_DISCOVERY_TIMEOUT_MS: u64 = 12_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -233,7 +233,7 @@ fn pairing_base_url(server: &DiscoveredServer) -> Result<String, String> {
 #[tauri::command]
 fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredServer>, String> {
     let timeout = timeout_ms
-        .unwrap_or(5_000)
+        .unwrap_or(9_000)
         .clamp(500, MAX_DISCOVERY_TIMEOUT_MS);
 
     let daemon = ServiceDaemon::new()
@@ -259,11 +259,23 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
                     continue;
                 }
 
-                let addresses: Vec<String> = info
+                if scheme != "https" {
+                    continue;
+                }
+
+                // Keep only addresses that can be reached on a local network.
+                // Loopback addresses belong to this machine and are never useful
+                // for connecting to a separately discovered device.
+                let mut addresses: Vec<String> = info
                     .get_addresses()
                     .iter()
+                    .filter(|address| is_local_address(**address) && !address.is_loopback())
                     .map(ToString::to_string)
                     .collect();
+                addresses.sort_by_key(|address| {
+                    address.parse::<IpAddr>().map(|ip| if ip.is_ipv4() { 0 } else { 1 }).unwrap_or(2)
+                });
+                addresses.dedup();
 
                 if addresses.is_empty() || info.get_port() == 0 {
                     continue;
@@ -292,9 +304,18 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
                     scheme: scheme.to_string(),
                 };
 
-                if !discovered.iter().any(|existing: &DiscoveredServer| {
+                if let Some(existing) = discovered.iter_mut().find(|existing: &&mut DiscoveredServer| {
                     existing.service_name == server.service_name
                 }) {
+                    for address in server.addresses {
+                        if !existing.addresses.contains(&address) {
+                            existing.addresses.push(address);
+                        }
+                    }
+                    existing.addresses.sort_by_key(|address| {
+                        address.parse::<IpAddr>().map(|ip| if ip.is_ipv4() { 0 } else { 1 }).unwrap_or(2)
+                    });
+                } else {
                     discovered.push(server);
                 }
             }
