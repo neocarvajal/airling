@@ -43,6 +43,9 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Install NSIS
+        run: choco install nsis --no-progress -y
+
       - name: Install workspace dependencies
         run: pnpm install --no-frozen-lockfile
 
