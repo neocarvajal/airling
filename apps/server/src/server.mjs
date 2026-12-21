@@ -28,13 +28,37 @@ const pairingCodes = new Map();
 const pairingAttempts = new Map();
 const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 const connectedSockets = new Set();
-const mdnsEnabled = process.env.AIRLING_MDNS !== "false";
+let mdnsEnabled = process.env.AIRLING_MDNS !== "false";
 const serviceName = process.env.AIRLING_DEVICE_NAME ?? "Airling Device";
-const shouldAdvertiseMdns = mdnsEnabled && host !== "127.0.0.1" && host !== "::1" && host !== "localhost";
-const bonjour = shouldAdvertiseMdns ? new Bonjour({}, (error) => {
-  process.stderr.write("Airling mDNS error: " + error.message + "\n");
+const isLanBinding = host !== "127.0.0.1" && host !== "::1" && host !== "localhost";
+const bonjour = isLanBinding ? new Bonjour({}, (error) => {
+  process.stderr.write("Airling mDNS error: " + error.message + "\\n");
 }) : null;
 let advertisedService = null;
+
+function publishMdnsService() {
+  if (!bonjour || advertisedService) return;
+  advertisedService = bonjour.publish({
+    name: serviceName, type: "airling", protocol: "tcp", port,
+    txt: { protocolVersion, scheme: tlsCertPath ? "https" : "http", httpPath: "/api/transfers", eventsPath: "/api/events" }
+  });
+  process.stdout.write("Airling mDNS service advertised as _airling._tcp.local\\n");
+}
+
+async function setMdnsEnabled(enabled) {
+  if (!bonjour && enabled) throw new Error("Local network discovery is unavailable for this host.");
+  if (enabled === mdnsEnabled) return;
+  if (enabled) {
+    mdnsEnabled = true;
+    publishMdnsService();
+    return;
+  }
+  mdnsEnabled = false;
+  if (bonjour && advertisedService) {
+    await new Promise((resolve) => bonjour.unpublishAll(resolve));
+    advertisedService = null;
+  }
+}
 const metadataPath = join(storageDirectory, "transfers.json");
 
 async function provisionTlsCertificate() {
@@ -325,6 +349,22 @@ const requestHandler = async (request, response) => {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/api/host/discovery") {
+      if (!isLoopbackAddress(request.socket.remoteAddress)) {
+        sendJson(response, 403, { error: { code: "HOST_CONTROL_LOCAL_ONLY", message: "Host settings can only be changed on the host device." } });
+        request.resume();
+        return;
+      }
+      const body = await readJson(request);
+      if (typeof body.enabled !== "boolean") {
+        sendJson(response, 400, { error: { code: "INVALID_DISCOVERY_SETTING", message: "The enabled field must be a boolean." } });
+        return;
+      }
+      await setMdnsEnabled(body.enabled);
+      sendJson(response, 200, { discoverable: mdnsEnabled });
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/pairing/claim") {
       await claimPairing(request, response);
       return;
@@ -414,13 +454,7 @@ webSocketServer.on("connection", (socket) => {
 await loadTransfers();
 server.listen(port, host, () => {
   process.stdout.write(`Airling server listening on ${transportScheme}://${host}:${port}\n`);
-  if (bonjour) {
-    advertisedService = bonjour.publish({
-      name: serviceName, type: "airling", protocol: "tcp", port,
-      txt: { protocolVersion, scheme: transportScheme, httpPath: "/api/transfers", eventsPath: "/api/events" }
-    });
-    process.stdout.write("Airling mDNS service advertised as _airling._tcp.local\n");
-  }
+  if (bonjour && mdnsEnabled) publishMdnsService();
 });
 
 function shutdown() {
