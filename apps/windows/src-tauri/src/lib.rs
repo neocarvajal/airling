@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use tokio_util::io::ReaderStream;
-use std::net::IpAddr;
+use std::net::{IpAddr, TcpStream};
 use std::path::PathBuf;
 use sha2::{Digest, Sha256};
 use std::time::{Duration, Instant};
@@ -40,6 +40,13 @@ struct DiscoveredServer {
 struct PairingClaimResponse {
     token: String,
     token_type: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PairingResult {
+    token: String,
+    certificate_pem: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -193,34 +200,48 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
 async fn claim_pairing(
     server: DiscoveredServer,
     code: String,
-    certificate_pem: String,
-) -> Result<String, String> {
-    if !code.chars().all(|character| character.is_ascii_digit()) || code.len() != 6 {
+    verification_code: String,
+) -> Result<PairingResult, String> {
+    if code.len() != 6 || !code.chars().all(|character| character.is_ascii_digit()) {
         return Err("Enter the six-digit pairing code shown on the host device.".into());
     }
-
+    if verification_code.len() != 6 || !verification_code.chars().all(|character| character.is_ascii_digit()) {
+        return Err("Enter the six-digit security number shown on the host device.".into());
+    }
     let base_url = pairing_base_url(&server)?;
     if !base_url.starts_with("https://") {
-        return Err("This Airling host does not offer encrypted transport. Pairing is blocked by the Windows client.".into());
+        return Err("This Airling host does not offer encrypted transport. Pairing is blocked.".into());
     }
-    if certificate_pem.len() > 32_768 || !certificate_pem.contains("-----BEGIN CERTIFICATE-----") {
-        return Err("Paste the host certificate PEM shown by the Airling server.".into());
+    let address = server.addresses.iter().filter_map(|value| value.parse::<IpAddr>().ok())
+        .find(|address| is_local_address(*address))
+        .ok_or_else(|| "The selected device has no valid private network address.".to_string())?;
+    let socket = std::net::SocketAddr::new(address, server.port);
+    let tcp = TcpStream::connect_timeout(&socket, Duration::from_secs(5))
+        .map_err(|_| "Could not reach the selected device on the local network.".to_string())?;
+    tcp.set_read_timeout(Some(Duration::from_secs(5))).ok();
+    tcp.set_write_timeout(Some(Duration::from_secs(5))).ok();
+    let connector = NativeTlsConnector::builder().danger_accept_invalid_certs(true).build()
+        .map_err(|error| format!("Could not inspect the host security certificate: {error}"))?;
+    let tls = connector.connect(&address.to_string(), tcp)
+        .map_err(|_| "Could not retrieve the host security identity.".to_string())?;
+    let certificate = tls.peer_certificate()
+        .map_err(|_| "The host did not provide a TLS certificate.".to_string())?
+        .ok_or_else(|| "The host did not provide a TLS certificate.".to_string())?;
+    let der = certificate.to_der().map_err(|_| "The host certificate could not be encoded.".to_string())?;
+    let digest = Sha256::digest(&der);
+    let number = u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]]) % 1_000_000;
+    if format!("{number:06}") != verification_code {
+        return Err("The security numbers do not match. Cancel pairing and check both devices.".into());
     }
-    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
-        .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
-    let client = Client::builder()
-        .add_root_certificate(certificate)
-        .timeout(Duration::from_secs(8))
-        .build()
+    let certificate_pem = certificate.to_pem().map_err(|_| "The host certificate could not be prepared.".to_string())?;
+    let trusted_certificate = reqwest::Certificate::from_der(&der)
+        .map_err(|_| "The host certificate could not be used as a trust anchor.".to_string())?;
+    let client = Client::builder().add_root_certificate(trusted_certificate)
+        .timeout(Duration::from_secs(8)).build()
         .map_err(|error| format!("Could not create the pairing client: {error}"))?;
-
-    let response = client
-        .post(format!("{base_url}/api/pairing/claim"))
-        .json(&serde_json::json!({ "code": code }))
-        .send()
-        .await
-        .map_err(|_| "Could not reach the selected device. Check that both devices are on the same network.".to_string())?;
-
+    let response = client.post(format!("{base_url}/api/pairing/claim"))
+        .json(&serde_json::json!({ "code": code })).send().await
+        .map_err(|_| "Could not reach the selected device. Check the local network.".to_string())?;
     if !response.status().is_success() {
         return Err(match response.status().as_u16() {
             401 => "The pairing code is invalid or has expired.".into(),
@@ -228,19 +249,13 @@ async fn claim_pairing(
             _ => format!("The host rejected pairing (HTTP {}).", response.status()),
         });
     }
-
-    let pairing: PairingClaimResponse = response
-        .json()
-        .await
+    let pairing: PairingClaimResponse = response.json().await
         .map_err(|_| "The host returned an invalid pairing response.".to_string())?;
-
     if pairing.token.is_empty() || pairing.token_type != "Bearer" {
         return Err("The host returned an unsupported authentication response.".into());
     }
-
-    Ok(pairing.token)
+    Ok(PairingResult { token: pairing.token, certificate_pem })
 }
-
 
 #[tauri::command]
 async fn list_transfers(
