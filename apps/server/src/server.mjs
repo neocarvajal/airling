@@ -28,6 +28,7 @@ const pairingCodes = new Map();
 const pairingAttempts = new Map();
 const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 const connectedSockets = new Set();
+const hostSockets = new Set();
 let mdnsEnabled = process.env.AIRLING_MDNS !== "false";
 const serviceName = process.env.AIRLING_DEVICE_NAME ?? "Airling Device";
 const isLanBinding = host !== "127.0.0.1" && host !== "::1" && host !== "localhost";
@@ -253,6 +254,9 @@ function publishEvent(type, transfer) {
   for (const socket of connectedSockets) {
     if (socket.readyState === WebSocket.OPEN) socket.send(event);
   }
+  for (const socket of hostSockets) {
+    if (socket.readyState === WebSocket.OPEN) socket.send(event);
+  }
 }
 
 async function receiveTransfer(request, response) {
@@ -441,9 +445,25 @@ const server = tlsCertPath
   : createServer(requestHandler);
 
 server.on("upgrade", (request, socket, head) => {
-  const url = new URL(request.url ?? "/", `${transportScheme}://${request.headers.host ?? "localhost"}`);
+  const url = new URL(request.url ?? "/", `${transportScheme}://${request.headers.host ?? "localhost}`);
+  if (url.pathname === "/api/host/events") {
+    if (!isLoopbackAddress(request.socket.remoteAddress)) {
+      socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
+      hostSockets.add(webSocket);
+      webSocket.send(JSON.stringify({ type: "connection.ready", protocolVersion, occurredAt: new Date().toISOString() }));
+      webSocket.on("close", () => hostSockets.delete(webSocket));
+      webSocket.on("error", () => hostSockets.delete(webSocket));
+    });
+    return;
+  }
   if (url.pathname !== "/api/events") {
-    socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n"); socket.destroy(); return;
+    socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+    socket.destroy();
+    return;
   }
   const protocols = (request.headers["sec-websocket-protocol"] ?? "").split(",").map((value) => value.trim());
   const tokenProtocol = protocols.find((value) => value.startsWith("bearer."));
@@ -453,7 +473,9 @@ server.on("upgrade", (request, socket, head) => {
     return a.length === b.length && timingSafeEqual(a, b);
   });
   if (!authorized || !protocols.includes("airling")) {
-    socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n"); socket.destroy(); return;
+    socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+    socket.destroy();
+    return;
   }
   webSocketServer.handleUpgrade(request, socket, head, (webSocket) => webSocketServer.emit("connection", webSocket, request));
 });
@@ -475,7 +497,9 @@ function shutdown() {
   // Upgraded WebSocket connections are not closed by server.close().
   // Terminate them explicitly so SIGTERM can complete during test and app shutdown.
   for (const socket of connectedSockets) socket.terminate();
+  for (const socket of hostSockets) socket.terminate();
   connectedSockets.clear();
+  hostSockets.clear();
 
   const closeServer = () => server.close(() => process.exit(0));
   if (bonjour && advertisedService) {
