@@ -34,15 +34,15 @@ const preparedJson = jsonFiles.map((relativePath) => {
 
 const gradlePath = absolutePath("apps/android/app/build.gradle.kts");
 const gradle = fs.readFileSync(gradlePath, "utf8");
-const updatedGradle = gradle.replace(/(versionName\s*=\s*")[^"]+(")/, "$1" + version + "$2");
-if (updatedGradle === gradle) {
+if (!/(versionName\s*=\s*")[^"]+(")/.test(gradle)) {
   throw new Error("Could not find versionName in " + gradlePath);
 }
+const updatedGradle = gradle.replace(/(versionName\s*=\s*")[^"]+(")/, "$1" + version + "$2");
 
-const withVersionCode = updatedGradle.replace(/versionCode\s*=\s*\d+/, "versionCode = " + androidVersionCode);
-if (withVersionCode === updatedGradle) {
+if (!/versionCode\s*=\s*\d+/.test(updatedGradle)) {
   throw new Error("Could not find versionCode in " + gradlePath);
 }
+const withVersionCode = updatedGradle.replace(/versionCode\s*=\s*\d+/, "versionCode = " + androidVersionCode);
 
 for (const [targetPath, content] of preparedJson) {
   fs.writeFileSync(targetPath, content);
