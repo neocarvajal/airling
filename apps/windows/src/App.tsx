@@ -487,13 +487,15 @@ export default function App() {
       </header>
 
       <section className="hero">
-        <p className="eyebrow">NEARBY DEVICES</p>
-        <h1>Move files.<br /><em>Feel the flow.</em></h1>
-        <p className="intro">
-          Find an Airling device on your local network, then pair with its one-time code.
-        </p>
+        <div className="hero-copy">
+          <p className="eyebrow">YOUR LOCAL FILE SPACE</p>
+          <h1>Send files.<br /><em>Simply.</em></h1>
+          <p className="intro">
+            Your devices, connected privately on the same network.
+          </p>
+        </div>
         <button className="scan" onClick={discover} disabled={scanning || pairing}>
-          {scanning ? "Searching…" : "Find nearby devices"}
+          {scanning ? "Searching…" : "⌕  Find devices"}
         </button>
         {error && <p className="error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
@@ -568,6 +570,8 @@ export default function App() {
           )}
         </section>
         )}
+        <details className="compact-settings">
+          <summary>Sharing and visibility settings</summary>
         <div className="host-switch-list">
           <div className="host-switch-row">
             <div className="host-switch-copy">
@@ -611,8 +615,11 @@ export default function App() {
           )}
         </div>
         {hostServerStatus.message && <p className="error" role="alert">{hostServerStatus.message}</p>}
+        </details>
 
         {hostServerStatus.status === "running" && (
+          <details className="compact-pairing">
+            <summary>Pair a new device</summary>
           <div className="host-pairing">
             <div className="host-pairing-intro">
               <div>
@@ -655,6 +662,7 @@ export default function App() {
               </div>
             )}
           </div>
+          </details>
         )}
       </section>
 
