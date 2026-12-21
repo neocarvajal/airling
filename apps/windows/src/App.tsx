@@ -480,7 +480,7 @@ export default function App() {
   }
 
   async function downloadTransfer(transfer: TransferMetadata) {
-    if (!selectedServer || !sessionToken || !isTauri()) return;
+    if (!selectedServer || !sessionToken || uploading || launchingHostTransfer || downloadingTransferId.length > 0 || !isTauri()) return;
     setDownloadingTransferId(transfer.id);
     transferSampleRef.current = null;
     setTransferProgress(null);
@@ -617,7 +617,7 @@ export default function App() {
   }
 
   async function launchHostTransfer() {
-    if (!pendingHostFile || launchingHostTransfer || !isTauri()) return;
+    if (!pendingHostFile || launchingHostTransfer || uploading || downloadingTransferId.length > 0 || !isTauri()) return;
     setLaunchingHostTransfer(true);
     transferSampleRef.current = null;
     setTransferProgress(null);
@@ -645,7 +645,7 @@ export default function App() {
   // Catch & Drop tracks the palm continuously. No fist or release pose is required:
   // a deliberate left-to-right hand movement sends the queued file.
   useEffect(() => {
-    if (!pendingHostFile || launchingHostTransfer || !isTauri()) return;
+    if (!pendingHostFile || launchingHostTransfer || uploading || downloadingTransferId.length > 0 || !isTauri()) return;
     let cancelled = false;
     let animationFrame = 0;
     let stream: MediaStream | null = null;
@@ -815,10 +815,10 @@ export default function App() {
       const context = cameraOverlayRef.current?.getContext("2d");
       if (context && cameraOverlayRef.current) context.clearRect(0, 0, cameraOverlayRef.current.width, cameraOverlayRef.current.height);
     };
-  }, [pendingHostFile, launchingHostTransfer]);
+  }, [pendingHostFile, launchingHostTransfer, uploading, downloadingTransferId]);
 
   async function uploadTransfer() {
-    if (!selectedServer || !sessionToken || !isTauri()) return;
+    if (!selectedServer || !sessionToken || launchingHostTransfer || downloadingTransferId.length > 0 || !isTauri()) return;
     setUploading(true);
     transferSampleRef.current = null;
     setTransferProgress(null);
@@ -953,7 +953,7 @@ export default function App() {
               <strong>Send to this Android</strong>
               <small>Choose a file or drop it into this window. Slide to send or use hand tracking.</small>
             </div>
-            <Button className="select-device" color="jade" variant="soft" size="2" onClick={chooseHostFile} disabled={launchingHostTransfer}>
+            <Button className="select-device" color="jade" variant="soft" size="2" onClick={chooseHostFile} disabled={launchingHostTransfer || uploading || downloadingTransferId.length > 0}>
               {pendingHostFile ? "Choose another file" : "Choose file"}
             </Button>
           </div>
@@ -1175,7 +1175,7 @@ export default function App() {
 <div className="transfer-heading">
   <h3>Send to a paired device</h3>
   <div className="transfer-actions">
-    <button className="select-device" onClick={uploadTransfer} disabled={uploading || downloadingTransferId.length > 0}>
+    <button className="select-device" onClick={uploadTransfer} disabled={uploading || launchingHostTransfer || downloadingTransferId.length > 0}>
       {uploading ? "Uploading…" : "Send a file"}
     </button>
     <button className="select-device" onClick={() => refreshTransfers()} disabled={loadingTransfers || uploading}>
@@ -1330,7 +1330,7 @@ export default function App() {
                       <li key={transfer.id} className={"transfer-item " + (incomingTransferId === transfer.id ? "transfer-arrived" : "")}>
                         <span className="transfer-file-icon" aria-hidden="true">{fileTypeIcon(transfer.fileName)}</span>
                         <div className="transfer-info"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></div>
-                        <button className="download-transfer" onClick={() => void downloadTransfer(transfer)} disabled={downloadingTransferId.length > 0 || uploading}>{downloadingTransferId === transfer.id ? "Downloading…" : "Download to PC"}</button>
+                        <button className="download-transfer" onClick={() => void downloadTransfer(transfer)} disabled={downloadingTransferId.length > 0 || uploading || launchingHostTransfer}>{downloadingTransferId === transfer.id ? "Downloading…" : "Download to PC"}</button>
                       </li>
                     ))}
                   </ul>
