@@ -1371,7 +1371,7 @@ class MainActivity : AppCompatActivity() {
                     refreshTransfers()
                 }
             },
-            onDisconnected = {            onDisconnected = {
+            onDisconnected = {
                 mainHandler.post {
                     if (!eventsActive) return@post
                     eventsSocket = null
