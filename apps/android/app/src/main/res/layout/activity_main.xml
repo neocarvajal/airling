@@ -163,6 +163,10 @@
                 android:layout_height="48dp" android:text="Refresh transfers"
                 android:textAllCaps="false" android:textColor="#F3F6FF"
                 android:backgroundTint="#253d63" />
+            <Button android:id="@+id/sentFilesButton" android:layout_width="match_parent"
+                android:layout_height="44dp" android:layout_marginTop="6dp"
+                android:text="Sent files" android:textAllCaps="false"
+                android:textColor="#55E6DF" android:backgroundTint="#192541" />
             <Button android:id="@+id/activityHistoryButton" android:layout_width="match_parent"
                 android:layout_height="44dp" android:layout_marginTop="6dp"
                 android:text="Recent activity" android:textAllCaps="false"
