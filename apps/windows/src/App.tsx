@@ -36,6 +36,15 @@ interface TransferMetadata {
   createdAt: string;
 }
 
+interface ActivityEntry {
+  id: string;
+  action: "received_on_pc" | "downloaded_to_pc" | "saved_to_pc" | "sent_to_device";
+  fileName: string;
+  size: number;
+  occurredAtMs: number;
+  transferId?: string | null;
+}
+
 interface TransferProgress {
   direction: "upload" | "download";
   fileName: string;
@@ -95,6 +104,7 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [activitySearch, setActivitySearch] = useState("");
+  const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
   const [pairingCode, setPairingCode] = useState("");
@@ -232,6 +242,7 @@ export default function App() {
       if (payload.protocolVersion !== "1" || payload.type !== "transfer.created" || !payload.transfer) return;
       setHostIncomingTransfer(payload.transfer);
       void refreshHostTransfers();
+      void recordActivity("received_on_pc", payload.transfer.fileName, payload.transfer.size, payload.transfer.id);
       window.setTimeout(() => setHostIncomingTransfer((current) => current?.id === payload.transfer?.id ? null : current), 5000);
     }).then((stop) => {
       if (disposed) stop();
@@ -454,6 +465,7 @@ export default function App() {
         certificatePem,
       });
       setNotice(result);
+      await recordActivity("downloaded_to_pc", transfer.fileName, transfer.size, transfer.id);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -478,7 +490,39 @@ export default function App() {
     setActivitySearch("");
     void refreshHostTransfers();
     void refreshTransfers();
+    void refreshActivity();
   }
+
+  async function refreshActivity() {
+    if (!isTauri()) return;
+    try {
+      const entries = await invoke<ActivityEntry[]>("list_activity");
+      setActivityEntries(entries);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  async function recordActivity(action: ActivityEntry["action"], fileName: string, size: number, transferId?: string) {
+    if (!isTauri()) return;
+    try {
+      await invoke("record_activity", { action, fileName, size, transferId: transferId ?? null });
+      await refreshActivity();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  const activityActionLabel: Record<ActivityEntry["action"], string> = {
+    received_on_pc: "Received on this PC",
+    downloaded_to_pc: "Downloaded to this PC",
+    saved_to_pc: "Saved to this PC",
+    sent_to_device: "Sent to device",
+  };
+
+  const filteredActivityEntries = activityEntries.filter((entry) =>
+    entry.fileName.toLocaleLowerCase().includes(normalizedActivitySearch),
+  );
 
   const normalizedActivitySearch = activitySearch.trim().toLocaleLowerCase();
   const filteredHostTransfers = hostTransfers.filter((transfer) =>
@@ -495,6 +539,7 @@ export default function App() {
     try {
       const message = await invoke<string>("save_host_transfer", { transferId: transfer.id });
       setNotice(message);
+      await recordActivity("saved_to_pc", transfer.fileName, transfer.size, transfer.id);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -545,6 +590,7 @@ export default function App() {
     try {
       const result = await invoke<string>("launch_host_transfer");
       setNotice(result);
+      if (pendingHostFile) await recordActivity("sent_to_device", pendingHostFile.fileName, pendingHostFile.size);
       setPendingHostFile(null);
       setSwipeDistance(0);
       await refreshTransfers();
