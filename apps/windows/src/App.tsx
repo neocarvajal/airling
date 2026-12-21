@@ -391,7 +391,7 @@ export default function App() {
           <div className="host-pairing-details">
             <div className="host-code-row">
               <div>
-                <small>ONE-TIME PAIRING CODE · EXPIRES IN {hostPairingInfo.expiresInSeconds}s</small>
+                <small>ONE-TIME PAIRING CODE · VALID FOR {Math.floor(hostPairingInfo.expiresInSeconds / 60)} MINUTES AFTER GENERATION</small>
                 <strong className="host-code">{hostPairingInfo.code}</strong>
               </div>
               <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy code</button>
