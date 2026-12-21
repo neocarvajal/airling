@@ -1,0 +1,117 @@
+package com.airling.mobile
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.util.AttributeSet
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import kotlin.math.abs
+
+class GestureLaunchView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null
+) : View(context, attrs) {
+    var onLaunch: (() -> Unit)? = null
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var downY = 0f
+    private var dragY = 0f
+    private var launched = false
+    private var animationProgress = 0f
+    private var velocityTracker: VelocityTracker? = null
+
+    init { isClickable = true }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val centerX = width / 2f
+        val baseY = height * .72f
+        val lift = if (launched) animationProgress * height * .62f else abs(dragY).coerceAtMost(height * .48f)
+        val alpha = if (launched) (255 * (1f - animationProgress)).toInt().coerceIn(0, 255) else 255
+        paint.color = 0xFFA8F0D0.toInt()
+        paint.alpha = alpha
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 3f
+        val path = Path().apply {
+            moveTo(centerX, baseY + 24f)
+            cubicTo(centerX - 18f, baseY - lift * .35f, centerX + 20f, baseY - lift * .7f, centerX, baseY - lift - 12f)
+        }
+        canvas.drawPath(path, paint)
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(centerX, baseY - lift, 25f + (if (launched) 12f * animationProgress else lift / 20f))
+        paint.color = 0xFF101820.toInt()
+        canvas.drawRoundRect(centerX - 11f, baseY - lift - 11f, centerX + 11f, baseY - lift + 11f, 5f, 5f, paint)
+        paint.color = 0xFFEDF5F0.toInt()
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = 13f
+        paint.alpha = 255
+        canvas.drawText(if (launched) "SENT TO YOUR PC" else "SWIPE UP TO SEND", centerX, height - 13f, paint)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                velocityTracker?.recycle()
+                velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
+                downY = event.y
+                dragY = 0f
+                launched = false
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                velocityTracker?.addMovement(event)
+                dragY = (event.y - downY).coerceAtMost(0f)
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                velocityTracker?.addMovement(event)
+                velocityTracker?.computeCurrentVelocity(1000)
+                val upwardVelocity = -(velocityTracker?.yVelocity ?: 0f)
+                val upwardDistance = downY - event.y
+                velocityTracker?.recycle()
+                velocityTracker = null
+                if (upwardDistance > height * .18f && upwardVelocity > 650f) launch()
+                else {
+                    dragY = 0f
+                    invalidate()
+                }
+                performClick()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                velocityTracker?.recycle()
+                velocityTracker = null
+                dragY = 0f
+                invalidate()
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
+    private fun launch() {
+        if (launched) return
+        launched = true
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 420
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                animationProgress = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+        postDelayed({ onLaunch?.invoke() }, 180)
+    }
+}
