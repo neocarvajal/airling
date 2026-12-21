@@ -1446,16 +1446,37 @@ class MainActivity : AppCompatActivity() {
             val time = java.text.DateFormat.getDateTimeInstance(
                 java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
             ).format(java.util.Date(entry.optLong("occurredAt", 0)))
-            "$name\n$size · $time"
+            "$name\\n$size · $time"
         }
-        val content = if (sentItems.isEmpty()) {
-            "Files you send from this phone to your PC will appear here after the transfer is verified."
-        } else {
-            sentItems.joinToString("\n\n")
+        val list = android.widget.ListView(this).apply {
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_list_item_1,
+                sentItems
+            )
+            divider = android.graphics.drawable.ColorDrawable(android.graphics.Color.rgb(44, 65, 102))
+            dividerHeight = 1
+        }
+        val empty = TextView(this).apply {
+            text = "Files you send from this phone to your PC will appear here after the transfer is verified."
+            textSize = 13f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(android.graphics.Color.rgb(160, 174, 200))
+            setPadding(20.toDp(), 24.toDp(), 20.toDp(), 24.toDp())
+        }
+        list.emptyView = empty
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(empty, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 150.toDp()
+            ))
+            addView(list, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 340.toDp()
+            ))
         }
         AlertDialog.Builder(this)
             .setTitle("Sent files · ${sentItems.size}")
-            .setMessage(content)
+            .setView(content)
             .setPositiveButton("Close", null)
             .show()
     }
