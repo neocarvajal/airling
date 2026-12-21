@@ -17,6 +17,8 @@ import android.app.AlertDialog
 import android.widget.Switch
 import android.widget.LinearLayout
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import okhttp3.WebSocket
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -162,6 +164,20 @@ class MainActivity : AppCompatActivity() {
         val options = BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         scanner = BarcodeScanning.getClient(options)
         manualPairButton.setOnClickListener { pairUsingManualCode() }
+        manualPairingCode.setOnFocusChangeListener { view, hasFocus ->
+            if (hasFocus) {
+                view.post {
+                    val scroll = view.parent?.parent as? android.widget.ScrollView
+                    scroll?.smoothScrollTo(0, view.bottom)
+                }
+            }
+        }
+        manualPairingCode.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                pairUsingManualCode()
+                true
+            } else false
+        }
         confirmManualPairButton.setOnClickListener {
             val host = pendingManualHost
             val payload = pairingPayload
@@ -349,9 +365,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pairUsingManualCode() {
+        val code = manualPairingCode.text.toString().trim()
+        if (!code.matches(Regex("[0-9]{6}"))) {
+            manualPairingCode.error = "Enter all 6 digits"
+            manualPairingCode.requestFocus()
+            manualPairingCode.post {
+                val keyboard = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                keyboard.showSoftInput(manualPairingCode, InputMethodManager.SHOW_IMPLICIT)
+                (manualPairingCode.parent?.parent as? android.widget.ScrollView)
+                    ?.smoothScrollTo(0, manualPairingCode.bottom)
+            }
+            showStatus("Enter the six-digit code displayed on Windows.")
+            return
+        }
+        manualPairingCode.error = null
+        val keyboard = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        keyboard.hideSoftInputFromWindow(manualPairingCode.windowToken, 0)
         try {
-            val code = manualPairingCode.text.toString().trim()
-            require(code.matches(Regex("[0-9]{6}"))) { "Enter the 6-digit backup pairing code." }
             if (!scanBusy.compareAndSet(false, true)) {
                 showStatus("Pairing is already in progress.")
                 return
@@ -428,7 +458,6 @@ class MainActivity : AppCompatActivity() {
             val port = json.getInt("port")
             val code = json.getString("code")
             val expiresAt = json.getLong("expiresAtUnixMs")
-            val certificatePem = json.getString("certificatePem")
             val fingerprint = json.getString("fingerprintSha256")
             require(port in 1..65535 && json.getString("scheme") == "https") { "The pairing endpoint is invalid." }
             require(json.getString("httpPath") == "/api/transfers" && json.getString("eventsPath") == "/api/events") {
@@ -437,13 +466,10 @@ class MainActivity : AppCompatActivity() {
             require(serviceName.isNotBlank() && code.matches(Regex("[0-9]{6}")) && expiresAt > System.currentTimeMillis()) {
                 "The pairing QR is invalid or has expired."
             }
-            val certificate = parseCertificate(certificatePem)
-            certificate.checkValidity()
-            val actualFingerprint = sha256Fingerprint(certificate)
-            require(actualFingerprint.equals(normalizeFingerprint(fingerprint), ignoreCase = true)) {
-                "The QR certificate fingerprint does not match its certificate."
+            require(fingerprint.matches(Regex("(?i)([0-9a-f]{2}:){31}[0-9a-f]{2}"))) {
+                "The QR does not contain a valid host certificate fingerprint."
             }
-            pairingPayload = PairingPayload(serviceName, port, code, expiresAt, certificate, actualFingerprint)
+            pairingPayload = PairingPayload(serviceName, port, code, expiresAt, null, normalizeFingerprint(fingerprint))
             showStatus("QR verified. Looking for $serviceName on your local network…")
             startServiceDiscovery(serviceName)
         } catch (error: Exception) {
@@ -488,7 +514,17 @@ class MainActivity : AppCompatActivity() {
                             networkExecutor.execute {
                                 try {
                                     val certificate = retrieveHostCertificate(host, payload.port)
-                                    showManualVerification(host, payload, certificate)
+                                    if (payload.fingerprint.isNotBlank()) {
+                                        val actualFingerprint = sha256Fingerprint(certificate)
+                                        require(actualFingerprint.equals(payload.fingerprint, ignoreCase = true)) {
+                                            "The host certificate does not match the QR code. Cancel pairing and generate a new QR."
+                                        }
+                                        val verifiedPayload = payload.copy(certificate = certificate)
+                                        pairingPayload = verifiedPayload
+                                        pairWithHost(host, verifiedPayload)
+                                    } else {
+                                        showManualVerification(host, payload, certificate)
+                                    }
                                 } catch (error: Exception) {
                                     runOnUiThread {
                                         scanBusy.set(false)
