@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.airling.desktop",
   "build": {
-    "beforeDevCommand": "pnpm --dir .. prepare:runtime && pnpm --dir .. dev",
+    "beforeDevCommand": "pnpm --dir . prepare:runtime && pnpm --dir . dev",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "pnpm --dir .. prepare:runtime && pnpm --dir .. build",
+    "beforeBuildCommand": "pnpm --dir . prepare:runtime && pnpm --dir . build",
     "frontendDist": "../dist"
   },
   "app": {
