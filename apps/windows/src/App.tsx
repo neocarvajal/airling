@@ -132,7 +132,7 @@ export default function App() {
   const [swipeDistance, setSwipeDistance] = useState(0);
   const [gestureStatus, setGestureStatus] = useState("Waiting for camera…");
   const [gestureProgress, setGestureProgress] = useState(0);
-  const [, setGestureGrabbed] = useState(false);
+  const [gestureGrabbed, setGestureGrabbed] = useState(false);
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const cameraOverlayRef = useRef<HTMLCanvasElement | null>(null);
   const [fileDropActive, setFileDropActive] = useState(false);
@@ -595,7 +595,7 @@ export default function App() {
       setSwipeDistance(0);
       setGestureProgress(0);
       setGestureGrabbed(false);
-      setGestureStatus("Show your hand, then move it from left to right");
+      setGestureStatus("Show an open hand, then close it to grab the file");
       setNotice("File ready. Slide to send or use Catch & Drop.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -614,7 +614,7 @@ export default function App() {
         setSwipeDistance(0);
         setGestureProgress(0);
         setGestureGrabbed(false);
-        setNotice("File ready. Slide to send or move your hand from left to right.");
+        setNotice("File ready · open your hand, then close it to send.");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -647,8 +647,7 @@ export default function App() {
   }
 
 
-  // Catch & Drop tracks the palm continuously. No fist or release pose is required:
-  // a deliberate left-to-right hand movement sends the queued file.
+  // Air Grab: arm with an open palm, then close the hand to pick up and send the file.
   useEffect(() => {
     if (!pendingHostFile || launchingHostTransfer || uploading || downloadingTransferId.length > 0 || !isTauri()) return;
     let cancelled = false;
@@ -656,10 +655,10 @@ export default function App() {
     let stream: MediaStream | null = null;
     let landmarker: import("@mediapipe/tasks-vision").HandLandmarker | null = null;
     let lastVideoTime = -1;
-    let origin: { x: number; y: number } | null = null;
-    let smoothed: { x: number; y: number } | null = null;
-    let sent = false;
     let lastSeenAt = 0;
+    let fistStartedAt = 0;
+    let armed = false;
+    let sent = false;
 
     async function startHandTracking() {
       try {
@@ -692,13 +691,8 @@ export default function App() {
           numHands: 1,
         });
         if (cancelled) return;
-        setGestureStatus("Show your hand, then move it left to right");
+        setGestureStatus("Show an open hand, then close it to grab the file");
 
-        const connections = [
-          [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
-          [5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],
-          [13,17],[17,18],[18,19],[19,20],[0,17],
-        ];
         const detect = () => {
           if (cancelled || !landmarker || !video || video.readyState < 2) {
             if (!cancelled) animationFrame = requestAnimationFrame(detect);
@@ -708,95 +702,50 @@ export default function App() {
             lastVideoTime = video.currentTime;
             const result = landmarker.detectForVideo(video, performance.now());
             const hand = result.landmarks?.[0];
-            const context = canvas.getContext("2d");
-            if (context) {
-              const width = video.videoWidth || 640;
-              const height = video.videoHeight || 480;
-              if (canvas.width !== width || canvas.height !== height) {
-                canvas.width = width;
-                canvas.height = height;
-              }
-              context.clearRect(0, 0, width, height);
-              if (hand?.length) {
-                context.lineWidth = Math.max(2, width / 320);
-                context.strokeStyle = "rgba(168, 240, 208, .88)";
-                context.fillStyle = "#d4ffe9";
-                context.shadowColor = "#70d6a1";
-                context.shadowBlur = 8;
-                for (const [from, to] of connections) {
-                  context.beginPath();
-                  context.moveTo(hand[from].x * width, hand[from].y * height);
-                  context.lineTo(hand[to].x * width, hand[to].y * height);
-                  context.stroke();
-                }
-                for (const point of hand) {
-                  context.beginPath();
-                  context.arc(point.x * width, point.y * height, Math.max(3, width / 150), 0, Math.PI * 2);
-                  context.fill();
-                }
-                context.shadowBlur = 0;
-              }
-            }
-
             if (hand?.length) {
               lastSeenAt = performance.now();
-              const palmIndices = [0, 5, 9, 13, 17];
-              const point = palmIndices.reduce((center, index) => ({
-                x: center.x + (1 - hand[index].x) / palmIndices.length,
-                y: center.y + hand[index].y / palmIndices.length,
-              }), { x: 0, y: 0 });
-              smoothed = smoothed
-                ? { x: smoothed.x * 0.68 + point.x * 0.32, y: smoothed.y * 0.68 + point.y * 0.32 }
-                : point;
-              if (!origin) {
-                origin = smoothed;
-                setGestureProgress(0);
+              const wrist = hand[0];
+              const fingerPairs = [[8, 6], [12, 10], [16, 14], [20, 18]];
+              const extendedFingers = fingerPairs.filter(([tip, pip]) => {
+                const tipDistance = Math.hypot(hand[tip].x - wrist.x, hand[tip].y - wrist.y);
+                const pipDistance = Math.hypot(hand[pip].x - wrist.x, hand[pip].y - wrist.y);
+                return tipDistance > pipDistance * 1.12;
+              }).length;
+              const openPalm = extendedFingers >= 3;
+              const closedHand = extendedFingers <= 1;
+
+              if (openPalm) {
+                armed = true;
+                fistStartedAt = 0;
                 setGestureGrabbed(false);
-                setGestureStatus("Hand detected · move right to send");
-              } else {
-                const dx = smoothed.x - origin.x;
-                const dy = smoothed.y - origin.y;
-                const progress = Math.max(0, Math.min(1, dx / 0.26));
+                setGestureProgress(0);
+                setGestureStatus("Open hand detected · close your hand to grab");
+              } else if (armed && closedHand) {
+                const now = performance.now();
+                if (fistStartedAt === 0) fistStartedAt = now;
+                const progress = Math.max(0, Math.min(1, (now - fistStartedAt) / 280));
+                setGestureGrabbed(true);
                 setGestureProgress(progress);
-                if (dx > 0.035) setGestureGrabbed(true);
-                if (Math.abs(dy) > 0.24 && dx < 0.26) {
-                  setGestureStatus("Keep the movement mostly horizontal");
-                } else if (dx > 0.26 && Math.abs(dy) <= 0.24 && !sent) {
+                setGestureStatus(progress >= 1 ? "File grabbed · sending to Android…" : "Keep your hand closed…");
+                if (progress >= 1 && !sent) {
                   sent = true;
-                  setGestureStatus("Sending to Android…");
-                  setLaunchingHostTransfer(true);
-                  transferSampleRef.current = null;
-    setTransferProgress(null);
-                  setError("");
-                  setNotice("");
-                  void invoke<string>("launch_host_transfer")
-                    .then(async (message) => {
-                      setNotice(message);
-                      setPendingHostFile(null);
-                      setGestureProgress(0);
-                      await refreshTransfers();
-                    })
-                    .catch((cause) => {
-                      const message = cause instanceof Error ? cause.message : String(cause);
-                      if (message.toLowerCase().includes("cancelled")) setNotice("Transfer cancelled. The incomplete upload was discarded.");
-                      else setError(message);
-                    })
-                    .finally(() => {
-                      setLaunchingHostTransfer(false);
-                      transferSampleRef.current = null;
-    setTransferProgress(null);
-                    });
+                  void launchHostTransfer();
                 }
-              }
-            } else {
-              if (context) context.clearRect(0, 0, canvas.width, canvas.height);
-              if (performance.now() - lastSeenAt > 1200) {
-                origin = null;
-                smoothed = null;
-                setGestureProgress(0);
+              } else if (armed) {
+                fistStartedAt = 0;
                 setGestureGrabbed(false);
-                setGestureStatus("Show your hand, then move it left to right");
+                setGestureProgress(0);
+                setGestureStatus("Open hand detected · close your hand to grab");
+              } else {
+                setGestureProgress(0);
+                setGestureStatus("Show an open hand to get started");
               }
+            } else if (performance.now() - lastSeenAt > 1200) {
+              armed = false;
+              fistStartedAt = 0;
+              setGestureGrabbed(false);
+              setGestureProgress(0);
+              setGestureStatus("Show an open hand to get started");
             }
           }
           if (!cancelled) animationFrame = requestAnimationFrame(detect);
@@ -805,7 +754,7 @@ export default function App() {
       } catch (cause) {
         if (!cancelled) {
           setGestureStatus("Air gesture unavailable");
-          setError("Air gesture could not start: " + (cause instanceof Error ? cause.message : String(cause)) + " Use the swipe bar to send.");
+          setError("Air gesture could not start: " + (cause instanceof Error ? cause.message : String(cause)) + " Use the Send file button instead.");
         }
       }
     }
@@ -956,7 +905,7 @@ export default function App() {
           <div className="host-send-heading">
             <div>
               <strong>Send to this Android</strong>
-              <small>Choose a file or drop it into this window. Slide to send or use hand tracking.</small>
+              <small>Choose a file or drop it into this window. Open your hand, then close it to grab and send.</small>
             </div>
             <Button className="select-device" color="jade" variant="soft" size="2" onClick={chooseHostFile} disabled={launchingHostTransfer || uploading || downloadingTransferId.length > 0}>
               {pendingHostFile ? "Choose another file" : "Choose file"}
@@ -964,14 +913,13 @@ export default function App() {
           </div>
           {pendingHostFile && (
             <>
-              <div className="host-file-stage" aria-live="polite">
+              <div className={"host-file-stage" + (gestureGrabbed ? " is-grabbed" : "")} aria-live="polite">
                 <div
                   key={pendingHostFile.fileName}
                   className={"host-floating-file" + (launchingHostTransfer ? " is-sending" : "")}
                   aria-label={pendingHostFile.fileName}
                 >
-                  <span>{fileTypeIcon(pendingHostFile.fileName)}</span>
-                  <small>{pendingHostFile.fileName}</small>
+                  <div className="host-file-document" aria-hidden="true"><div className="host-file-document-head"><span>{fileTypeIcon(pendingHostFile.fileName)}</span><b>{pendingHostFile.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</b></div><i /><i /><i /><strong>{pendingHostFile.fileName}</strong></div>
                 </div>
               </div>
               {launchingHostTransfer && transferProgress && (
@@ -1000,51 +948,15 @@ export default function App() {
                   <canvas ref={cameraOverlayRef} className="host-camera-overlay" />
                 </div>
                 <div className="host-gesture-copy">
-                  <strong>Catch &amp; Drop</strong>
+                  <strong>Air Grab</strong>
                   <small>{gestureStatus}</small>
                   <div className="host-gesture-meter"><span style={{ width: (gestureProgress * 100) + "%" }} /></div>
-                  <small>No pose needed. Move your hand from left to right.</small>
+                  <small>Open your palm, then close your hand to grab the document.</small>
                 </div>
               </div>
-              <div
-                className={"host-swipe-target " + (swipeDistance > 0 ? "dragging" : "") + (launchingHostTransfer ? " sending" : "")}
-                role="group"
-                aria-label="Slide from left to right to send the selected file to Android"
-                onPointerDown={(event) => {
-                  if (launchingHostTransfer) return;
-                  const bounds = event.currentTarget.getBoundingClientRect();
-                  const x = event.clientX - bounds.left;
-                  if (x > 76) return;
-                  setSwipeStart({ x: event.clientX, y: event.clientY });
-                  setSwipeDistance(0);
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                }}
-                onPointerMove={(event) => {
-                  if (swipeStart !== null) {
-                    const bounds = event.currentTarget.getBoundingClientRect();
-                    const dx = event.clientX - swipeStart.x;
-                    setSwipeDistance(Math.max(0, Math.min(1, dx / Math.max(1, bounds.width - 64))));
-                  }
-                }}
-                onPointerUp={(event) => {
-                  if (swipeStart !== null) {
-                    const bounds = event.currentTarget.getBoundingClientRect();
-                    const dx = event.clientX - swipeStart.x;
-                    const dy = event.clientY - swipeStart.y;
-                    if (dx >= bounds.width * 0.68 && Math.abs(dy) <= 44) void launchHostTransfer();
-                  }
-                  setSwipeStart(null);
-                  setSwipeDistance(0);
-                }}
-                onPointerCancel={() => { setSwipeStart(null); setSwipeDistance(0); }}
-              >
-                <div className="host-swipe-track">
-                  <div className="host-swipe-fill" style={{ width: (swipeDistance * 100) + "%" }} />
-                  <div className="host-swipe-handle" style={{ transform: "translateX(" + (swipeDistance * 280) + "px)" }}>→</div>
-                  <span>{launchingHostTransfer ? "Sending and verifying…" : "Slide to send"}</span>
-                </div>
-                <span className="host-swipe-destination">ANDROID</span>
-              </div>
+              <Button className="select-device host-send-now" color="jade" variant="solid" size="3" onClick={launchHostTransfer} disabled={launchingHostTransfer || uploading || downloadingTransferId.length > 0}>
+                {launchingHostTransfer ? "Sending…" : "Send file"}
+              </Button>>
             </>
           )}
         </section>
