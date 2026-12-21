@@ -32,7 +32,7 @@ let mdnsEnabled = process.env.AIRLING_MDNS !== "false";
 const serviceName = process.env.AIRLING_DEVICE_NAME ?? "Airling Device";
 const isLanBinding = host !== "127.0.0.1" && host !== "::1" && host !== "localhost";
 const bonjour = isLanBinding ? new Bonjour({}, (error) => {
-  process.stderr.write("Airling mDNS error: " + error.message + "\\n");
+  process.stderr.write("Airling mDNS error: " + error.message + "\n");
 }) : null;
 let advertisedService = null;
 
@@ -42,7 +42,7 @@ function publishMdnsService() {
     name: serviceName, type: "airling", protocol: "tcp", port,
     txt: { protocolVersion, scheme: tlsCertPath ? "https" : "http", httpPath: "/api/transfers", eventsPath: "/api/events" }
   });
-  process.stdout.write("Airling mDNS service advertised as _airling._tcp.local\\n");
+  process.stdout.write("Airling mDNS service advertised as _airling._tcp.local\n");
 }
 
 async function setMdnsEnabled(enabled) {
