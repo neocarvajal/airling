@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
     private var eventsActive = false
     private var eventsGeneration = 0
     private var eventsRetryAttempt = 0
+    private var eventsConnectedAtMs = 0L
     private var uploadInProgress = false
     private val transferBusy = AtomicBoolean(false)
     private val transferRefreshPending = AtomicBoolean(false)
@@ -1442,7 +1443,7 @@ class MainActivity : AppCompatActivity() {
             onConnected = {
                 mainHandler.post {
                     if (!eventsActive || generation != eventsGeneration) return@post
-                    eventsRetryAttempt = 0
+                    eventsConnectedAtMs = android.os.SystemClock.elapsedRealtime()
                     if (!transferBusy.get() &&
                         (transferStatus.text.toString().contains("reconnect", true) ||
                             transferStatus.text.toString().contains("connection interrupted", true))
@@ -1456,6 +1457,12 @@ class MainActivity : AppCompatActivity() {
                     if (!eventsActive || generation != eventsGeneration) return@post
                     eventsSocket = null
                     eventsRetryRunnable?.let(mainHandler::removeCallbacks)
+                    if (eventsConnectedAtMs > 0L &&
+                        android.os.SystemClock.elapsedRealtime() - eventsConnectedAtMs >= 30_000L
+                    ) {
+                        eventsRetryAttempt = 0
+                    }
+                    eventsConnectedAtMs = 0L
                     if (!transferBusy.get()) {
                         transferStatus.text = "Connection interrupted. Reconnecting to your PC…"
                     }
@@ -1475,6 +1482,7 @@ class MainActivity : AppCompatActivity() {
         eventsActive = false
         eventsGeneration += 1
         eventsRetryAttempt = 0
+        eventsConnectedAtMs = 0L
         eventsRetryRunnable?.let(mainHandler::removeCallbacks)
         eventsRetryRunnable = null
         eventsSocket?.close(1000, "Activity stopped")
