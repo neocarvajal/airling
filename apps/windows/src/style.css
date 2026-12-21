@@ -1931,3 +1931,54 @@ footer { padding-top: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .host-arrival-banner.is-receiving .host-arrival-file { animation: none; }
 }
+
+
+/* A received file remains pinned until the user views or downloads it. */
+.host-arrival-banner .host-arrival-details { flex: 1; min-width: 0; }
+.host-arrival-actions { display: flex; gap: 9px; margin-top: 10px; }
+.host-arrival-actions .download-transfer { min-width: 82px; }
+.host-arrival-actions .download-transfer.primary {
+  border-color: color-mix(in srgb, var(--file-accent, #55e6df) 65%, transparent);
+  color: #fff;
+  background: color-mix(in srgb, var(--file-accent, #217346) 38%, #14213a);
+}
+.host-arrival-banner.is-dismissing {
+  pointer-events: none;
+  animation: airling-arrival-dismiss 420ms cubic-bezier(.4,0,.8,.3) both;
+}
+.host-arrival-banner.is-dismissing .host-arrival-file {
+  animation: airling-file-dismiss 420ms ease-in both;
+}
+@keyframes airling-arrival-dismiss {
+  to { opacity: 0; transform: translateY(-12px) scale(.86); filter: blur(4px); max-height: 0; margin-top: 0; padding-top: 0; padding-bottom: 0; }
+}
+@keyframes airling-file-dismiss {
+  to { opacity: 0; transform: translateY(-10px) scale(.45) rotate(10deg); }
+}
+
+/* Files & Activity has one scrolling region: the received-files list. */
+.history-window { min-height: 300px; }
+.history-window .activity-toolbar { flex: 0 0 auto; padding-bottom: 12px; }
+.history-window .received-files-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.history-window .received-files-list .transfer-list { margin-bottom: 8px; }
+.history-window .received-files-list .transfer-file-icon {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-color: color-mix(in srgb, var(--file-accent, #16a6a1) 55%, transparent);
+  color: #fff;
+  background: color-mix(in srgb, var(--file-accent, #16a6a1) 24%, #17243a);
+  font-size: 11px;
+  font-weight: 850;
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-arrival-banner.is-dismissing,
+  .host-arrival-banner.is-dismissing .host-arrival-file { animation: none; }
+}
