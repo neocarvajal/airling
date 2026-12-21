@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 
 interface DiscoveredServer {
   serviceName: string;
@@ -99,6 +100,8 @@ export default function App() {
   const [gestureStatus, setGestureStatus] = useState("Waiting for camera…");
   const [gestureProgress, setGestureProgress] = useState(0);
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
+  const cameraOverlayRef = useRef<HTMLCanvasElement | null>(null);
+  const [fileDropActive, setFileDropActive] = useState(false);
   const [creatingHostPairing, setCreatingHostPairing] = useState(false);
   const [updatingHostSettings, setUpdatingHostSettings] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -113,6 +116,37 @@ export default function App() {
     let unlisten: UnlistenFn | undefined;
     void listen<TransferProgress>("airling-transfer-progress", ({ payload }) => {
       setTransferProgress(payload);
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    }).catch((cause) => {
+      if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    void getCurrentWebview().onDragDropEvent((event) => {
+      if (disposed) return;
+      if (event.payload.type === "enter" || event.payload.type === "over") {
+        setFileDropActive(true);
+      } else if (event.payload.type === "leave") {
+        setFileDropActive(false);
+      } else if (event.payload.type === "drop") {
+        setFileDropActive(false);
+        const paths = event.payload.paths;
+        if (!paths.length) return;
+        if (paths.length > 1) {
+          setNotice("For now, drop one file at a time. The first file was added to the send tray.");
+        }
+        void queueHostFile(paths[0]);
+      }
     }).then((stop) => {
       if (disposed) stop();
       else unlisten = stop;
@@ -397,6 +431,22 @@ export default function App() {
     }
   }
 
+  async function queueHostFile(path: string) {
+    if (!isTauri() || launchingHostTransfer) return;
+    setError("");
+    try {
+      const selected = await invoke<HostFileSelection>("queue_host_file", { path });
+      setPendingHostFile(selected);
+      setSwipeStart(null);
+      setSwipeDistance(0);
+      setGestureProgress(0);
+      setGestureStatus("Show your hand, then move it from left to right");
+      setNotice("File ready. Slide to send or use Catch & Drop.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
   async function chooseHostFile() {
     if (!isTauri() || launchingHostTransfer) return;
     setError("");
@@ -408,7 +458,7 @@ export default function App() {
         setSwipeStart(null);
         setSwipeDistance(0);
         setGestureProgress(0);
-        setNotice("File selected. Air gesture is ready: make a fist, move diagonally toward Android, then open your hand.");
+        setNotice("File ready. Slide to send or move your hand from left to right.");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -436,8 +486,8 @@ export default function App() {
   }
 
 
-  // Catch & Drop is a core send interaction: selecting a file starts the camera
-  // and local hand tracking automatically. The camera is released on send/cancel.
+  // Catch & Drop tracks the palm continuously. No fist or release pose is required:
+  // a deliberate left-to-right hand movement sends the queued file.
   useEffect(() => {
     if (!pendingHostFile || launchingHostTransfer || !isTauri()) return;
     let cancelled = false;
@@ -445,9 +495,10 @@ export default function App() {
     let stream: MediaStream | null = null;
     let landmarker: import("@mediapipe/tasks-vision").HandLandmarker | null = null;
     let lastVideoTime = -1;
-    let phase: "search" | "holding" | "throw" = "search";
     let origin: { x: number; y: number } | null = null;
+    let smoothed: { x: number; y: number } | null = null;
     let sent = false;
+    let lastSeenAt = 0;
 
     async function startHandTracking() {
       try {
@@ -461,7 +512,8 @@ export default function App() {
         });
         if (cancelled) { stream.getTracks().forEach((track) => track.stop()); return; }
         const video = cameraVideoRef.current;
-        if (!video) throw new Error("Camera preview is not available.");
+        const canvas = cameraOverlayRef.current;
+        if (!video || !canvas) throw new Error("Camera preview is not available.");
         video.srcObject = stream;
         await video.play();
 
@@ -479,62 +531,102 @@ export default function App() {
           numHands: 1,
         });
         if (cancelled) return;
-        setGestureStatus("Show your hand to Airling");
+        setGestureStatus("Show your hand, then move it left to right");
 
+        const connections = [
+          [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+          [5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],
+          [13,17],[17,18],[18,19],[19,20],[0,17],
+        ];
         const detect = () => {
-          if (cancelled || !landmarker || !video || video.readyState < 2) return;
+          if (cancelled || !landmarker || !video || video.readyState < 2) {
+            if (!cancelled) animationFrame = requestAnimationFrame(detect);
+            return;
+          }
           if (video.currentTime !== lastVideoTime) {
             lastVideoTime = video.currentTime;
             const result = landmarker.detectForVideo(video, performance.now());
             const hand = result.landmarks?.[0];
-            if (hand?.length) {
-              const wrist = hand[0];
-              const middleBase = hand[9];
-              const palm = Math.max(0.001, Math.hypot(middleBase.x - wrist.x, middleBase.y - wrist.y));
-              const tips = [8, 12, 16, 20];
-              const averageTipDistance = tips.reduce((sum, index) => {
-                return sum + Math.hypot(hand[index].x - wrist.x, hand[index].y - wrist.y) / palm;
-              }, 0) / tips.length;
-              const closed = averageTipDistance < 1.55;
-              const open = averageTipDistance > 1.9;
-              const point = { x: 1 - wrist.x, y: wrist.y };
-
-              if (phase === "search" && closed) {
-                phase = "holding";
-                origin = point;
-                setGestureProgress(0);
-                setGestureStatus("File caught — move diagonally toward Android");
-              } else if (phase === "holding" && origin) {
-                const dx = point.x - origin.x;
-                const dy = origin.y - point.y;
-                const progress = Math.max(0, Math.min(1, Math.min(dx / 0.28, dy / 0.24)));
-                setGestureProgress(progress);
-                if (dx > 0.28 && dy > 0.24) {
-                  phase = "throw";
-                  setGestureStatus("Release your hand to send");
-                }
-              } else if (phase === "throw" && open && !sent) {
-                sent = true;
-                setGestureStatus("Sending to Android…");
-                setLaunchingHostTransfer(true);
-                setTransferProgress(null);
-                setError("");
-                setNotice("");
-                void invoke<string>("launch_host_transfer")
-                  .then(async (message) => {
-                    setNotice(message);
-                    setPendingHostFile(null);
-                    setGestureProgress(0);
-                    await refreshTransfers();
-                  })
-                  .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)))
-                  .finally(() => {
-                    setLaunchingHostTransfer(false);
-                    setTransferProgress(null);
-                  });
+            const context = canvas.getContext("2d");
+            if (context) {
+              const width = video.videoWidth || 640;
+              const height = video.videoHeight || 480;
+              if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
               }
-            } else if (phase === "search") {
-              setGestureStatus("Show your hand to Airling");
+              context.clearRect(0, 0, width, height);
+              if (hand?.length) {
+                context.lineWidth = Math.max(2, width / 320);
+                context.strokeStyle = "rgba(168, 240, 208, .88)";
+                context.fillStyle = "#d4ffe9";
+                context.shadowColor = "#70d6a1";
+                context.shadowBlur = 8;
+                for (const [from, to] of connections) {
+                  context.beginPath();
+                  context.moveTo(hand[from].x * width, hand[from].y * height);
+                  context.lineTo(hand[to].x * width, hand[to].y * height);
+                  context.stroke();
+                }
+                for (const point of hand) {
+                  context.beginPath();
+                  context.arc(point.x * width, point.y * height, Math.max(3, width / 150), 0, Math.PI * 2);
+                  context.fill();
+                }
+                context.shadowBlur = 0;
+              }
+            }
+
+            if (hand?.length) {
+              lastSeenAt = performance.now();
+              const palmIndices = [0, 5, 9, 13, 17];
+              const point = palmIndices.reduce((center, index) => ({
+                x: center.x + (1 - hand[index].x) / palmIndices.length,
+                y: center.y + hand[index].y / palmIndices.length,
+              }), { x: 0, y: 0 });
+              smoothed = smoothed
+                ? { x: smoothed.x * 0.68 + point.x * 0.32, y: smoothed.y * 0.68 + point.y * 0.32 }
+                : point;
+              if (!origin) {
+                origin = smoothed;
+                setGestureProgress(0);
+                setGestureStatus("Hand detected · move right to send");
+              } else {
+                const dx = smoothed.x - origin.x;
+                const dy = smoothed.y - origin.y;
+                const progress = Math.max(0, Math.min(1, dx / 0.26));
+                setGestureProgress(progress);
+                if (Math.abs(dy) > 0.24 && dx < 0.26) {
+                  setGestureStatus("Keep the movement mostly horizontal");
+                } else if (dx > 0.26 && Math.abs(dy) <= 0.24 && !sent) {
+                  sent = true;
+                  setGestureStatus("Sending to Android…");
+                  setLaunchingHostTransfer(true);
+                  setTransferProgress(null);
+                  setError("");
+                  setNotice("");
+                  void invoke<string>("launch_host_transfer")
+                    .then(async (message) => {
+                      setNotice(message);
+                      setPendingHostFile(null);
+                      setGestureProgress(0);
+                      await refreshTransfers();
+                    })
+                    .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)))
+                    .finally(() => {
+                      setLaunchingHostTransfer(false);
+                      setTransferProgress(null);
+                    });
+                }
+              }
+            } else {
+              if (context) context.clearRect(0, 0, canvas.width, canvas.height);
+              if (performance.now() - lastSeenAt > 1200) {
+                origin = null;
+                smoothed = null;
+                setGestureProgress(0);
+                setGestureStatus("Show your hand, then move it left to right");
+              }
             }
           }
           if (!cancelled) animationFrame = requestAnimationFrame(detect);
@@ -543,7 +635,7 @@ export default function App() {
       } catch (cause) {
         if (!cancelled) {
           setGestureStatus("Air gesture unavailable");
-          setError("Air gesture could not start: " + (cause instanceof Error ? cause.message : String(cause)) + " Use the diagonal swipe area to send.");
+          setError("Air gesture could not start: " + (cause instanceof Error ? cause.message : String(cause)) + " Use the swipe bar to send.");
         }
       }
     }
@@ -555,6 +647,8 @@ export default function App() {
       landmarker?.close();
       stream?.getTracks().forEach((track) => track.stop());
       if (cameraVideoRef.current) cameraVideoRef.current.srcObject = null;
+      const context = cameraOverlayRef.current?.getContext("2d");
+      if (context && cameraOverlayRef.current) context.clearRect(0, 0, cameraOverlayRef.current.width, cameraOverlayRef.current.height);
     };
   }, [pendingHostFile, launchingHostTransfer]);
 
@@ -606,7 +700,7 @@ export default function App() {
   }
 
   return (
-    <main className="shell">
+    <main className={"shell " + (fileDropActive ? "file-drop-active" : "")}>
       <header className="topbar">
         <div className="wordmark"><span className="mark">A</span> airling</div>
         <span className={`status host-${hostServerStatus.status}`} title={hostServerStatus.message ?? "Airling local sharing status"}>
@@ -674,55 +768,54 @@ export default function App() {
               <div className="host-gesture-row">
                 <div className="host-camera-preview">
                   <video ref={cameraVideoRef} autoPlay muted playsInline />
-                  <span className="host-camera-live"><i /> CAMERA</span>
+                  <canvas ref={cameraOverlayRef} className="host-camera-overlay" aria-hidden="true" />
+                  <span className="host-camera-live"><i /> LIVE TRACKING</span>
                 </div>
                 <div className="host-gesture-copy">
                   <strong>Catch &amp; Drop</strong>
                   <small>{gestureStatus}</small>
                   <div className="host-gesture-meter"><span style={{ width: (gestureProgress * 100) + "%" }} /></div>
-                  <small>Close your fist to grab · move ↗ · open your hand to send</small>
+                  <small>No pose needed. Move your hand from left to right.</small>
                 </div>
               </div>
               <div
                 className={"host-swipe-target " + (swipeDistance > 0 ? "dragging" : "") + (launchingHostTransfer ? " sending" : "")}
                 role="group"
-                aria-label="Swipe selected file diagonally from the lower-left corner to the upper-right corner to send"
+                aria-label="Slide from left to right to send the selected file to Android"
                 onPointerDown={(event) => {
                   if (launchingHostTransfer) return;
                   const bounds = event.currentTarget.getBoundingClientRect();
                   const x = event.clientX - bounds.left;
-                  const y = event.clientY - bounds.top;
-                  if (x > bounds.width * 0.48 || y < bounds.height * 0.42) return;
+                  if (x > 76) return;
                   setSwipeStart({ x: event.clientX, y: event.clientY });
                   setSwipeDistance(0);
                   event.currentTarget.setPointerCapture(event.pointerId);
                 }}
                 onPointerMove={(event) => {
                   if (swipeStart !== null) {
+                    const bounds = event.currentTarget.getBoundingClientRect();
                     const dx = event.clientX - swipeStart.x;
-                    const dy = event.clientY - swipeStart.y;
-                    setSwipeDistance(Math.min(260, Math.hypot(dx, dy)));
+                    setSwipeDistance(Math.max(0, Math.min(1, dx / Math.max(1, bounds.width - 64))));
                   }
                 }}
                 onPointerUp={(event) => {
                   if (swipeStart !== null) {
+                    const bounds = event.currentTarget.getBoundingClientRect();
                     const dx = event.clientX - swipeStart.x;
                     const dy = event.clientY - swipeStart.y;
-                    if (dx >= 100 && dy <= -55) void launchHostTransfer();
+                    if (dx >= bounds.width * 0.68 && Math.abs(dy) <= 44) void launchHostTransfer();
                   }
                   setSwipeStart(null);
                   setSwipeDistance(0);
                 }}
                 onPointerCancel={() => { setSwipeStart(null); setSwipeDistance(0); }}
               >
-                <div className="host-swipe-corner host-swipe-start">START</div>
-                <div className="host-swipe-corner host-swipe-end">ANDROID</div>
-                <div className="host-swipe-diagonal">↗</div>
-                <div className="host-swipe-file" style={{ transform: swipeStart ? "translate(" + Math.min(150, Math.max(0, swipeDistance * 0.72)) + "px, -" + Math.min(75, swipeDistance * 0.36) + "px)" : "translate(0, 0)" }}>
-                  <span className="host-swipe-file-icon">↗</span>
-                  <span><strong>{pendingHostFile.fileName}</strong><small>{(pendingHostFile.size / 1024 / 1024).toFixed(2)} MB</small></span>
+                <div className="host-swipe-track">
+                  <div className="host-swipe-fill" style={{ width: (swipeDistance * 100) + "%" }} />
+                  <div className="host-swipe-handle" style={{ transform: "translateX(" + (swipeDistance * 280) + "px)" }}>→</div>
+                  <span>{launchingHostTransfer ? "Sending and verifying…" : "Slide to send"}</span>
                 </div>
-                <small className="host-swipe-hint">{launchingHostTransfer ? "Sending and verifying…" : "Swipe from bottom-left to top-right to send"}</small>
+                <span className="host-swipe-destination">ANDROID</span>
               </div>
             </>
           )}
