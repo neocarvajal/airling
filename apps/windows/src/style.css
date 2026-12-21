@@ -5,6 +5,11 @@
 .hero-actions .scan { flex: 0 0 auto; white-space: nowrap; }
 .hero-feedback { grid-column: 1 / -1; min-width: 0; }
 .hero-feedback .error, .hero-feedback .notice { margin: 0; overflow-wrap: anywhere; }
+.app-feedback-slot { min-height: 0; margin: -34px 0 24px; padding: 0; }
+.app-feedback-slot:empty { display: none; }
+.app-feedback-slot .error, .app-feedback-slot .notice { margin: 0; padding: 10px 13px; border: 1px solid #2c4166; border-radius: 9px; background: #141d33; overflow-wrap: anywhere; }
+.app-feedback-slot .notice { color: #75eee3; }
+.app-feedback-slot .error { color: #ff9b9b; border-color: #71404b; background: #281923; }
 @media (max-width: 560px) {
   .hero { grid-template-columns: minmax(0, 1fr); align-items: start; }
   .hero-actions { justify-content: flex-start; }
@@ -176,6 +181,12 @@ footer { margin-top: auto; padding-top: 26px; color: #7787a5; font-size: 9px; le
 
 
 .host-pairing-details { display: grid; gap: 12px; margin-top: 18px; padding: 16px; border: 1px solid #2c4166; border-radius: 10px; background: #141d33; }
+.host-pairing-details.is-closing { animation: airling-pairing-success-out .65s cubic-bezier(.2,.8,.2,1) forwards; pointer-events: none; }
+@keyframes airling-pairing-success-out {
+  0% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  38% { opacity: 1; transform: translateY(-8px) scale(1.025); filter: blur(0); }
+  100% { opacity: 0; transform: translateY(-22px) scale(.82); filter: blur(5px); }
+}
 .host-pairing .section-heading .connection-state { display: inline-flex; min-width: 0; height: auto; margin-left: auto; padding: 4px 9px; background: transparent; }
 .host-code-row, .host-certificate-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .host-code-row > div { display: grid; gap: 6px; }
