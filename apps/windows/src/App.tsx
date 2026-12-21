@@ -782,13 +782,18 @@ export default function App() {
     setError("");
     setNotice("");
     try {
-      const result = await invoke<string>("upload_transfer", {
+      const uploaded = await invoke<TransferMetadata | null>("upload_transfer", {
         server: selectedServer,
         token: sessionToken,
         certificatePem,
       });
-      setNotice(result);
-      if (!result.startsWith("Upload cancelled")) await refreshTransfers();
+      if (uploaded) {
+        setNotice(`Uploaded and verified ${uploaded.fileName}.`);
+        await recordActivity("sent_to_device", uploaded.fileName, uploaded.size, uploaded.id);
+        await refreshTransfers();
+      } else {
+        setNotice("Upload cancelled.");
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
