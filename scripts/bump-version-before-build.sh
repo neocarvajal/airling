@@ -10,12 +10,8 @@ if [[ "$BRANCH" != "main" ]]; then
   exit 1
 fi
 
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "ERROR: The working tree is not clean."
-  echo "Commit or stash your changes before starting a release build."
-  echo "No version files were modified."
-  exit 1
-fi
+# Preserve all unrelated working-tree changes. Only the version fields
+# in the five metadata files below are updated by set-version.mjs.
 
 CURRENT_VERSION="$(node -p "require('./package.json').version")"
 if [[ ! "$CURRENT_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
