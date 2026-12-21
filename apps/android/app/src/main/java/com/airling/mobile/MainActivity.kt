@@ -14,6 +14,11 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.os.Looper
+import android.os.SystemClock
+import android.graphics.Color
+import android.widget.FrameLayout
+import android.view.Gravity
+import android.view.WindowManager
 import android.content.pm.PackageManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -41,6 +46,11 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.vision.core.RunningMode
+import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
+import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
@@ -91,6 +101,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var manualPairButton: Button
     private lateinit var manualPairingPanel: View
     private lateinit var cameraExecutor: ExecutorService
+    private lateinit var gestureExecutor: ExecutorService
+    @Volatile private var gestureLandmarker: HandLandmarker? = null
+    @Volatile private var gestureDialog: android.app.Dialog? = null
+    @Volatile private var gesturePreview: PreviewView? = null
+    @Volatile private var gestureStatusLabel: TextView? = null
+    @Volatile private var gestureProgressView: View? = null
+    @Volatile private var gestureStarted = false
+    @Volatile private var gestureCaptured = false
+    @Volatile private var gestureSending = false
+    @Volatile private var gestureArmedAt = 0L
+    @Volatile private var gestureDepthStartedAt = 0L
+    @Volatile private var gestureBaselinePalm = 0f
     private lateinit var networkExecutor: ExecutorService
     private lateinit var scanner: BarcodeScanner
     private lateinit var nsdManager: NsdManager
@@ -136,15 +158,9 @@ class MainActivity : AppCompatActivity() {
     private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             pendingUploadUri = uri
-            gestureLaunchView.visibility = View.VISIBLE
-            transferStatus.text = "File ready. Swipe up or tap the send panel to send it to your PC."
-            gestureLaunchView.post {
-                rootScrollView.requestChildRectangleOnScreen(
-                    gestureLaunchView,
-                    android.graphics.Rect(0, 0, gestureLaunchView.width, gestureLaunchView.height),
-                    true
-                )
-            }
+            gestureLaunchView.visibility = View.GONE
+            transferStatus.text = "File attached: ${selectedFileName(uri)}. Air Grab is starting…"
+            showGestureSendDialog(uri)
         }
     }
     private val downloadPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -154,8 +170,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startCamera()
-        else showStatus("Camera access is required to scan an Airling pairing QR.")
+        if (granted) {
+            if (gestureStarted && pendingUploadUri != null) startGestureCamera() else startCamera()
+        } else {
+            if (gestureStarted) gestureStatusLabel?.text = "Camera permission is required for gesture sending."
+            else showStatus("Camera access is required to scan an Airling pairing QR.")
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -203,8 +223,8 @@ class MainActivity : AppCompatActivity() {
             gestureLaunchView.visibility = View.GONE
             if (uri != null) uploadSelectedFile(uri)
         }
-        gestureLaunchView.onLaunch = sendPendingUpload
-        gestureLaunchView.setOnClickListener { sendPendingUpload() }
+        gestureLaunchView.onLaunch = null
+        gestureLaunchView.setOnClickListener(null)
         transferPanel.visibility = View.GONE
         findViewById<Button>(R.id.uploadButton).setOnClickListener { uploadPicker.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
@@ -223,6 +243,7 @@ class MainActivity : AppCompatActivity() {
         }
         nsdManager = getSystemService(Context.NSD_SERVICE) as NsdManager
         cameraExecutor = Executors.newSingleThreadExecutor()
+        gestureExecutor = Executors.newSingleThreadExecutor()
         networkExecutor = Executors.newSingleThreadExecutor()
         networkExecutor.execute { cleanupExpiredPreviews() }
         val options = BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
@@ -1856,7 +1877,9 @@ class MainActivity : AppCompatActivity() {
         stopServiceDiscovery()
         stopEventStream()
         transferClient = null
+        stopGestureCamera()
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
+        if (::gestureExecutor.isInitialized) gestureExecutor.shutdown()
         if (::networkExecutor.isInitialized) networkExecutor.shutdown()
         if (::scanner.isInitialized) scanner.close()
         super.onDestroy()
