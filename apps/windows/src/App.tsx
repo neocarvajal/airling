@@ -748,6 +748,16 @@ export default function App() {
 
   return (
     <main className={"shell " + (fileDropActive ? "file-drop-active" : "")}>
+      {fileDropActive && (
+        <div className="file-drop-overlay" aria-live="polite" aria-label="File drop zone active">
+          <div className="file-drop-card">
+            <span className="file-drop-orbit" aria-hidden="true"><i /></span>
+            <div className="file-drop-document" aria-hidden="true"><span>＋</span></div>
+            <strong>Drop to add to Airling</strong>
+            <small>Your file will be ready to send to your paired phone.</small>
+          </div>
+        </div>
+      )}
       <header className="topbar">
         <div className="wordmark"><span className="mark">A</span> airling</div>
         <div className="topbar-actions">
