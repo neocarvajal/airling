@@ -3,7 +3,9 @@ package com.airling.mobile
 import android.Manifest
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.webkit.MimeTypeMap
 import android.os.Handler
 import android.os.Build
 import android.os.VibrationEffect
@@ -38,6 +40,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -904,13 +907,31 @@ class MainActivity : AppCompatActivity() {
                                 textSize = 12f
                                 setTextColor(android.graphics.Color.rgb(145, 163, 154))
                             }
+                            val actions = LinearLayout(this).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                setPadding(0, 8, 0, 0)
+                            }
+                            val open = Button(this).apply {
+                                text = "Open"
+                                isAllCaps = false
+                                layoutParams = LinearLayout.LayoutParams(0, 48.dp(), 1f).apply {
+                                    marginEnd = 6.dp()
+                                }
+                                setOnClickListener { openReceivedTransfer(transfer) }
+                            }
                             val download = Button(this).apply {
                                 text = "Save to this phone"
+                                isAllCaps = false
+                                layoutParams = LinearLayout.LayoutParams(0, 48.dp(), 1f).apply {
+                                    marginStart = 6.dp()
+                                }
                                 setOnClickListener { pendingDownload = transfer; downloadPicker.launch(transfer.fileName) }
                             }
+                            actions.addView(open)
+                            actions.addView(download)
                             row.addView(title)
                             row.addView(detail)
-                            row.addView(download)
+                            row.addView(actions)
                             transferList.addView(row)
                             if (justArrived) {
                                 row.alpha = 0f
@@ -968,6 +989,63 @@ class MainActivity : AppCompatActivity() {
         receiveAnimationPanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
     }
 
+    private fun openReceivedTransfer(transfer: AirlingTransfer) {
+        val client = transferClient ?: run {
+            transferStatus.text = "Reconnect to your PC before opening this file."
+            return
+        }
+        showIncomingFileBounce(transfer.fileName, "Preparing secure preview…")
+        transferStatus.text = "Downloading ${transfer.fileName} for preview…"
+        networkExecutor.execute {
+            val temporary = java.io.File(cacheDir, "airling-${transfer.id}.part")
+            try {
+                client.download(transfer, temporary) { received, total ->
+                    runOnUiThread {
+                        val progress = if (total > 0) (received * 100 / total).toInt() else 0
+                        receiveAnimationLabel.text = "${transfer.fileName} · ${progress}%"
+                        transferStatus.text = "Preparing preview · ${formatBytes(received)} / ${formatBytes(total)}"
+                    }
+                }
+                val previewDirectory = java.io.File(cacheDir, "previews")
+                if (!previewDirectory.exists() && !previewDirectory.mkdirs()) {
+                    throw IllegalStateException("Airling could not prepare its private preview storage.")
+                }
+                val extension = transfer.fileName.substringAfterLast('.', "")
+                    .lowercase().filter { it.isLetterOrDigit() }.take(10)
+                val previewName = if (extension.isNotEmpty()) "${transfer.id}.$extension" else transfer.id
+                val previewFile = java.io.File(previewDirectory, previewName)
+                temporary.copyTo(previewFile, overwrite = true)
+                temporary.delete()
+                val contentUri = FileProvider.getUriForFile(
+                    this,
+                    "${applicationContext.packageName}.fileprovider",
+                    previewFile
+                )
+                val mimeType = MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(extension) ?: "application/octet-stream"
+                runOnUiThread {
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(contentUri, mimeType)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    if (intent.resolveActivity(packageManager) == null) {
+                        transferStatus.text = "No app can open this file type. Use Save to this phone to choose another app or location."
+                        showIncomingFileBounce(transfer.fileName, "Ready to save")
+                    } else {
+                        startActivity(intent)
+                        transferStatus.text = "Opened ${transfer.fileName}. A private preview copy is kept temporarily by Airling."
+                        showIncomingFileBounce(transfer.fileName, "Ready to view ✓")
+                    }
+                }
+            } catch (error: Exception) {
+                temporary.delete()
+                runOnUiThread {
+                    transferStatus.text = error.message ?: "Could not open the received file."
+                    showIncomingFileBounce(transfer.fileName, "Preview unavailable")
+                }
+            }
+        }
+    }
     private fun saveDownloadedFile(uri: Uri, transfer: AirlingTransfer) {
         val client = transferClient ?: return
         showIncomingFileBounce(transfer.fileName, "Starting secure download…")
@@ -1063,6 +1141,8 @@ class MainActivity : AppCompatActivity() {
         eventsSocket?.close(1000, "Activity stopped")
         eventsSocket = null
     }
+
+    private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
 
     private fun formatBytes(bytes: Long): String = when {
         bytes < 1024 -> "$bytes B"
