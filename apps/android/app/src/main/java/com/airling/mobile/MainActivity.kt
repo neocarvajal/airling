@@ -1161,7 +1161,7 @@ class MainActivity : AppCompatActivity() {
 
         val search = EditText(this).apply {
             hint = "Search files or actions"
-            singleLine = true
+            setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
         }
@@ -1394,12 +1394,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun selectedFileName(uri: Uri): String {
         return try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (index >= 0) cursor.getString(index)?.takeIf { it.isNotBlank() }
-                } else null
-            } ?: "Selected file"
+            val cursor = contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            ) ?: return "Selected file"
+
+            cursor.use { result ->
+                val index = result.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (result.moveToFirst() && index >= 0) {
+                    result.getString(index)?.takeIf(String::isNotBlank) ?: "Selected file"
+                } else {
+                    "Selected file"
+                }
+            }
         } catch (_: Exception) {
             "Selected file"
         }
