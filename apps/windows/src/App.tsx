@@ -800,7 +800,7 @@ export default function App() {
           <div className="host-send-heading">
             <div>
               <strong>Send to this Android</strong>
-              <small>Choose a file, then swipe it toward the phone to launch the transfer.</small>
+              <small>Choose a file or drop it into this window. Slide to send or use hand tracking.</small>
             </div>
             <Button className="select-device" color="jade" variant="soft" size="2" onClick={chooseHostFile} disabled={launchingHostTransfer}>
               {pendingHostFile ? "Choose another file" : "Choose file"}
