@@ -1298,15 +1298,30 @@ class MainActivity : AppCompatActivity() {
             return
         }
         uploadInProgress = true
+        client.beginUploadPreparation()
         val fileName = selectedFileName(uri)
         transferStatus.text = "Preparing $fileName…"
+        transferProgressBar.progress = 0
+        transferProgressBar.visibility = View.VISIBLE
+        transferProgressDetails.text = "Preparing file · calculating integrity checksum"
+        transferProgressDetails.visibility = View.VISIBLE
+        cancelTransferButton.text = "Cancel"
+        cancelTransferButton.isEnabled = true
+        cancelTransferButton.visibility = View.VISIBLE
         networkExecutor.execute {
             try {
-                val progressSample = TransferRateSample()
-                val uploaded = client.upload(this, uri) { sent, total ->
-                    updateTransferProgress(fileName, "Sending", sent, total, progressSample)
-                    // UI updates are throttled by updateTransferProgress.
-                }
+                val preparationSample = TransferRateSample()
+                val transferSample = TransferRateSample()
+                val uploaded = client.upload(
+                    this,
+                    uri,
+                    { prepared, total ->
+                        updateTransferProgress(fileName, "Preparing", prepared, total, preparationSample)
+                    },
+                    { sent, total ->
+                        updateTransferProgress(fileName, "Sending", sent, total, transferSample)
+                    }
+                )
                 hideTransferProgress()
                 runOnUiThread {
                     uploadInProgress = false
