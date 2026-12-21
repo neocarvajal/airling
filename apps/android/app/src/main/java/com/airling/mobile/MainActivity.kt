@@ -1001,6 +1001,7 @@ class MainActivity : AppCompatActivity() {
                     transferPanel.visibility = View.VISIBLE
                     scanBusy.set(true)
                     receiveSwitch.isChecked = true
+                    updateScreenAwakeState()
                     refreshTransfers()
                     if (receivingEnabled) startEventStream()
                 }
