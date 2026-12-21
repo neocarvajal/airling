@@ -5,7 +5,7 @@ use std::{
     io::Write,
     path::PathBuf,
     process::{Child, Command, Stdio},
-    net::TcpStream,
+    net::{TcpStream, UdpSocket},
     sync::Mutex,
     thread,
     time::Duration,
@@ -45,6 +45,7 @@ pub struct HostPairingInfo {
     pub code: String,
     pub expires_in_seconds: u64,
     pub verification_code: String,
+    pub host_address: String,
     pub qr_svg: String,
 }
 
@@ -54,6 +55,7 @@ struct PairingQrPayload<'a> {
     kind: &'static str,
     protocol_version: &'static str,
     service_name: &'static str,
+    host_address: &'a str,
     port: u16,
     scheme: &'static str,
     http_path: &'static str,
@@ -82,6 +84,21 @@ fn served_host_certificate_der() -> Result<Vec<u8>, String> {
         .ok_or_else(|| "The local Airling server did not provide a TLS certificate.".to_string())?;
     certificate.to_der()
         .map_err(|_| "The served Airling TLS certificate could not be encoded.".to_string())
+}
+
+fn local_lan_ipv4() -> Result<String, String> {
+    // UDP connect selects the active outbound interface without sending a packet.
+    let socket = UdpSocket::bind("0.0.0.0:0")
+        .map_err(|_| "Could not inspect the local network address.".to_string())?;
+    socket.connect("8.8.8.8:80")
+        .map_err(|_| "Connect this PC to the same Wi-Fi or local network as your phone.".to_string())?;
+    let address = socket.local_addr()
+        .map_err(|_| "Could not determine this PC's local IP address.".to_string())?
+        .ip();
+    match address {
+        std::net::IpAddr::V4(ip) if !ip.is_loopback() && !ip.is_unspecified() => Ok(ip.to_string()),
+        _ => Err("Could not determine a usable local IPv4 address for this PC.".into()),
+    }
 }
 
 fn pairing_qr_svg(payload: &str) -> Result<String, String> {
@@ -138,7 +155,7 @@ pub async fn create_host_pairing() -> Result<HostPairingInfo, String> {
     if pairing.code.len() != 6
         || !pairing.code.bytes().all(|byte| byte.is_ascii_digit())
         || pairing.expires_in_seconds == 0
-        || pairing.expires_in_seconds > 120
+        || pairing.expires_in_seconds > 180
         || pairing.expires_at_unix_ms == 0
     {
         return Err("The local Airling server returned invalid pairing-code details.".into());
@@ -157,10 +174,12 @@ pub async fn create_host_pairing() -> Result<HostPairingInfo, String> {
 
     let expires_at_unix_ms = u128::from(pairing.expires_at_unix_ms);
 
+    let host_address = local_lan_ipv4()?;
     let qr_payload = PairingQrPayload {
         kind: "airling.pairing",
         protocol_version: "1",
         service_name: "Airling Windows",
+        host_address: &host_address,
         port: 4318,
         scheme: "https",
         http_path: "/api/transfers",
@@ -177,6 +196,7 @@ pub async fn create_host_pairing() -> Result<HostPairingInfo, String> {
         code: pairing.code,
         expires_in_seconds: pairing.expires_in_seconds,
         verification_code,
+        host_address,
         qr_svg,
     })
 }
