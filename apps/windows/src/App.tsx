@@ -119,6 +119,7 @@ export default function App() {
         if (!disposed) setHostServerStatus({
           status: "error",
           message: cause instanceof Error ? cause.message : String(cause),
+          discoverable: true,
         });
       });
     void listen<HostServerStatus>("airling-host-server-status", ({ payload }) => {
