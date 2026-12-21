@@ -25,7 +25,7 @@ The project combines a lightweight transfer service, native device discovery, se
 | Local server | Streaming upload/download, transfer metadata, SHA-256 verification, pairing, bearer-token authorization |
 | LAN discovery | mDNS advertisement by the server and native discovery in the Windows client |
 | Transport security | HTTPS/WSS on LAN bindings, persistent self-signed certificate provisioning, optional operator-supplied TLS certificate |
-| Windows desktop | Tauri 2 + React UI, device selection, certificate-backed pairing, authenticated transfer listing, embedded Node.js host runtime integration in progress |
+| Windows desktop | Tauri 2 + React UI, device discovery, embedded Node.js host runtime, host pairing-code generation, public certificate display, authenticated transfer listing |
 | Windows transfers | Native file dialogs, streaming upload/download, live byte-level progress, size and SHA-256 verification |
 | Live events | Authenticated WebSocket client, reconnect handling, live transfer-list updates |
 | Android client | Planned |
@@ -35,9 +35,9 @@ The Windows client keeps its pairing token in application memory; it is not pers
 
 ## How it works
 
-1. The host runs the Airling local server. The Windows desktop app is being integrated to manage a bundled server runtime automatically; the standalone Node.js server remains available for development and other hosts.
+1. The Windows desktop app starts and manages its bundled local server runtime; the standalone Node.js server remains available for development and other hosts.
 2. The server advertises its service on the LAN through mDNS.
-3. The host starts a short-lived pairing session and shares the pairing code and public TLS certificate with the client through a trusted channel.
+3. The host generates a short-lived pairing session and shares the one-time code and public TLS certificate with the client through a trusted channel. The Windows host panel exposes both and the certificate fingerprint.
 4. The Windows client discovers the host, validates the supplied certificate, and claims the one-time code over HTTPS.
 5. Once paired, the client can list, upload, and download files. Authenticated WebSocket events keep the transfer list up to date.
 
@@ -138,7 +138,7 @@ For a custom certificate, configure both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY
 ## Validation and known limitations
 
 - The server test suite, Windows frontend build, and native Windows Rust tests passed in [GitHub Actions run #16](https://github.com/neocarvajal/airling/actions/runs/50696400869). This validates the automated checks, not a live Windows-to-host or Windows-to-Android transfer.
-- The embedded Windows host runtime and process lifecycle are being integrated; the in-app pairing-code and certificate-sharing workflow still needs to be completed and validated.
+- The Windows host runtime and in-app pairing-code/certificate panel are implemented; full live network validation still requires a Windows host and a second physical device.
 - Live Windows-to-host transfer validation is not yet complete.
 - Android discovery, pairing, and transfer support are not implemented yet.
 - Gesture recognition, synchronized animations, and haptic feedback are planned.
