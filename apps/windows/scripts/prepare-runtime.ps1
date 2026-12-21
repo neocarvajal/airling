@@ -97,7 +97,7 @@ try {
         Remove-Item -Path $stagedServerRoot -Recurse -Force
     }
     New-Item -ItemType Directory -Path (Join-Path $stagedServerRoot "src") -Force | Out-Null
-    Copy-Item -Path (Join-Path $serverCacheRoot "package.json") -Destination $stagedServerRoot
+    Copy-Item -Path $serverPackageJson -Destination $stagedServerRoot
     Copy-Item -Path (Join-Path $serverCacheRoot "src\server.mjs") -Destination (Join-Path $stagedServerRoot "src\server.mjs")
     Copy-Item -Path (Join-Path $serverCacheRoot "node_modules") -Destination $stagedServerRoot -Recurse
     Copy-Item -Path $cachedNodeExe -Destination (Join-Path $resourcesRoot "node.exe") -Force
