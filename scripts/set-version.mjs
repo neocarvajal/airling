@@ -38,7 +38,7 @@ if (updatedGradle === gradle) {
   throw new Error(`Could not find versionName in ${gradlePath}`);
 }
 
-const withVersionCode = updatedGradle.replace(/(versionCode\\s*=\\s*)\\d+/, `$1${androidVersionCode}`);
+const withVersionCode = updatedGradle.replace(/(versionCode\s*=\\s*)\\d+/, `$1${androidVersionCode}`);
 if (withVersionCode === updatedGradle) {
   throw new Error(`Could not find versionCode in ${gradlePath}`);
 }
