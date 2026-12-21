@@ -16,7 +16,6 @@ interface DiscoveredServer {
 }
 
 type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
-type ActivityFilter = "all" | "received" | "shared";
 
 let eventConnectionSequence = 0;
 let hostEventConnectionSequence = 0;
@@ -143,9 +142,7 @@ function fileTypeTone(fileName: string): string {
 
 export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [activitySearch, setActivitySearch] = useState("");
-  const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
   const [pairingCode, setPairingCode] = useState("");
@@ -574,53 +571,22 @@ export default function App() {
 
   function openTransferCenter() {
     setHistoryOpen(true);
-    setActivityFilter("all");
     setActivitySearch("");
     void refreshHostTransfers();
     void refreshTransfers();
-    void refreshActivity();
-  }
-
-  async function refreshActivity() {
-    if (!isTauri()) return;
-    try {
-      const entries = await invoke<ActivityEntry[]>("list_activity");
-      setActivityEntries(entries);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    }
   }
 
   async function recordActivity(action: ActivityEntry["action"], fileName: string, size: number, transferId?: string) {
     if (!isTauri()) return;
     try {
       await invoke("record_activity", { action, fileName, size, transferId: transferId ?? null });
-      await refreshActivity();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
   }
 
-  const activityActionLabel: Record<ActivityEntry["action"], string> = {
-    received_on_pc: "Received on this PC",
-    downloaded_to_pc: "Downloaded to this PC",
-    saved_to_pc: "Saved to this PC",
-    sent_to_device: "Sent to device",
-  };
-
   const normalizedActivitySearch = activitySearch.trim().toLocaleLowerCase();
-  const filteredActivityEntries = activityEntries.filter((entry) => {
-    const searchableText = `${entry.fileName} ${activityActionLabel[entry.action]}`.toLocaleLowerCase();
-    const matchesSearch = searchableText.includes(normalizedActivitySearch);
-    const matchesDirection = activityFilter === "all"
-      || (activityFilter === "received" && entry.action !== "sent_to_device")
-      || (activityFilter === "shared" && entry.action === "sent_to_device");
-    return matchesSearch && matchesDirection;
-  });
   const filteredHostTransfers = hostTransfers.filter((transfer) =>
-    transfer.fileName.toLocaleLowerCase().includes(normalizedActivitySearch),
-  );
-  const filteredPeerTransfers = transfers.filter((transfer) =>
     transfer.fileName.toLocaleLowerCase().includes(normalizedActivitySearch),
   );
 
