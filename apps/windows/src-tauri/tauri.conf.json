@@ -32,6 +32,7 @@
       "resources/airling-server/": "airling-server/"
     },
     "icon": [
+      "icons/icon.ico",
       "icons/icon.png"
     ],
     "windows": {
