@@ -559,3 +559,111 @@ footer { padding-top: 12px; }
   .host-camera-preview { height: 82px; }
   .host-swipe-file { width: 62%; }
 }
+
+
+/* Direct manipulation: visible hand landmarks and a compact horizontal send rail. */
+.shell.file-drop-active::before {
+  content: "DROP TO ADD TO SEND QUEUE";
+  position: fixed;
+  z-index: 20;
+  inset: 12px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed #a8f0d0;
+  border-radius: 18px;
+  color: #d9ffea;
+  background: rgba(9, 22, 16, .88);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+.host-camera-preview { isolation: isolate; }
+.host-camera-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+.host-camera-live { z-index: 2; }
+.host-swipe-target {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  padding: 8px 10px;
+  border: 1px solid #344a40;
+  border-radius: 13px;
+  background: #101b16;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.host-swipe-target.dragging { border-color: #83d9ae; background: #14271d; }
+.host-swipe-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  height: 46px;
+  padding: 0 58px;
+  overflow: hidden;
+  border: 1px solid #31483b;
+  border-radius: 999px;
+  background: #18271f;
+}
+.host-swipe-track > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #9bb9a7;
+  font-size: 11px;
+  font-weight: 650;
+  pointer-events: none;
+}
+.host-swipe-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(79, 164, 116, .18), rgba(128, 220, 169, .28));
+  pointer-events: none;
+}
+.host-swipe-handle {
+  position: absolute;
+  z-index: 1;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #a8f0d0;
+  border-radius: 50%;
+  color: #102019;
+  background: #a8f0d0;
+  box-shadow: 0 3px 12px #0005;
+  font-size: 22px;
+  font-weight: 700;
+  transition: box-shadow .15s ease;
+  pointer-events: none;
+}
+.host-swipe-target.dragging .host-swipe-handle { box-shadow: 0 0 0 5px #a8f0d022, 0 3px 16px #0007; }
+.host-swipe-destination {
+  flex: 0 0 auto;
+  color: #91b5a2;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.host-swipe-corner, .host-swipe-diagonal, .host-swipe-arrow, .host-swipe-phone { display: none !important; }
+.host-gesture-row { grid-template-columns: 150px minmax(0, 1fr); }
+.host-camera-preview { height: 104px; border-radius: 12px; }
+@media (max-width: 520px) {
+  .host-gesture-row { grid-template-columns: 112px minmax(0, 1fr); }
+  .host-camera-preview { height: 88px; }
+  .host-swipe-track { padding: 0 46px; }
+  .host-swipe-destination { font-size: 8px; }
+}
