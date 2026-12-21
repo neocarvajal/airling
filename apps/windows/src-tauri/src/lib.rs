@@ -633,7 +633,8 @@ async fn launch_host_transfer(
 ) -> Result<String, String> {
     let path = state.0.lock()
         .map_err(|_| "Could not access the pending transfer.".to_string())?
-        .take()
+        .as_ref()
+        .cloned()
         .ok_or_else(|| "Choose a file before launching the transfer.".to_string())?;
 
     // Pair locally through the host-only loopback endpoint. Certificate validation is
@@ -659,7 +660,9 @@ async fn launch_host_transfer(
     if session.token.is_empty() || session.token_type != "Bearer" {
         return Err("The local Airling service returned an invalid upload token.".into());
     }
-    upload_selected_file_to_host(app, path, session.token, pairing.certificate_pem).await
+    let result = upload_selected_file_to_host(app, path, session.token, pairing.certificate_pem).await?;
+    *state.0.lock().map_err(|_| "Could not access the pending transfer.".to_string())? = None;
+    Ok(result)
 }
 
 #[derive(Default)]
