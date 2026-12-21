@@ -201,29 +201,6 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
                 }) {
                     discovered.push(server);
                 }
-                continue;
-
-                    .get_fullname()
-                    .strip_suffix(SERVICE_TYPE)
-                    .unwrap_or(info.get_fullname())
-                    .to_string();
-
-                let server = DiscoveredServer {
-                    service_name,
-                    host: info.get_hostname().trim_end_matches('.').to_string(),
-                    addresses,
-                    port: info.get_port(),
-                    protocol_version: version.unwrap_or_default().to_string(),
-                    http_path: http_path.unwrap_or_default().to_string(),
-                    events_path: events_path.unwrap_or_default().to_string(),
-                    scheme: scheme.to_string(),
-                };
-
-                if !discovered.iter().any(|existing: &DiscoveredServer| {
-                    existing.service_name == server.service_name
-                }) {
-                    discovered.push(server);
-                }
             }
             Ok(_) => {}
             Err(mdns_sd::RecvTimeoutError::Timeout) => break,
@@ -704,7 +681,7 @@ async fn launch_host_transfer(
     // Pair locally through the host-only loopback endpoint. Certificate validation is
     // bypassed only for this fixed local claim request; the subsequent upload trusts
     // the app-owned certificate explicitly.
-    let pairing = host_server::create_host_pairing(app.clone()).await?;
+    let pairing = host_server::create_host_pairing().await?;
     let local_client = Client::builder()
         .danger_accept_invalid_certs(true)
         .timeout(Duration::from_secs(8))
