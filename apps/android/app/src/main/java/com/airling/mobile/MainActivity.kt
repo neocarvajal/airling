@@ -114,6 +114,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var gestureCaptured = false
     @Volatile private var gestureSending = false
     @Volatile private var gestureArmedAt = 0L
+    @Volatile private var gestureFistStartedAt = 0L
     @Volatile private var gestureDepthStartedAt = 0L
     @Volatile private var gestureBaselinePalm = 0f
     private lateinit var networkExecutor: ExecutorService
@@ -1779,6 +1780,7 @@ class MainActivity : AppCompatActivity() {
         gestureCaptured = false
         gestureSending = false
         gestureArmedAt = 0L
+        gestureFistStartedAt = 0L
         gestureDepthStartedAt = 0L
         gestureBaselinePalm = 0f
 
@@ -1814,6 +1816,31 @@ class MainActivity : AppCompatActivity() {
                 cornerRadius = dp(18).toFloat()
             }
             elevation = dp(10).toFloat()
+        }
+        val fileGlow = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.argb(34, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(2), Color.argb(210, Color.red(accent), Color.green(accent), Color.blue(accent)))
+            }
+            alpha = .55f
+            scaleX = .92f
+            scaleY = .92f
+        }
+        val badgeContainer = FrameLayout(this).apply {
+            addView(fileGlow, FrameLayout.LayoutParams(-1, -1))
+            addView(fileBadge, FrameLayout.LayoutParams(dp(104), dp(94), Gravity.CENTER))
+        }
+        val glowAnimator = ValueAnimator.ofFloat(.45f, 1f).apply {
+            duration = 1150L
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { animator ->
+                val pulse = animator.animatedValue as Float
+                fileGlow.alpha = pulse
+                fileGlow.scaleX = .92f + pulse * .12f
+                fileGlow.scaleY = .92f + pulse * .12f
+            }
         }
         val status = TextView(this).apply {
             textSize = 16f
@@ -1870,9 +1897,9 @@ class MainActivity : AppCompatActivity() {
         }
         panel.addView(heading, LinearLayout.LayoutParams(-1, -2))
         panel.addView(fileLabel, LinearLayout.LayoutParams(-1, -2))
-        panel.addView(fileBadge, LinearLayout.LayoutParams(dp(104), dp(94)).apply {
-            topMargin = dp(22)
-            bottomMargin = dp(22)
+        panel.addView(badgeContainer, LinearLayout.LayoutParams(dp(128), dp(118)).apply {
+            topMargin = dp(12)
+            bottomMargin = dp(12)
             gravity = Gravity.CENTER_HORIZONTAL
         })
         gestureFileBadge = fileBadge
@@ -1896,10 +1923,12 @@ class MainActivity : AppCompatActivity() {
                 gestureStatusLabel = null
                 gestureProgressView = null
                 gestureFileBadge = null
+                glowAnimator.cancel()
             }
         }
         gestureDialog = dialog
         dialog.show()
+        glowAnimator.start()
         dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         panel.alpha = 0f
         panel.scaleX = .88f
@@ -2023,9 +2052,16 @@ class MainActivity : AppCompatActivity() {
         val hand = result.landmarks().firstOrNull()
         val now = SystemClock.uptimeMillis()
         if (hand == null || hand.size < 21) {
-            if (!gestureCaptured && now - gestureArmedAt > 1400L) {
+            gestureFistStartedAt = 0L
+            gestureDepthStartedAt = 0L
+            if (!gestureCaptured) {
                 gestureArmedAt = 0L
                 hideGestureInstruction()
+            } else {
+                mainHandler.post {
+                    gestureProgressView?.scaleX = .08f
+                    showGestureInstruction("Hand lost · show your closed fist again.")
+                }
             }
             return
         }
@@ -2042,47 +2078,81 @@ class MainActivity : AppCompatActivity() {
         val open = extended >= 3
         val fist = extended <= 1
 
-        if (!gestureCaptured && open) {
-            gestureArmedAt = now
-            mainHandler.postDelayed({ showGestureInstruction("Open hand detected · close your fist and hold.") }, 0L)
+        if (!gestureCaptured) {
+            if (open && !fist) {
+                gestureFistStartedAt = 0L
+                if (gestureArmedAt == 0L) {
+                    gestureArmedAt = now
+                    mainHandler.post { showGestureInstruction("Open hand detected · keep it open, then close your fist.") }
+                }
+                return
+            }
+            if (fist && gestureArmedAt > 0L && now - gestureArmedAt >= 350L) {
+                if (gestureFistStartedAt == 0L) {
+                    gestureFistStartedAt = now
+                    mainHandler.post { showGestureInstruction("Fist detected · hold it steady to grab the file.") }
+                }
+                if (now - gestureFistStartedAt >= 450L) {
+                    gestureCaptured = true
+                    gestureBaselinePalm = palmWidth
+                    gestureDepthStartedAt = 0L
+                    mainHandler.post {
+                        showGestureInstruction("File captured · keep your fist closed and move it away from the phone.")
+                        gestureFileBadge?.animate()?.cancel()
+                        gestureFileBadge?.animate()?.scaleX(1.18f)?.scaleY(1.18f)?.rotation(-4f)?.setDuration(220)?.setInterpolator(android.view.animation.OvershootInterpolator(1.8f))?.withEndAction {
+                            gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.rotation(0f)?.setDuration(180)?.start()
+                        }?.start()
+                        gestureProgressView?.animate()?.scaleX(1f)?.setDuration(180)?.start()
+                    }
+                }
+                return
+            }
+            gestureArmedAt = 0L
+            gestureFistStartedAt = 0L
+            mainHandler.post { showGestureInstruction("Show an open hand first, then close and hold your fist.") }
             return
         }
-        if (!gestureCaptured && fist && gestureArmedAt > 0L) {
-            if (now - gestureArmedAt >= 450L) {
-                gestureCaptured = true
-                gestureBaselinePalm = palmWidth
-                gestureDepthStartedAt = 0L
+
+        if (!fist) {
+            gestureDepthStartedAt = 0L
+            if (open) {
+                gestureCaptured = false
+                gestureArmedAt = now
+                gestureFistStartedAt = 0L
+                gestureBaselinePalm = 0f
                 mainHandler.post {
-                    showGestureInstruction("File captured · move your closed fist away from the phone. Tap for help.")
-                    gestureFileBadge?.animate()?.cancel()
-                    gestureFileBadge?.animate()?.scaleX(1.22f)?.scaleY(1.22f)?.rotation(-5f)?.setDuration(220)?.setInterpolator(android.view.animation.OvershootInterpolator(1.8f))?.withEndAction {
-                        gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.rotation(0f)?.setDuration(180)?.start()
-                    }?.start()
-                    gestureProgressView?.animate()?.scaleX(1f)?.setDuration(180)?.start()
+                    gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.setDuration(160)?.start()
+                    gestureProgressView?.animate()?.scaleX(.08f)?.setDuration(160)?.start()
+                    showGestureInstruction("Open hand detected · close and hold your fist to grab again.")
                 }
             } else {
-                mainHandler.postDelayed({ showGestureInstruction("Closing fist · hold to capture…") }, 0L)
+                mainHandler.post {
+                    gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.setDuration(160)?.start()
+                    gestureProgressView?.animate()?.scaleX(.08f)?.setDuration(160)?.start()
+                    showGestureInstruction("Keep your fist closed while moving it away. Open hand cancels the grab.")
+                }
             }
             return
         }
+
         if (gestureCaptured && fist && !gestureSending) {
             val ratio = palmWidth / gestureBaselinePalm.coerceAtLeast(.001f)
-            val depthMoved = ratio <= .80f
+            val depthMoved = ratio <= .70f
             if (depthMoved) {
                 if (gestureDepthStartedAt == 0L) gestureDepthStartedAt = now
-                val pullProgress = ((.80f - ratio) / .38f).coerceIn(0f, 1f)
+                val pullProgress = ((.70f - ratio) / .32f).coerceIn(0f, 1f)
                 mainHandler.post {
-                    showGestureInstruction("Pulling file out · ${ (pullProgress * 100).toInt() }% · tap for help")
+                    showGestureInstruction("Pulling file out · " + (pullProgress * 100).toInt() + "% · keep your fist closed")
                     val scale = 1f + pullProgress * .48f
                     gestureFileBadge?.scaleX = scale
                     gestureFileBadge?.scaleY = scale
                     gestureFileBadge?.translationY = -dp((pullProgress * 18f).toInt()).toFloat()
                     gestureProgressView?.scaleX = pullProgress.coerceAtLeast(.08f)
                 }
-                if (now - gestureDepthStartedAt >= 320L) {
+                if (now - gestureDepthStartedAt >= 450L) {
                     gestureSending = true
                     mainHandler.post {
-                        showGestureInstruction("Released · sending to your Windows PC…")
+                        showGestureInstruction("Gesture complete · sending to your Windows PC…")
                         val dialog = gestureDialog
                         dialog?.findViewById<View>(android.R.id.content)?.animate()
                             ?.alpha(0f)?.scaleX(.78f)?.scaleY(.78f)?.setDuration(260)
@@ -2100,12 +2170,9 @@ class MainActivity : AppCompatActivity() {
                 mainHandler.post {
                     gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.setDuration(180)?.start()
                     gestureProgressView?.animate()?.scaleX(.08f)?.setDuration(180)?.start()
-                    showGestureInstruction("Captured · move your closed fist away from the phone to send. Tap for help.")
+                    showGestureInstruction("Captured · keep your fist closed and pull farther away.")
                 }
             }
-        } else if (!gestureCaptured && !open && !fist) {
-            gestureArmedAt = 0L
-            mainHandler.postDelayed({ showGestureInstruction("Show your open hand to the camera.") }, 0L)
         }
     }
 

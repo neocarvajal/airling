@@ -20,9 +20,6 @@
             android:layout_marginTop="7dp" android:layout_marginBottom="14dp"
             android:text="Keep your phone and Windows PC on the same Wi-Fi network. Scan the QR shown in Airling on Windows. You only need to pair once."
             android:textColor="#A0AEC8" android:textSize="14sp" />
-        <TextView android:id="@+id/statusText" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginBottom="12dp"
-            android:text="Starting camera…" android:textColor="#55E6DF" android:textSize="13sp" />
         <FrameLayout android:id="@+id/scannerContainer" android:layout_width="match_parent"
             android:layout_height="300dp" android:background="#141D33">
             <androidx.camera.view.PreviewView android:id="@+id/cameraPreview"
@@ -98,6 +95,11 @@
         <LinearLayout android:id="@+id/transferPanel" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="vertical"
             android:visibility="gone" android:layout_marginTop="12dp">
+            <TextView android:id="@+id/statusText" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginBottom="12dp"
+                android:padding="12dp" android:background="@drawable/panel_surface"
+                android:text="Securely paired with Airling" android:textColor="#55E6DF"
+                android:textSize="12sp" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Your transfers" android:textColor="#F3F6FF" android:textSize="22sp"
                 android:textStyle="bold" android:layout_marginBottom="8dp" />
