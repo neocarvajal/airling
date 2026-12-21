@@ -152,7 +152,7 @@ export default function App() {
   const [sessionToken, setSessionToken] = useState("");
   const [transfers, setTransfers] = useState<TransferMetadata[]>([]);
   const [loadingTransfers, setLoadingTransfers] = useState(false);
-  const [downloadingTransferId, setDownloadingTransferId] = useState("");
+  const downloadingTransferId = "";
   const [uploading, setUploading] = useState(false);
   const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
   const transferSampleRef = useRef<{ direction: TransferProgress["direction"]; fileName: string; bytes: number; at: number; speed: number } | null>(null);
