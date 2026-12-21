@@ -509,6 +509,102 @@ async fn upload_transfer(
 
 
 #[derive(Default)]
+struct HostWebSocketTaskState {
+    task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
+    connection_id: Mutex<Option<String>>,
+}
+
+async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
+    let mut retry_delay = Duration::from_secs(1);
+    loop {
+        let result = async {
+            let certificate = TlsCertificate::from_pem(certificate_pem.as_bytes())
+                .map_err(|_| "The local host certificate is invalid.".to_string())?;
+            let tls_connector = NativeTlsConnector::builder()
+                .add_root_certificate(certificate)
+                .build()
+                .map_err(|_| "Could not configure local host event certificate trust.".to_string())?;
+            let request = "wss://127.0.0.1:4318/api/host/events".into_client_request()
+                .map_err(|_| "Could not create the local host events request.".to_string())?;
+            let (socket, _) = connect_async_tls_with_config(
+                request, None, false, Some(Connector::NativeTls(tls_connector))
+            ).await.map_err(|error| format!("Local host events connection failed: {error}"))?;
+            Ok::<_, String>(socket)
+        }.await;
+
+        match result {
+            Ok(socket) => {
+                let _ = app.emit("airling-host-events-status", "connected");
+                let (mut writer, mut reader) = socket.split();
+                loop {
+                    match tokio::time::timeout(Duration::from_secs(25), reader.next()).await {
+                        Ok(Some(Ok(Message::Text(text)))) => {
+                            if let Ok(payload) = serde_json::from_str::<Value>(text.as_ref()) {
+                                if payload.get("protocolVersion").and_then(Value::as_str) == Some(PROTOCOL_VERSION)
+                                    && payload.get("type").and_then(Value::as_str) == Some("transfer.created")
+                                {
+                                    let _ = app.emit("airling-host-transfer", payload);
+                                }
+                            }
+                        }
+                        Ok(Some(Ok(Message::Ping(payload)))) => {
+                            if writer.send(Message::Pong(payload)).await.is_err() { break; }
+                        }
+                        Ok(Some(Ok(Message::Close(_)))) | Ok(None) | Ok(Some(Err(_))) => break,
+                        Ok(Some(Ok(_))) => {}
+                        Err(_) => {
+                            if writer.send(Message::Ping(Vec::new().into())).await.is_err() { break; }
+                        }
+                    }
+                }
+            }
+            Err(_) => {}
+        }
+        let _ = app.emit("airling-host-events-status", "reconnecting");
+        tokio::time::sleep(retry_delay).await;
+        retry_delay = (retry_delay * 2).min(Duration::from_secs(30));
+    }
+}
+
+#[tauri::command]
+async fn start_host_event_listener(
+    app: AppHandle,
+    state: State<'_, HostWebSocketTaskState>,
+    certificate_pem: String,
+    connection_id: String,
+) -> Result<(), String> {
+    if connection_id.is_empty() || connection_id.len() > 64
+        || !connection_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+    {
+        return Err("The host events connection identifier is invalid.".into());
+    }
+    if certificate_pem.len() > 32_768 || !certificate_pem.contains("-----BEGIN CERTIFICATE-----") {
+        return Err("The local host certificate is invalid.".into());
+    }
+    TlsCertificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The local host certificate is invalid.".to_string())?;
+    let mut task = state.task.lock().map_err(|_| "Could not access host events state.".to_string())?;
+    let mut active_id = state.connection_id.lock().map_err(|_| "Could not access host events state.".to_string())?;
+    if let Some(previous) = task.take() { previous.abort(); }
+    *active_id = Some(connection_id);
+    *task = Some(tauri::async_runtime::spawn(run_host_event_listener(app, certificate_pem)));
+    Ok(())
+}
+
+#[tauri::command]
+fn stop_host_event_listener(
+    state: State<'_, HostWebSocketTaskState>,
+    connection_id: String,
+) -> Result<(), String> {
+    let mut task = state.task.lock().map_err(|_| "Could not access host events state.".to_string())?;
+    let mut active_id = state.connection_id.lock().map_err(|_| "Could not access host events state.".to_string())?;
+    if active_id.as_deref() != Some(connection_id.as_str()) { return Ok(()); }
+    *active_id = None;
+    if let Some(previous) = task.take() { previous.abort(); }
+    Ok(())
+}
+
+#[derive(Default)]
 struct WebSocketTaskState {
     task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     connection_id: Mutex<Option<String>>,
@@ -692,6 +788,7 @@ fn stop_event_listener(
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(WebSocketTaskState::default())
+        .manage(HostWebSocketTaskState::default())
         .manage(host_server::EmbeddedServerState::default())
         .setup(|app| {
             // Host preferences are persisted so sharing/discovery switches retain their
@@ -711,6 +808,8 @@ pub fn run() {
             upload_transfer,
             start_event_listener,
             stop_event_listener,
+            start_host_event_listener,
+            stop_host_event_listener,
             host_server::get_host_server_status,
             host_server::create_host_pairing,
             host_server::set_host_server_enabled,
