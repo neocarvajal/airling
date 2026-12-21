@@ -56,6 +56,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -377,6 +378,29 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+    @Suppress("DEPRECATION")
+    private fun resolveNsdService(serviceInfo: NsdServiceInfo, listener: NsdManager.ResolveListener) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            nsdManager.resolveService(serviceInfo, ContextCompat.getMainExecutor(this), listener)
+        } else {
+            nsdManager.resolveService(serviceInfo, listener)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolvedIpv4Address(serviceInfo: NsdServiceInfo): Inet4Address? {
+        val addresses: List<java.net.InetAddress> = if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        ) serviceInfo.hostAddresses else listOfNotNull(serviceInfo.host)
+        return addresses.filterIsInstance<Inet4Address>().firstOrNull()
+    }
+
+    private fun applyImmersiveMode(targetWindow: android.view.Window) {
+        val controller = WindowCompat.getInsetsController(targetWindow, targetWindow.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
     private fun isAirlingService(serviceInfo: NsdServiceInfo): Boolean {
         // Android NSD implementations may expose the fully-qualified mDNS type
         // (_airling._tcp.local.) or the short DNS-SD type (_airling._tcp.).
@@ -394,7 +418,7 @@ class MainActivity : AppCompatActivity() {
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                 if (!isAirlingService(serviceInfo)) return
                 try {
-                    nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
+                    resolveNsdService(serviceInfo, object : NsdManager.ResolveListener {
                         override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) { completed.countDown() }
                         override fun onServiceResolved(resolved: NsdServiceInfo) {
                             if (!resolved.serviceName.equals(serviceName, ignoreCase = true)) return
@@ -404,8 +428,8 @@ class MainActivity : AppCompatActivity() {
                                 attributes["scheme"]?.toString(Charsets.UTF_8) == "https" &&
                                 attributes["httpPath"]?.toString(Charsets.UTF_8) == "/api/transfers" &&
                                 attributes["eventsPath"]?.toString(Charsets.UTF_8) == "/api/events"
-                            val address = resolved.host
-                            if (compatible && address is Inet4Address && address.isSiteLocalAddress) {
+                            val address = resolvedIpv4Address(resolved)
+                            if (compatible && address != null && address.isSiteLocalAddress) {
                                 result.set(address.hostAddress)
                             }
                             completed.countDown()
@@ -590,14 +614,14 @@ class MainActivity : AppCompatActivity() {
                 try {
                     // Android NSD permits only one active resolveService request.
                     // Queue advertisements so nearby devices are resolved reliably.
-                    nsdManager.resolveService(candidate, object : NsdManager.ResolveListener {
+                    resolveNsdService(candidate, object : NsdManager.ResolveListener {
                         override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                             resolutionInProgress = false
                             resolveNext?.invoke()
                         }
                         override fun onServiceResolved(resolved: NsdServiceInfo) {
                             try {
-                                val address = resolved.host as? Inet4Address ?: return
+                                val address = resolvedIpv4Address(resolved) ?: return
                                 if (!address.isSiteLocalAddress || resolved.port != 4318) return
                                 val attrs = resolved.attributes
                                 val compatible = attrs["protocolVersion"]?.toString(Charsets.UTF_8) == "1" &&
@@ -838,7 +862,7 @@ class MainActivity : AppCompatActivity() {
                 if (!resolving.add(serviceKey)) return
                 runOnUiThread { showStatus("Found the host. Verifying its network identity…") }
                 try {
-                    nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
+                    resolveNsdService(serviceInfo, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                         resolving.remove(serviceInfo.serviceName.lowercase())
                     }
@@ -846,13 +870,13 @@ class MainActivity : AppCompatActivity() {
                         resolving.remove(resolved.serviceName.lowercase())
                         val payload = pairingPayload ?: return
                         if (!resolved.serviceName.equals(expectedName, ignoreCase = true)) return
-                        val address = resolved.host
+                        val address = resolvedIpv4Address(resolved)
                         val attributes = resolved.attributes
                         val validTxt = attributes["protocolVersion"]?.toString(Charsets.UTF_8) == "1" &&
                             attributes["scheme"]?.toString(Charsets.UTF_8) == "https" &&
                             attributes["httpPath"]?.toString(Charsets.UTF_8) == "/api/transfers" &&
                             attributes["eventsPath"]?.toString(Charsets.UTF_8) == "/api/events"
-                        if (!validTxt || resolved.port != payload.port || address !is Inet4Address || !address.isSiteLocalAddress) {
+                        if (!validTxt || resolved.port != payload.port || address == null || !address.isSiteLocalAddress) {
                             stopServiceDiscovery()
                             runOnUiThread {
                                 scanBusy.set(false)
@@ -1334,14 +1358,7 @@ class MainActivity : AppCompatActivity() {
                 android.view.WindowManager.LayoutParams.MATCH_PARENT,
                 android.view.WindowManager.LayoutParams.MATCH_PARENT
             )
-            dialog.window?.decorView?.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                    View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                )
+            dialog.window?.let(::applyImmersiveMode)
             card.alpha = 0f
             card.scaleX = .72f
             card.scaleY = .72f
@@ -1794,11 +1811,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                )
+            applyImmersiveMode(this)
         }
         dialog.setOnDismissListener {
             if (gestureDialog === dialog) {
@@ -1962,7 +1975,7 @@ class MainActivity : AppCompatActivity() {
                 gestureBaselinePalm = palmWidth
                 gestureDepthStartedAt = 0L
                 mainHandler.post {
-                    showGestureInstruction("File captured · move your closed fist closer to or farther from the phone.")
+                    showGestureInstruction("File captured · move your closed fist away from the phone.")
                     gestureProgressView?.animate()?.scaleX(1f)?.setDuration(180)?.start()
                 }
             } else {
@@ -1972,11 +1985,11 @@ class MainActivity : AppCompatActivity() {
         }
         if (gestureCaptured && fist && !gestureSending) {
             val ratio = palmWidth / gestureBaselinePalm.coerceAtLeast(.001f)
-            val depthMoved = ratio >= 1.20f || ratio <= .80f
+            val depthMoved = ratio <= .80f
             if (depthMoved) {
                 if (gestureDepthStartedAt == 0L) gestureDepthStartedAt = now
                 mainHandler.post {
-                    showGestureInstruction(if (ratio > 1f) "Moving closer · releasing to Windows…" else "Moving away · releasing to Windows…")
+                    showGestureInstruction("Moving away · releasing to Windows…")
                 }
                 if (now - gestureDepthStartedAt >= 320L) {
                     gestureSending = true
@@ -1996,7 +2009,7 @@ class MainActivity : AppCompatActivity() {
                 }
             } else {
                 gestureDepthStartedAt = 0L
-                mainHandler.postDelayed({ showGestureInstruction("Captured · move your closed fist closer or farther to send.") }, 0L)
+                mainHandler.postDelayed({ showGestureInstruction("Captured · move your closed fist away from the phone to send.") }, 0L)
             }
         } else if (!gestureCaptured && !open && !fist) {
             gestureArmedAt = 0L
