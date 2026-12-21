@@ -218,6 +218,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.uploadButton).setOnClickListener { uploadPicker.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
         findViewById<Button>(R.id.activityHistoryButton).setOnClickListener { showActivityHistory() }
+        findViewById<Button>(R.id.sentFilesButton).setOnClickListener { showSentFiles() }
         receiveSwitch.setOnCheckedChangeListener { _, enabled ->
             receivingEnabled = enabled
             getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
@@ -1012,7 +1013,13 @@ class MainActivity : AppCompatActivity() {
         transferStatus.text = "Refreshing transfers…"
         networkExecutor.execute {
             try {
-                val items = client.listTransfers()
+                val sentIds = readActivityEntries().let { entries ->
+                    (0 until entries.length()).mapNotNull { index ->
+                        val entry = entries.optJSONObject(index) ?: return@mapNotNull null
+                        if (entry.optString("action") == "Sent to PC") entry.optString("transferId") else null
+                    }.toSet()
+                }
+                val items = client.listTransfers().filter { it.id !in sentIds && it.id !in locallyUploadedTransferIds }
                 runOnUiThread {
                     transferList.removeAllViews()
                     if (items.isEmpty()) {
@@ -1427,6 +1434,30 @@ class MainActivity : AppCompatActivity() {
             updated.put(entries.getJSONObject(index))
         }
         preferences.edit().putString("entries", updated.toString()).apply()
+    }
+
+    private fun showSentFiles() {
+        val entries = readActivityEntries()
+        val sentItems = (0 until entries.length()).mapNotNull { index ->
+            val entry = entries.optJSONObject(index) ?: return@mapNotNull null
+            if (entry.optString("action") != "Sent to PC") return@mapNotNull null
+            val name = entry.optString("fileName", "File")
+            val size = formatBytes(entry.optLong("size", 0))
+            val time = java.text.DateFormat.getDateTimeInstance(
+                java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
+            ).format(java.util.Date(entry.optLong("occurredAt", 0)))
+            "$name\\n$size · $time"
+        }
+        val content = if (sentItems.isEmpty()) {
+            "Files you send from this phone to your PC will appear here after the transfer is verified."
+        } else {
+            sentItems.joinToString("\\n\\n")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Sent files · ${sentItems.size}")
+            .setMessage(content)
+            .setPositiveButton("Close", null)
+            .show()
     }
 
     private fun showActivityHistory() {
