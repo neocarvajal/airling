@@ -10,7 +10,7 @@ use tokio_tungstenite::{connect_async_tls_with_config, tungstenite::{client::Int
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
-use tokio_util::io::ReaderStream;
+use tokio_util::{io::ReaderStream, sync::CancellationToken};
 use std::net::{IpAddr, TcpStream};
 use std::path::PathBuf;
 use sha2::{Digest, Sha256};
@@ -414,11 +414,13 @@ async fn list_transfers(
 #[tauri::command]
 async fn download_transfer(
     app: AppHandle,
+    cancellation_state: State<'_, TransferCancellationState>,
     server: DiscoveredServer,
     transfer: TransferMetadata,
     token: String,
     certificate_pem: String,
 ) -> Result<String, String> {
+    let cancellation = begin_transfer(&cancellation_state)?;
     if !transfer.id.chars().all(|character| character.is_ascii_hexdigit() || character == '-')
         || transfer.id.len() != 36
         || transfer.file_name.is_empty()
@@ -492,8 +494,10 @@ async fn download_transfer(
     emit_transfer_progress(&app, "download", &transfer.file_name, 0, transfer.size);
 
     let result: Result<(), String> = async {
-        while let Some(chunk) = response.chunk().await
-            .map_err(|_| "The download was interrupted while receiving data.".to_string())? {
+        while let Some(chunk) = tokio::select! {
+            _ = cancellation.cancelled() => return Err("Transfer cancelled.".into()),
+            result = response.chunk() => result.map_err(|_| "The download was interrupted while receiving data.".to_string())?,
+        } {
             received = received.saturating_add(chunk.len() as u64);
             if received > transfer.size {
                 return Err("The downloaded file exceeded its declared size.".into());
@@ -533,10 +537,12 @@ async fn download_transfer(
 #[tauri::command]
 async fn upload_transfer(
     app: AppHandle,
+    cancellation_state: State<'_, TransferCancellationState>,
     server: DiscoveredServer,
     token: String,
     certificate_pem: String,
 ) -> Result<Option<TransferMetadata>, String> {
+    let cancellation = begin_transfer(&cancellation_state)?;
     if token.is_empty() || token.len() > 128 {
         return Err("The paired session is not valid. Pair this device again.".into());
     }
@@ -591,6 +597,9 @@ async fn upload_transfer(
     let mut last_progress_at = Instant::now();
     emit_transfer_progress(&app, "upload", &file_name, 0, expected_size);
     let stream = ReaderStream::new(file).map(move |chunk| {
+        if cancellation.is_cancelled() {
+            return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "Transfer cancelled."));
+        }
         if let Ok(bytes) = &chunk {
             uploaded = uploaded.saturating_add(bytes.len() as u64);
             if last_progress_at.elapsed() >= Duration::from_millis(100) || uploaded == expected_size {
@@ -611,7 +620,7 @@ async fn upload_transfer(
         .body(reqwest::Body::wrap_stream(stream))
         .send()
         .await
-        .map_err(|_| "The upload was interrupted or the Airling host is unreachable.".to_string())?;
+        .map_err(|error| if cancellation.is_cancelled() { "Transfer cancelled.".to_string() } else { format!("The upload was interrupted or the Airling host is unreachable: {error}") })?;
     if !response.status().is_success() {
         return Err(match response.status().as_u16() {
             401 => "The session expired. Pair this device again.".into(),
@@ -744,6 +753,7 @@ async fn upload_selected_file_to_host(
     app: AppHandle,
     path: PathBuf,
     token: String,
+    cancellation: CancellationToken,
 ) -> Result<String, String> {
     let file_name = path.file_name()
         .and_then(|name| name.to_str())
@@ -789,6 +799,9 @@ async fn upload_selected_file_to_host(
     let mut last_progress_at = Instant::now();
     emit_transfer_progress(&app, "upload", &file_name, 0, expected_size);
     let stream = ReaderStream::new(file).map(move |chunk| {
+        if cancellation.is_cancelled() {
+            return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "Transfer cancelled."));
+        }
         if let Ok(bytes) = &chunk {
             uploaded = uploaded.saturating_add(bytes.len() as u64);
             if last_progress_at.elapsed() >= Duration::from_millis(100) || uploaded == expected_size {
@@ -809,7 +822,7 @@ async fn upload_selected_file_to_host(
         .body(reqwest::Body::wrap_stream(stream))
         .send()
         .await
-        .map_err(|error| format!("The local Airling host could not store the selected file: {error}"))?;
+        .map_err(|error| if cancellation.is_cancelled() { "Transfer cancelled.".to_string() } else { format!("The local Airling host could not store the selected file: {error}") })?;
     if !response.status().is_success() {
         return Err(match response.status().as_u16() {
             401 => "The local upload session expired. Try again.".into(),
@@ -834,7 +847,9 @@ async fn upload_selected_file_to_host(
 async fn launch_host_transfer(
     app: AppHandle,
     state: State<'_, PendingHostFileState>,
+    cancellation_state: State<'_, TransferCancellationState>,
 ) -> Result<String, String> {
+    let cancellation = begin_transfer(&cancellation_state)?;
     let path = state.0.lock()
         .map_err(|_| "Could not access the pending transfer.".to_string())?
         .as_ref()
@@ -868,6 +883,7 @@ async fn launch_host_transfer(
         app,
         path,
         session.token.clone(),
+        cancellation.clone(),
     ).await;
 
     // This one-use host-local token is not a paired device credential. Revoke it
@@ -990,6 +1006,26 @@ fn stop_host_event_listener(
 struct WebSocketTaskState {
     task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     connection_id: Mutex<Option<String>>,
+}
+
+#[derive(Default)]
+struct TransferCancellationState(Mutex<Option<CancellationToken>>);
+
+fn begin_transfer(state: &State<'_, TransferCancellationState>) -> Result<CancellationToken, String> {
+    let token = CancellationToken::new();
+    *state.0.lock().map_err(|_| "Could not access transfer cancellation state.".to_string())? = Some(token.clone());
+    Ok(token)
+}
+
+#[tauri::command]
+fn cancel_active_transfer(state: State<'_, TransferCancellationState>) -> Result<bool, String> {
+    let active = state.0.lock().map_err(|_| "Could not access transfer cancellation state.".to_string())?;
+    if let Some(token) = active.as_ref() {
+        token.cancel();
+        Ok(true)
+    } else {
+        Ok(false)
+    }
 }
 
 fn emit_transfer_progress(app: &AppHandle, direction: &str, file_name: &str, transferred: u64, total: u64) {
@@ -1174,6 +1210,7 @@ pub fn run() {
         .manage(host_server::EmbeddedServerState::default())
         .manage(PendingHostFileState::default())
         .manage(ActivityStore::default())
+        .manage(TransferCancellationState::default())
         .setup(|app| {
             // Host preferences are persisted so sharing/discovery switches retain their
             // state across desktop restarts. A host startup failure does not block transfers
@@ -1194,6 +1231,7 @@ pub fn run() {
             list_transfers,
             download_transfer,
             upload_transfer,
+            cancel_active_transfer,
             select_host_file,
             queue_host_file,
             launch_host_transfer,
