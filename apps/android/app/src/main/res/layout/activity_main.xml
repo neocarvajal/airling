@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView android:id="@+id/rootScrollView" xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:fillViewport="true" android:background="#101820">
@@ -21,7 +21,7 @@
             android:layout_height="300dp" android:background="#17231F">
             <androidx.camera.view.PreviewView android:id="@+id/cameraPreview"
                 android:layout_width="match_parent" android:layout_height="match_parent"
-                app:scaleType="fitCenter" />
+                app:scaleType="fillCenter" />
             <View android:layout_width="230dp" android:layout_height="230dp"
                 android:layout_gravity="center" android:background="@drawable/scan_frame" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -42,7 +42,7 @@
                 android:textColor="#91A39A" android:textSize="12sp" />
             <EditText android:id="@+id/manualPairingCode" android:layout_width="match_parent"
                 android:layout_height="52dp" android:hint="6-digit pairing code"
-                android:inputType="number" android:maxLength="6" android:singleLine="true"
+                android:inputType="number" android:imeOptions="actionDone" android:maxLength="6" android:singleLine="true"
                 android:textColor="#EDF5F0" android:textColorHint="#82968C"
                 android:backgroundTint="#80D5AC" />
             <LinearLayout android:id="@+id/manualVerificationPanel" android:layout_width="match_parent"
