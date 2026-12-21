@@ -349,6 +349,17 @@ const requestHandler = async (request, response) => {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/api/host/shutdown") {
+      if (!isLoopbackAddress(request.socket.remoteAddress)) {
+        sendJson(response, 403, { error: { code: "HOST_CONTROL_LOCAL_ONLY", message: "Host control is only available on the host device." } });
+        request.resume();
+        return;
+      }
+      sendJson(response, 202, { status: "shutting-down" });
+      setTimeout(shutdown, 100);
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/host/discovery") {
       if (!isLoopbackAddress(request.socket.remoteAddress)) {
         sendJson(response, 403, { error: { code: "HOST_CONTROL_LOCAL_ONLY", message: "Host settings can only be changed on the host device." } });
