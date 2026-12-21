@@ -197,6 +197,7 @@ export default function App() {
 
   useEffect(() => {
     if (!isTauri() || hostServerStatus.status !== "running") return;
+    void refreshHostTransfers();
     let disposed = false;
     let unlisten: UnlistenFn | undefined;
     const connectionId = `host-${++hostEventConnectionSequence}`;
@@ -743,7 +744,7 @@ export default function App() {
         </div>
         <div className="hero-actions">
           <Button className="scan" color="jade" variant="solid" size="3" onClick={discover} disabled={scanning || pairing}>
-            {scanning ? "Searching…" : "Find devices"}
+            {scanning ? "Searching…" : "Find other PCs"}
           </Button>
         </div>
         {(error || notice) && (
@@ -961,14 +962,14 @@ export default function App() {
 
       <section className="devices" aria-live="polite">
         <div className="section-heading">
-          <h2>Available devices</h2>
+          <h2>Other Airling hosts</h2>
           <span>{servers.length}</span>
         </div>
         {servers.length === 0 ? (
           <div className="empty">
             <div className="radar"><span /><span /><span /></div>
-            <p>{scanning ? "Listening for Airling devices…" : "No devices found yet"}</p>
-            <small>Make sure both devices are connected to the same Wi-Fi network.</small>
+            <p>{scanning ? "Looking for other Airling PCs…" : "No devices found yet"}</p>
+            <small>This search finds other Airling hosts. Pair your phone by scanning the QR code in the panel above.</small>
           </div>
         ) : (
           <ul className="device-list">
