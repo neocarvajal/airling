@@ -21,4 +21,4 @@ Open this directory in Android Studio or build it with Gradle 8.11.1 and JDK 17:
 
     gradle --no-daemon assembleDebug
 
-The initial Android milestone covers QR scanning, mDNS discovery, certificate pinning, and the pairing claim. Authenticated transfer listing, streaming uploads/downloads, and WebSocket events are subsequent milestones.
+The initial Android milestone covers QR scanning, a bounded mDNS discovery window, certificate pinning, and the HTTPS pairing claim. The current resolver selects private IPv4 addresses because the generated host certificate advertises those addresses as IP subject alternative names. Authenticated transfer listing, streaming uploads/downloads, and WebSocket events are subsequent milestones.
