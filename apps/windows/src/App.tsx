@@ -362,7 +362,7 @@ export default function App() {
                 certificatePem,
               }).then(async (items) => {
                 const receivedItems = await filterReceivedPeerTransfers(items);
-                setTransfers((current) => mergeTransferLists(current, receivedItems));
+                setTransfers(receivedItems);
               }).catch((cause) => {
                 setError(cause instanceof Error ? cause.message : String(cause));
               });
@@ -529,7 +529,7 @@ export default function App() {
         certificatePem,
       });
       const receivedItems = await filterReceivedPeerTransfers(items);
-      setTransfers((current) => mergeTransferLists(current, receivedItems));
+      setTransfers(receivedItems);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
