@@ -4,6 +4,16 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# WSL-launched PowerShell may not inherit Windows user-scoped signing variables.
+foreach ($variableName in @("AIRLING_SIGNING_CERT_THUMBPRINT", "AIRLING_SIGNING_TIMESTAMP_URL")) {
+    if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($variableName, "Process"))) {
+        $userValue = [Environment]::GetEnvironmentVariable($variableName, "User")
+        if (-not [string]::IsNullOrWhiteSpace($userValue)) {
+            [Environment]::SetEnvironmentVariable($variableName, $userValue, "Process")
+        }
+    }
+}
 $RepositoryRoot = (Resolve-Path $RepositoryRoot).Path
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 
@@ -79,6 +89,23 @@ try {
     }
 
     $bundleRoot = Join-Path $env:CARGO_TARGET_DIR "release\bundle"
+    $signingThumbprint = ($env:AIRLING_SIGNING_CERT_THUMBPRINT -replace '\s', '').ToUpperInvariant()
+    if (-not [string]::IsNullOrWhiteSpace($signingThumbprint)) {
+        $signatureTargets = @(
+            (Join-Path $env:CARGO_TARGET_DIR "release\airling-windows.exe")
+        ) + @(Get-ChildItem $bundleRoot -Recurse -File -Include "*.exe", "*.msi" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+
+        foreach ($signatureTarget in $signatureTargets) {
+            if (-not (Test-Path -LiteralPath $signatureTarget -PathType Leaf)) {
+                throw "Expected signed Windows artifact was not found: $signatureTarget"
+            }
+            $signature = Get-AuthenticodeSignature -FilePath $signatureTarget
+            if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Thumbprint -ne $signingThumbprint) {
+                throw "Authenticode signature is missing, invalid, or from the wrong certificate: $signatureTarget (status: $($signature.Status))."
+            }
+            Write-Host "Verified signature: $signatureTarget"
+        }
+    }
     $installers = Get-ChildItem $bundleRoot -Recurse -File -Include "*.exe", "*.msi" -ErrorAction SilentlyContinue
     if (-not $installers) {
         throw "Build finished but no EXE or MSI installers were found in $bundleRoot."
