@@ -105,6 +105,19 @@ try {
     }
 
     $bundleRoot = Join-Path $env:CARGO_TARGET_DIR "release\bundle"
+    $tauriConfigPath = Join-Path $RepositoryRoot "apps\windows\src-tauri\tauri.conf.json"
+    $artifactVersion = (Get-Content -LiteralPath $tauriConfigPath -Raw | ConvertFrom-Json).version
+    if ([string]::IsNullOrWhiteSpace($artifactVersion)) {
+        throw "Could not determine the Airling version from tauri.conf.json."
+    }
+    $versionPattern = "_" + [regex]::Escape($artifactVersion) + "_"
+    $installers = @(Get-ChildItem $bundleRoot -Recurse -File -Include "*.exe", "*.msi" -ErrorAction SilentlyContinue |
+        Where-Object { $_.BaseName -match $versionPattern })
+    if (-not $installers) {
+        throw "Build finished but no EXE or MSI installers for Airling $artifactVersion were found in $bundleRoot."
+    }
+
+    Write-Host "Only packaging Airling $artifactVersion installers; older cached bundle outputs will be ignored."
     $signingThumbprint = ($env:AIRLING_SIGNING_CERT_THUMBPRINT -replace '\s', '').ToUpperInvariant()
     if (-not [string]::IsNullOrWhiteSpace($signingThumbprint)) {
         $nodeFinalSignature = Get-AuthenticodeSignature -FilePath $nodeRuntime
@@ -114,7 +127,7 @@ try {
 
         $signatureTargets = @(
             (Join-Path $env:CARGO_TARGET_DIR "release\airling-windows.exe")
-        ) + @(Get-ChildItem $bundleRoot -Recurse -File -Include "*.exe", "*.msi" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+        ) + @($installers | ForEach-Object { $_.FullName })
 
         foreach ($signatureTarget in $signatureTargets) {
             if (-not (Test-Path -LiteralPath $signatureTarget -PathType Leaf)) {
@@ -127,11 +140,6 @@ try {
             Write-Host "Verified signature: $signatureTarget"
         }
     }
-    $installers = Get-ChildItem $bundleRoot -Recurse -File -Include "*.exe", "*.msi" -ErrorAction SilentlyContinue
-    if (-not $installers) {
-        throw "Build finished but no EXE or MSI installers were found in $bundleRoot."
-    }
-
     Write-Host ""
     Write-Host "=== COPYING INSTALLERS TO WSL OUTPUT DIRECTORY ==="
     foreach ($installer in $installers) {
