@@ -131,7 +131,7 @@ function sendJson(response, status, body) {
 function decodeFileName(request) {
   const encoded = request.headers["x-airling-file-name-utf8"];
   if (typeof encoded === "string") {
-    if (!/^(?:[a-f\\d]{2}){1,1020}$/iu.test(encoded)) return null;
+    if (!/^(?:[a-f\d]{2}){1,1020}$/iu.test(encoded)) return null;
     try {
       return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(encoded, "hex"));
     } catch {
