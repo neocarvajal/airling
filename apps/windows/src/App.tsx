@@ -838,8 +838,8 @@ export default function App() {
                   <canvas ref={cameraOverlayRef} className="host-camera-overlay" aria-hidden="true" />
                   {pendingHostFile && (
                     <div
-                      className={"host-floating-file " + (gestureGrabbed ? "is-grabbed" : "") + (launchingHostTransfer ? " is-sending" : "")}
-                      style={{ left: `calc(12px + ${gestureProgress * 66}%)` }}
+                      className={"host-floating-file" + (launchingHostTransfer ? " is-sending" : "")}
+                      data-gesture-active={gestureGrabbed}
                       aria-label={pendingHostFile.fileName}
                     >
                       <span>{fileTypeIcon(pendingHostFile.fileName)}</span>
