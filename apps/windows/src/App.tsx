@@ -980,7 +980,9 @@ export default function App() {
                     <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB / {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
                     <small>{transferProgress.speedBytesPerSecond > 0 ? `${(transferProgress.speedBytesPerSecond / 1024 / 1024).toFixed(1)} MB/s` : "Calculating speed…"}</small>
                   </div>
-                  <button className="select-device transfer-cancel" type="button" onClick={cancelActiveTransfer}>Cancel transfer</button>
+                  {transferProgress.transferredBytes < transferProgress.totalBytes && (
+                    <button className="select-device transfer-cancel" type="button" onClick={cancelActiveTransfer}>Cancel transfer</button>
+                  )}
                 </div>
               )}
               <div className="host-gesture-row" aria-label="Hand gesture recognition status">
@@ -1200,9 +1202,11 @@ export default function App() {
            ? `${(transferProgress.speedBytesPerSecond / 1024 / 1024).toFixed(1)} MB/s · ${transferProgress.etaSeconds === null ? "Calculating time…" : `${Math.ceil(transferProgress.etaSeconds)}s left`}`
            : "Calculating transfer speed…"}</small>
      </div>
-     <button className="select-device transfer-cancel" type="button" onClick={cancelActiveTransfer}>
-       Cancel transfer
-     </button>
+     {transferProgress.transferredBytes < transferProgress.totalBytes && (
+       <button className="select-device transfer-cancel" type="button" onClick={cancelActiveTransfer}>
+         Cancel transfer
+       </button>
+     )}
    </div>
  )}
  <div className="history-entry-row peer-history-entry">
