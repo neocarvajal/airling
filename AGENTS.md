@@ -27,6 +27,8 @@ These instructions apply to the entire repository. Read this file before changin
 The user wants each new local build invocation to produce a newly versioned artifact.
 
 - Windows installers and Android APKs are built locally, on demand.
+- Use `pnpm build:all` from WSL Ubuntu when producing both platforms for one release; it increments the version once and builds both platforms with the same version.
+- The individual commands `pnpm android:apk` and `pnpm windows:installer` each increment the patch version independently.
 - Increment the patch version for each new build invocation, after validating that the required tools and inputs are available and immediately before compilation.
 - Set the version in the platform metadata before compiling, and include the same version in the resulting artifact filename.
 - Examples: `Airling_0.1.1_x64-setup.exe`, `Airling_0.1.1_x64_en-US.msi`, `Airling_0.1.1.apk`.
