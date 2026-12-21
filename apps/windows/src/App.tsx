@@ -165,6 +165,7 @@ export default function App() {
   const [hostTransfers, setHostTransfers] = useState<TransferMetadata[]>([]);
   const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
   const [launchingHostTransfer, setLaunchingHostTransfer] = useState(false);
+  const [hostSendCompleted, setHostSendCompleted] = useState(false);
   const [cancelingHostFile, setCancelingHostFile] = useState(false);
   const [gestureStatus, setGestureStatus] = useState("Waiting for camera…");
   const [gestureProgress, setGestureProgress] = useState(0);
@@ -664,7 +665,12 @@ export default function App() {
       const result = await invoke<string>("launch_host_transfer");
       setNotice(result);
       if (pendingHostFile) await recordActivity("sent_to_device", pendingHostFile.fileName, pendingHostFile.size);
+      // Keep the selected file visible long enough to play its delivery animation,
+      // then move it directly into Files & Activity without received-file actions.
+      setHostSendCompleted(true);
+      await new Promise((resolve) => window.setTimeout(resolve, 560));
       setPendingHostFile(null);
+      setHostSendCompleted(false);
       await refreshTransfers();
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
@@ -1011,7 +1017,7 @@ export default function App() {
               <div className={"host-file-stage file-tone-" + fileTypeTone(pendingHostFile.fileName) + (gestureGrabbed ? " is-grabbed" : "")} aria-live="polite">
                 <div
                   key={pendingHostFile.fileName}
-                  className={"host-floating-file" + (launchingHostTransfer ? " is-sending" : "")}
+                  className={"host-floating-file" + (hostSendCompleted ? " is-sending" : "")}
                   aria-label={pendingHostFile.fileName}
                 >
                   <div className="host-file-document" aria-hidden="true"><div className="host-file-document-head"><span>{fileTypeIcon(pendingHostFile.fileName)}</span><b>{pendingHostFile.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</b></div><i /><i /><i /><strong>{pendingHostFile.fileName}</strong></div>
