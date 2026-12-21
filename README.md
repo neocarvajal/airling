@@ -28,10 +28,10 @@ The project combines a lightweight transfer service, native device discovery, se
 | Windows desktop | Tauri 2 + React UI, device discovery, embedded Node.js host runtime, in-app sharing controls, secure QR pairing generation, authenticated transfer listing |
 | Windows transfers | Native file dialogs, streaming upload/download, live byte-level progress, size and SHA-256 verification |
 | Live events | Authenticated WebSocket client, reconnect handling, live transfer-list updates |
-| Android client | Native Kotlin QR scanner, mDNS service matching, certificate pinning, HTTPS pairing claim |
+| Android client | Native Kotlin QR scanner, mDNS service matching, certificate pinning, HTTPS pairing claim, encrypted session restore and host rediscovery |
 | Gesture recognition and synchronized feedback | Planned |
 
-The Windows client keeps its pairing token in application memory; it is not persisted. The transfer service stores received files and transfer metadata on the host.
+The Android client encrypts its paired-device credential and certificate pin with an Android Keystore-backed AES-GCM key. The server stores only SHA-256 token digests, allowing sessions to survive host restarts without storing bearer tokens in plaintext.
 
 ## How it works
 
@@ -115,7 +115,8 @@ See the component documentation for platform-specific setup and security details
 
 - Pairing codes are short-lived, single-use, and rate-limited.
 - Transfer APIs and WebSocket events require a bearer token issued after pairing.
-- Tokens are held in memory and are invalidated when the server restarts.
+- The server persists only SHA-256 digests of paired-device tokens; raw bearer tokens stay on clients and Android encrypts its token with Android Keystore.
+- Paired-device tokens survive server restarts and can be revoked through the local API.
 - LAN bindings use HTTPS/WSS by default. TLS 1.2 is the minimum.
 - The Windows client requires the host's public certificate as an explicit trust anchor and still validates the certificate SAN against the discovered host address.
 - Bearer tokens are not placed in URLs.
