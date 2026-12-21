@@ -39,6 +39,13 @@ interface TransferProgress {
   totalBytes: number;
 }
 
+interface HostPairingInfo {
+  code: string;
+  expiresInSeconds: number;
+  certificatePem: string;
+  fingerprintSha256: string;
+}
+
 interface HostServerStatus {
   status: "starting" | "running" | "stopped" | "error";
   message?: string | null;
@@ -74,6 +81,8 @@ export default function App() {
   const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
   const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting" });
+  const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
+  const [creatingHostPairing, setCreatingHostPairing] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
@@ -197,6 +206,31 @@ export default function App() {
       void invoke("stop_event_listener", { connectionId }).catch(() => undefined);
     };
   }, [paired, selectedServer, sessionToken, certificatePem]);
+
+  async function createHostPairing() {
+    if (!isTauri()) return;
+    setCreatingHostPairing(true);
+    setError("");
+    setNotice("");
+    try {
+      const info = await invoke<HostPairingInfo>("create_host_pairing");
+      setHostPairingInfo(info);
+      setNotice("A new one-time pairing code is ready. It expires in two minutes.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setCreatingHostPairing(false);
+    }
+  }
+
+  async function copyHostValue(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setNotice(label + " copied to the clipboard.");
+    } catch {
+      setError("Could not copy the " + label.toLowerCase() + ". Select and copy it manually.");
+    }
+  }
 
   async function discover() {
     if (!isTauri()) {
@@ -339,6 +373,37 @@ export default function App() {
         </button>
         {error && <p className="error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
+      </section>
+
+      <section className="pairing-panel host-pairing">
+        <div className="section-heading">
+          <h2>This device · Airling host</h2>
+          <span className={`connection-state ${hostServerStatus.status === "running" ? "connected" : "disconnected"}`}>
+            {hostServerStatus.status.toUpperCase()}
+          </span>
+        </div>
+        <p>Share files with nearby devices by generating a temporary pairing code. The code is valid for two minutes and can only be used once.</p>
+        {hostServerStatus.message && <p className="error" role="alert">{hostServerStatus.message}</p>}
+        <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || hostServerStatus.status !== "running"}>
+          {creatingHostPairing ? "Generating…" : hostPairingInfo ? "Generate new pairing code" : "Generate pairing code"}
+        </button>
+        {hostPairingInfo && (
+          <div className="host-pairing-details">
+            <div className="host-code-row">
+              <div>
+                <small>ONE-TIME PAIRING CODE · EXPIRES IN {hostPairingInfo.expiresInSeconds}s</small>
+                <strong className="host-code">{hostPairingInfo.code}</strong>
+              </div>
+              <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy code</button>
+            </div>
+            <div className="host-certificate-heading">
+              <strong>Host certificate</strong>
+              <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.certificatePem, "Certificate")}>Copy certificate</button>
+            </div>
+            <small>SHA-256 fingerprint: {hostPairingInfo.fingerprintSha256}</small>
+            <textarea aria-label="Host TLS certificate PEM" readOnly value={hostPairingInfo.certificatePem} rows={5} />
+          </div>
+        )}
       </section>
 
       <section className="devices" aria-live="polite">
