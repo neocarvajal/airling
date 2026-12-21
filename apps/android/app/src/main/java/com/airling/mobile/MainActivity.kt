@@ -1139,7 +1139,7 @@ class MainActivity : AppCompatActivity() {
             val time = java.text.DateFormat.getDateTimeInstance(
                 java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
             ).format(java.util.Date(entry.optLong("occurredAt", 0)))
-            (name + " " + action) to "$action\\n$name · $size\\n$time"
+            (name + " " + action) to "$action\n$name · $size\n$time"
         }
         if (historyItems.isEmpty()) {
             AlertDialog.Builder(this)
