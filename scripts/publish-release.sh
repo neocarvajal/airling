@@ -97,6 +97,11 @@ while IFS= read -r changed; do
   [[ "$allowed" -eq 1 ]] || fail "Uncommitted source change detected: $changed. Keep the tested source immutable and resolve it before release."
 done < <(git diff --name-only)
 
+while IFS= read -r untracked; do
+  [[ -z "$untracked" || "$untracked" == artifacts/* ]] && continue
+  fail "Untracked source file detected: $untracked. Commit the tested source deliberately before publishing."
+done < <(git ls-files --others --exclude-standard)
+
 ASSETS=()
 APK="$ANDROID_DIR/Airling_$VERSION.apk"
 if [[ -f "$APK" ]]; then
