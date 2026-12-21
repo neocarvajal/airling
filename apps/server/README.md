@@ -1,24 +1,26 @@
 # Airling Local Server
 
-The local server provides streaming file transfer, one-time pairing, authenticated WebSocket events, persistent transfer metadata, and optional mDNS advertisement.
+The local server provides streaming file transfer, one-time pairing, authenticated WebSocket events, persistent transfer metadata, and controllable mDNS advertisement. Normal desktop users do not run this service manually: the Windows app bundles and manages it.
 
 ## Requirements
 
 - Node.js 22 or newer
 
-## Run
+## Standalone development
+
+The following commands are for developing or testing the server independently. They are not part of the normal desktop workflow; the Windows app starts and configures its bundled service automatically.
 
 ```sh
 pnpm --filter @airling/server start
 ```
 
-The server listens on `127.0.0.1:4318` by default. To expose it on a trusted local network, set `AIRLING_HOST=0.0.0.0`.
+The standalone server listens on `127.0.0.1:4318` by default. To expose it on a trusted local network, set `AIRLING_HOST=0.0.0.0`.
 
 ## Transport encryption
 
 When the server binds to a LAN interface (for example, `AIRLING_HOST=0.0.0.0`), Airling automatically creates and persists a self-signed TLS certificate and private key under `<AIRLING_STORAGE_DIR>/tls/`. The server then uses HTTPS/WSS and advertises `scheme=https` through mDNS. TLS 1.2 is the minimum. The certificate includes the host's active network IP addresses as IP SANs and is reused on restart.
 
-The startup log prints the certificate path and SHA-256 fingerprint. To display the public certificate for a trusted transfer, run `cat <AIRLING_STORAGE_DIR>/tls/server-cert.pem` on the host (never copy `server-key.pem`). To create a one-time pairing code locally, run `pnpm --filter @airling/server pairing:start` from the repository root on the host. The helper contacts the loopback-only pairing endpoint and prints the six-digit code and its expiry. Transfer the public certificate and code to Windows through a trusted out-of-band channel. In the Windows pairing screen, paste the PEM contents; Windows then trusts that exact certificate for the pairing request and still verifies the certificate's SAN against the discovered IP. Never send the private key. The self-signed certificate is not trusted merely because mDNS advertises the device.
+The startup log prints the certificate path and SHA-256 fingerprint. To display the public certificate for a trusted transfer, run `cat <AIRLING_STORAGE_DIR>/tls/server-cert.pem` on the host (never copy `server-key.pem`). For standalone development only, `pnpm --filter @airling/server pairing:start` creates a one-time code through the loopback-only pairing endpoint. In the desktop app, the host panel creates this code internally. In the Windows pairing screen, paste the PEM contents; Windows then trusts that exact certificate for the pairing request and still verifies the certificate's SAN against the discovered IP. Never send the private key. The self-signed certificate is not trusted merely because mDNS advertises the device.
 
 To disable automatic TLS provisioning for a LAN development server, set `AIRLING_TLS_AUTO=false`. To supply an existing certificate, set both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`.
 
@@ -62,6 +64,8 @@ Codes are single-use; claim attempts are limited to five per source IP per minut
 
 - `GET /health`: server status and protocol version.
 - `POST /api/pairing/start`: host-only pairing initiation.
+- `POST /api/host/discovery`: loopback-only mDNS visibility control; accepts `{ "enabled": boolean }`.
+- `POST /api/host/shutdown`: loopback-only graceful shutdown request.
 - `POST /api/pairing/claim`: one-time code claim.
 - `GET /api/transfers`: authenticated list of available transfers and their metadata.
 - `POST /api/transfers`: authenticated streaming upload with size and SHA-256 validation.
@@ -74,7 +78,7 @@ Upload requests include `x-airling-file-name`, `x-airling-file-size`, and `x-air
 
 ## Discovery
 
-The server advertises `_airling._tcp.local` on non-loopback bindings. TXT metadata includes protocol version, transport scheme, and API paths. Discovery is not authentication; clients must still validate the server's TLS certificate and pair.
+The server advertises `_airling._tcp.local` on non-loopback bindings when discovery is enabled. The desktop app can toggle this advertisement through the loopback-only host-control endpoint without restarting the service. TXT metadata includes protocol version, transport scheme, and API paths. Discovery is not authentication; clients must still validate the server's TLS certificate and pair.
 
 ## Limitations
 
