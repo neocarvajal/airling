@@ -486,6 +486,7 @@ class MainActivity : AppCompatActivity() {
                     showStatus("Securely paired with ${payload.serviceName}. This device will reconnect without another QR scan.")
                     scanButton.text = "Pair another device"
                     scannerContainer.visibility = View.GONE
+                    manualPairingPanel.visibility = View.GONE
                     transferPanel.visibility = View.VISIBLE
                     scanBusy.set(true)
                     receiveSwitch.isChecked = true
