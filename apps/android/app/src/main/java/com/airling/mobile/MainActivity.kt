@@ -1306,13 +1306,14 @@ class MainActivity : AppCompatActivity() {
                 val extension = transfer.fileName.substringAfterLast('.', "")
                     .lowercase().filter { it.isLetterOrDigit() }.take(10)
                 val previewName = if (extension.isNotEmpty()) "${transfer.id}.$extension" else transfer.id
-                previewFile = java.io.File(previewDirectory, previewName)
-                temporary.copyTo(previewFile, overwrite = true)
+                val destinationFile = java.io.File(previewDirectory, previewName)
+                previewFile = destinationFile
+                temporary.copyTo(destinationFile, overwrite = true)
                 temporary.delete()
                 val contentUri = FileProvider.getUriForFile(
                     this,
                     "${applicationContext.packageName}.fileprovider",
-                    previewFile
+                    destinationFile
                 )
                 val mimeType = MimeTypeMap.getSingleton()
                     .getMimeTypeFromExtension(extension) ?: "application/octet-stream"
@@ -1327,7 +1328,7 @@ class MainActivity : AppCompatActivity() {
                         transferStatus.text = "Opened ${transfer.fileName}. A private preview copy is kept temporarily by Airling."
                         showIncomingFileBounce(transfer.fileName, "Ready to view ✓")
                     } catch (_: ActivityNotFoundException) {
-                        previewFile.delete()
+                        destinationFile.delete()
                         transferStatus.text = "No app can open this file type. Use Save to this phone to choose another app or location."
                         showIncomingFileBounce(transfer.fileName, "Ready to save")
                     }
