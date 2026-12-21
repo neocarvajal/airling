@@ -48,13 +48,15 @@ $timestampUrl = if ($env:AIRLING_SIGNING_TIMESTAMP_URL) {
     "http://timestamp.digicert.com"
 }
 
+$signtoolPath = if ($signtool.PSObject.Properties.Name -contains "Source" -and $signtool.Source) { $signtool.Source } else { $signtool.FullName }
+
 Write-Host "Signing $(Split-Path -Leaf $FilePath) with certificate $thumbprint"
-& $signtool.Source sign /sha1 $thumbprint /s My /fd SHA256 /tr $timestampUrl /td SHA256 /d "Airling" $FilePath
+& $signtoolPath sign /sha1 $thumbprint /s My /fd SHA256 /tr $timestampUrl /td SHA256 /d "Airling" $FilePath
 if ($LASTEXITCODE -ne 0) {
     throw "signtool failed to sign $FilePath (exit code $LASTEXITCODE)."
 }
 
-& $signtool.Source verify /pa /v $FilePath
+& $signtoolPath verify /pa /v $FilePath
 if ($LASTEXITCODE -ne 0) {
     throw "Signature verification failed for $FilePath."
 }
