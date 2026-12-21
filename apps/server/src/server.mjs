@@ -445,7 +445,7 @@ const server = tlsCertPath
   : createServer(requestHandler);
 
 server.on("upgrade", (request, socket, head) => {
-  const url = new URL(request.url ?? "/", `${transportScheme}://${request.headers.host ?? "localhost}`);
+  const url = new URL(request.url ?? "/", `${transportScheme}://${request.headers.host ?? "localhost"}`);
   if (url.pathname === "/api/host/events") {
     if (!isLoopbackAddress(request.socket.remoteAddress)) {
       socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
