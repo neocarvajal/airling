@@ -5,6 +5,7 @@
   "description": "Gesture-powered local file transfer between Windows and Android.",
   "scripts": {
     "typecheck": "pnpm -r --if-present typecheck",
-    "version:set": "node scripts/set-version.mjs"
+    "version:set": "node scripts/set-version.mjs",
+    "android:apk": "bash apps/android/scripts/build-apk.sh"
   }
 }
