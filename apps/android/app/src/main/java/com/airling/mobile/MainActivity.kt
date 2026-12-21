@@ -204,8 +204,11 @@ class MainActivity : AppCompatActivity() {
                 bottomInset + (20 * resources.displayMetrics.density).toInt())
             if (ime.bottom > 0 && manualPairingCode.hasFocus()) {
                 manualPairingCode.post {
-                    rootScrollView.smoothScrollTo(0, manualPairingCode.bottom -
-                        rootScrollView.height + rootScrollView.paddingBottom + 24)
+                    rootScrollView.requestChildRectangleOnScreen(
+                        manualPairingCode,
+                        android.graphics.Rect(0, 0, manualPairingCode.width, manualPairingCode.height),
+                        true
+                    )
                 }
             }
             insets
