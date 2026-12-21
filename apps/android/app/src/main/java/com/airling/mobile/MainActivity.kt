@@ -538,7 +538,7 @@ class MainActivity : AppCompatActivity() {
                 serviceName = "Airling Windows",
                 port = 4318,
                 code = code,
-                expiresAtUnixMs = System.currentTimeMillis() + 120_000,
+                expiresAtUnixMs = System.currentTimeMillis() + 180_000,
                 certificate = null,
                 fingerprint = ""
             )
@@ -714,6 +714,7 @@ class MainActivity : AppCompatActivity() {
             val code = json.getString("code")
             val expiresAt = json.getLong("expiresAtUnixMs")
             val fingerprint = json.getString("fingerprintSha256")
+            val hostAddress = json.optString("hostAddress").trim()
             require(port in 1..65535 && json.getString("scheme") == "https") { "The pairing endpoint is invalid." }
             require(json.getString("httpPath") == "/api/transfers" && json.getString("eventsPath") == "/api/events") {
                 "The QR advertises unsupported Airling endpoints."
@@ -729,12 +730,18 @@ class MainActivity : AppCompatActivity() {
             val payload = PairingPayload(serviceName, port, code, expiresAt, null, normalizeFingerprint(fingerprint))
             pairingPayload = payload
             manualPairingCode.setText(code)
-            val enteredHost = manualHostAddress.text.toString().trim()
-            if (enteredHost.isNotBlank()) {
-                connectToHostAddress(enteredHost, payload)
+            if (hostAddress.isNotBlank() && hostAddress.matches(Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))) {
+                manualHostAddress.setText(hostAddress)
+                showStatus("QR verified. Connecting directly to $hostAddress…")
+                connectToHostAddress(hostAddress, payload)
             } else {
-                showStatus("QR verified. Looking for $serviceName on your local network…")
-                startServiceDiscovery(serviceName)
+                val enteredHost = manualHostAddress.text.toString().trim()
+                if (enteredHost.isNotBlank()) {
+                    connectToHostAddress(enteredHost, payload)
+                } else {
+                    showStatus("QR verified. Looking for $serviceName on your local network…")
+                    startServiceDiscovery(serviceName)
+                }
             }
         } catch (error: Exception) {
             scanBusy.set(false)
