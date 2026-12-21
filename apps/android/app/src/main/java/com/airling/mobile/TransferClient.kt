@@ -274,10 +274,14 @@ internal class TransferClient(
                 }
             }
         } catch (error: IOException) {
+            destination.delete()
             if (cancellationRequested.get()) {
-                destination.delete()
                 throw IllegalStateException("Transfer cancelled.")
             }
+            throw error
+        } catch (error: Exception) {
+            // Never leave an unverified partial file at the caller's destination.
+            destination.delete()
             throw error
         } finally {
             activeCall.compareAndSet(call, null)
