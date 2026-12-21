@@ -567,7 +567,59 @@ class MainActivity : AppCompatActivity() {
             acquire()
         }
         val found = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-        val resolving = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val queuedServices = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val pendingServices = java.util.ArrayDeque<NsdServiceInfo>()
+        var resolutionInProgress = false
+        lateinit var resolveNext: () -> Unit
+        resolveNext = {
+            if (!resolutionInProgress && pendingServices.isNotEmpty()) {
+                val candidate = pendingServices.removeFirst()
+                resolutionInProgress = true
+                try {
+                    // Android NSD permits only one active resolveService request.
+                    // Queue advertisements so nearby devices are resolved reliably.
+                    nsdManager.resolveService(candidate, object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                            resolutionInProgress = false
+                            resolveNext()
+                        }
+                        override fun onServiceResolved(resolved: NsdServiceInfo) {
+                            try {
+                                val address = resolved.host as? Inet4Address ?: return
+                                if (!address.isSiteLocalAddress || resolved.port != 4318) return
+                                val attrs = resolved.attributes
+                                val compatible = attrs["protocolVersion"]?.toString(Charsets.UTF_8) == "1" &&
+                                    attrs["scheme"]?.toString(Charsets.UTF_8) == "https" &&
+                                    attrs["httpPath"]?.toString(Charsets.UTF_8) == "/api/transfers" &&
+                                    attrs["eventsPath"]?.toString(Charsets.UTF_8) == "/api/events"
+                                if (!compatible) return
+                                val host = address.hostAddress ?: return
+                                val identity = "${resolved.serviceName}|$host"
+                                if (!found.add(identity)) return
+                                runOnUiThread {
+                                    val item = Button(this@MainActivity).apply {
+                                        text = "${resolved.serviceName}  ·  $host"
+                                        isAllCaps = false
+                                        setOnClickListener {
+                                            manualHostAddress.setText(host)
+                                            showStatus("Selected ${resolved.serviceName}. Enter the six-digit code shown on Windows.")
+                                        }
+                                    }
+                                    discoveredDevicesContainer.addView(item)
+                                    showStatus("Found ${found.size} network address(es) for Airling devices.")
+                                }
+                            } finally {
+                                resolutionInProgress = false
+                                resolveNext()
+                            }
+                        }
+                    })
+                } catch (_: Exception) {
+                    resolutionInProgress = false
+                    resolveNext()
+                }
+            }
+        }
         val listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) {
                 runOnUiThread { showStatus("Scanning your Wi-Fi network for Airling devices…") }
@@ -575,44 +627,10 @@ class MainActivity : AppCompatActivity() {
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                 if (!isAirlingService(serviceInfo)) return
                 val serviceKey = serviceInfo.serviceName.lowercase()
-                if (!resolving.add(serviceKey)) return
-                try {
-                    nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                            resolving.remove(serviceInfo.serviceName.lowercase())
-                        }
-                        override fun onServiceResolved(resolved: NsdServiceInfo) {
-                            resolving.remove(resolved.serviceName.lowercase())
-                            val address = resolved.host as? Inet4Address ?: return
-                            if (!address.isSiteLocalAddress || resolved.port != 4318) return
-                            val attrs = resolved.attributes
-                            val compatible = attrs["protocolVersion"]?.toString(Charsets.UTF_8) == "1" &&
-                                attrs["scheme"]?.toString(Charsets.UTF_8) == "https" &&
-                                attrs["httpPath"]?.toString(Charsets.UTF_8) == "/api/transfers" &&
-                                attrs["eventsPath"]?.toString(Charsets.UTF_8) == "/api/events"
-                            if (!compatible) return
-                            val host = address.hostAddress ?: return
-                            val identity = "${resolved.serviceName}|$host"
-                            if (!found.add(identity)) return
-                            runOnUiThread {
-                                val item = Button(this@MainActivity).apply {
-                                    text = "${resolved.serviceName}  ·  $host"
-                                    isAllCaps = false
-                                    setOnClickListener {
-                                        manualHostAddress.setText(host)
-                                        showStatus("Selected ${resolved.serviceName}. Enter the six-digit code shown on Windows.")
-                                    }
-                                }
-                                discoveredDevicesContainer.addView(item)
-                                showStatus("Found ${found.size} network address(es) for Airling devices.")
-                            }
-                        }
-                    })
-                } catch (_: Exception) {
-                    resolving.remove(serviceKey)
-                }
-            }
-            override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
+                if (!queuedServices.add(serviceKey)) return
+                pendingServices.addLast(serviceInfo)
+                resolveNext()
+            }            override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
                 runOnUiThread {
