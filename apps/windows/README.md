@@ -17,6 +17,14 @@ The Windows client is a Tauri 2 application with a React frontend and Rust nativ
 - Live transfer-list updates from `transfer.created` events and a full refresh after each successful reconnect.
 - Connection state displayed in the paired-device panel.
 
+## Embedded host server
+
+The Windows desktop app now starts its local Airling transfer server as a managed child process and stops it when the app exits. The bundled service binds to the local network on port `4318`, advertises through mDNS, and provisions HTTPS for LAN connections.
+
+The build preparation script stages a pinned Node.js 24.23.0 Windows x64 runtime and the server's production dependencies under `src-tauri/resources/`. The Node.js archive SHA-256 is checked before extraction. These generated resources are ignored by Git and included in the Tauri bundle. End users do not need to install Node.js separately.
+
+Host data is stored under the Tauri application data directory in `transfers/`; the embedded service log is `server.log` in the application data directory. The header displays the embedded server lifecycle status. This host integration is an early milestone: the in-app host pairing-code and certificate-sharing workflow is still being completed.
+
 ## Development
 
 ```sh
@@ -26,6 +34,14 @@ pnpm --filter @airling/windows tauri dev
 pnpm --filter @airling/windows tauri build
 pnpm --filter @airling/windows test:native
 ```
+
+Tauri's development and build hooks automatically run `prepare:runtime`. To stage the resources manually:
+
+```powershell
+pnpm --filter @airling/windows prepare:runtime
+```
+
+The preparation step downloads the pinned Node.js archive, verifies its SHA-256 checksum, extracts `node.exe`, and installs only production dependencies for the local server.
 
 ## TLS trust
 
