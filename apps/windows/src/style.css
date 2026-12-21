@@ -914,3 +914,134 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
 @media (prefers-reduced-motion: reduce) {
   .history-overlay, .host-control-card { animation: none !important; }
 }
+
+
+/* Drag-and-drop and gesture feedback: motion is state-driven and never blocks OS drops. */
+.file-drop-overlay {
+  position: fixed;
+  z-index: 80;
+  inset: 12px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(85,230,223,.8);
+  border-radius: 26px;
+  background: rgba(7,14,29,.82);
+  box-shadow: inset 0 0 0 1px rgba(85,230,223,.14), 0 0 0 5px rgba(85,230,223,.07);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+  animation: airling-drop-in .18s ease-out both;
+}
+.file-drop-card {
+  display: grid;
+  justify-items: center;
+  gap: 11px;
+  width: min(360px, calc(100% - 40px));
+  padding: 34px 26px;
+  border: 1px solid rgba(85,230,223,.34);
+  border-radius: 24px;
+  background: linear-gradient(145deg, rgba(25,37,65,.98), rgba(11,16,32,.98));
+  box-shadow: 0 24px 80px rgba(0,0,0,.4), 0 0 46px rgba(85,230,223,.1);
+  text-align: center;
+}
+.file-drop-card strong { color: #f3f6ff; font-size: 17px; letter-spacing: -.035em; }
+.file-drop-card small { max-width: 250px; color: #a0aec8; font-size: 11px; line-height: 1.55; }
+.file-drop-document {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 76px;
+  border: 1px solid rgba(85,230,223,.75);
+  border-radius: 12px 18px 12px 12px;
+  color: #071722;
+  background: linear-gradient(150deg, #c8fbff, #55e6df 70%, #a78bfa);
+  box-shadow: 0 12px 30px rgba(85,230,223,.2);
+  animation: airling-drop-float 1.65s ease-in-out infinite;
+}
+.file-drop-document::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 17px;
+  height: 17px;
+  border-left: 1px solid rgba(7,23,34,.22);
+  border-bottom: 1px solid rgba(7,23,34,.22);
+  border-radius: 0 11px 0 6px;
+  background: #a78bfa;
+}
+.file-drop-document span { font-size: 30px; font-weight: 400; line-height: 1; }
+.file-drop-orbit {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  border: 1px solid rgba(85,230,223,.22);
+  border-radius: 50%;
+  animation: airling-orbit-pulse 2.2s ease-out infinite;
+}
+.file-drop-orbit i {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a78bfa;
+  box-shadow: 0 0 15px rgba(167,139,250,.9);
+}
+.host-floating-file:not(.is-grabbed):not(.is-sending) > span {
+  animation: airling-file-hover 1.55s ease-in-out infinite;
+}
+.host-floating-file.is-grabbed > span {
+  box-shadow: 0 0 0 5px rgba(85,230,223,.1), 0 10px 28px rgba(85,230,223,.28);
+}
+.host-floating-file.is-sending > span {
+  animation: airling-file-launch 480ms cubic-bezier(.2,.8,.2,1) both;
+}
+.host-floating-file > span {
+  border-color: rgba(85,230,223,.72);
+  color: #eaffff;
+  background: linear-gradient(145deg, #1d3152, #111a30);
+  box-shadow: 0 8px 24px rgba(0,0,0,.32), 0 0 18px rgba(85,230,223,.16);
+}
+.host-floating-file small {
+  color: #f3f6ff;
+  background: rgba(7,14,29,.92);
+}
+.host-swipe-target {
+  border-color: rgba(85,230,223,.42);
+  background:
+    radial-gradient(circle at 90% 50%, rgba(167,139,250,.16), transparent 38%),
+    linear-gradient(110deg, #141d33, #1d3152 72%, #111a30);
+}
+.host-swipe-target.dragging {
+  box-shadow: inset 0 0 0 1px rgba(85,230,223,.16), 0 0 26px rgba(85,230,223,.09);
+}
+.host-swipe-handle {
+  transition: box-shadow .16s ease, background .16s ease;
+  box-shadow: 0 4px 16px rgba(85,230,223,.22);
+}
+.host-swipe-target.dragging .host-swipe-handle {
+  background: #c8fbff;
+  box-shadow: 0 0 0 6px rgba(85,230,223,.13), 0 0 24px rgba(85,230,223,.5);
+}
+.host-swipe-fill { background: linear-gradient(90deg, #55e6df, #a78bfa); }
+.transfer-progress progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #55e6df, #a78bfa, #55e6df);
+  background-size: 200% 100%;
+}
+@keyframes airling-drop-in { from { opacity: 0; transform: scale(.99); } to { opacity: 1; transform: scale(1); } }
+@keyframes airling-drop-float { 0%,100% { transform: translateY(2px) rotate(-2deg); } 50% { transform: translateY(-9px) rotate(2deg); } }
+@keyframes airling-orbit-pulse { 0% { transform: scale(.82); opacity: .25; } 65% { transform: scale(1.16); opacity: .8; } 100% { transform: scale(1.3); opacity: 0; } }
+@keyframes airling-file-hover { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-8px) rotate(2deg); } }
+@keyframes airling-file-launch { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-13px) scale(1.12); } 100% { transform: translateY(-35px) scale(.45); opacity: .1; } }
+@media (prefers-reduced-motion: reduce) {
+  .file-drop-overlay, .file-drop-document, .file-drop-orbit,
+  .host-floating-file:not(.is-grabbed):not(.is-sending) > span {
+    animation: none !important;
+  }
+}
+@media (max-width: 560px) {
+  .file-drop-overlay { inset: 7px; border-radius: 18px; }
+  .file-drop-card { padding: 26px 18px; }
+}
