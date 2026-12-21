@@ -13,6 +13,10 @@ VERSION_FILES=(
   "apps/android/app/build.gradle.kts"
 )
 
+if ! command -v node >/dev/null 2>&1; then
+  echo "ERROR: Node.js is required for local version management."
+  exit 1
+fi
 if [[ "$(git -C "$REPO_ROOT" branch --show-current)" != "main" ]]; then
   echo "ERROR: Local release builds must run from main."
   exit 1
