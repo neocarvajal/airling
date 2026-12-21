@@ -2,7 +2,7 @@ import fs from "node:fs";
 
 const version = process.argv[2];
 
-if (!version || !/^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?$/.test(version)) {
+if (!version || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/.test(version)) {
   console.error("Usage: pnpm version:set <MAJOR.MINOR.PATCH[-prerelease]>");
   process.exit(1);
 }
@@ -26,17 +26,17 @@ const jsonFiles = [
 const preparedJson = jsonFiles.map((path) => {
   const data = JSON.parse(fs.readFileSync(path, "utf8"));
   data.version = version;
-  return [path, `${JSON.stringify(data, null, 2)}\\n`];
+  return [path, `${JSON.stringify(data, null, 2)}\n`];
 });
 
 const gradlePath = "apps/android/app/build.gradle.kts";
 const gradle = fs.readFileSync(gradlePath, "utf8");
-const updatedGradle = gradle.replace(/(versionName\\s*=\\s*")[^"]+(")/, `$1${version}$2`);
+const updatedGradle = gradle.replace(/(versionName\s*=\s*")[^"]+(")/, `$1${version}$2`);
 if (updatedGradle === gradle) {
   throw new Error(`Could not find versionName in ${gradlePath}`);
 }
 
-const withVersionCode = updatedGradle.replace(/versionCode\\s*=\\s*\\d+/, `versionCode = ${androidVersionCode}`);
+const withVersionCode = updatedGradle.replace(/versionCode\s*=\s*\d+/, `versionCode = ${androidVersionCode}`);
 if (withVersionCode === updatedGradle) {
   throw new Error(`Could not find versionCode in ${gradlePath}`);
 }
