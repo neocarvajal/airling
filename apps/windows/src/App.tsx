@@ -151,7 +151,6 @@ export default function App() {
   const [paired, setPaired] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
   const [transfers, setTransfers] = useState<TransferMetadata[]>([]);
-  const [incomingTransferId, setIncomingTransferId] = useState("");
   const [loadingTransfers, setLoadingTransfers] = useState(false);
   const [downloadingTransferId, setDownloadingTransferId] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -354,8 +353,6 @@ export default function App() {
               });
             }
             if (payload.type === "transfer.created" && payload.transfer) {
-              setIncomingTransferId(payload.transfer.id);
-              window.setTimeout(() => setIncomingTransferId((current) => current === payload.transfer!.id ? "" : current), 3200);
               setTransfers((current) => [
                 payload.transfer!,
                 ...current.filter((item) => item.id !== payload.transfer!.id),
@@ -527,35 +524,6 @@ export default function App() {
       setNotice(cancelled ? "Cancelling transfer and removing the incomplete file…" : "No active transfer to cancel.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
-    }
-  }
-
-  async function downloadTransfer(transfer: TransferMetadata) {
-    if (!selectedServer || !sessionToken || uploading || launchingHostTransfer || downloadingTransferId.length > 0 || !isTauri()) return;
-    setDownloadingTransferId(transfer.id);
-    transferSampleRef.current = null;
-    setTransferProgress(null);
-    setError("");
-    setNotice("");
-    try {
-      const result = await invoke<string>("download_transfer", {
-        server: selectedServer,
-        transfer,
-        token: sessionToken,
-        certificatePem,
-      });
-      setNotice(result);
-      if (result.startsWith("Downloaded and verified ")) {
-        await recordActivity("downloaded_to_pc", transfer.fileName, transfer.size, transfer.id);
-      }
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : String(cause);
-      if (message.toLowerCase().includes("cancelled")) setNotice("Transfer cancelled. The incomplete file was discarded.");
-      else setError(message);
-    } finally {
-      setDownloadingTransferId("");
-      transferSampleRef.current = null;
-    setTransferProgress(null);
     }
   }
 
