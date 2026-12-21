@@ -44,8 +44,8 @@ restore_version_on_failure() {
 }
 trap restore_version_on_failure EXIT
 
-VERSION_BUMPED=1
 bash "$REPO_ROOT/scripts/bump-version-before-build.sh"
+VERSION_BUMPED=1
 NEXT_VERSION="$(node -p "require('$REPO_ROOT/package.json').version")"
 SOURCE_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 # Include staged and unstaged tracked edits in the isolated build source.
