@@ -660,7 +660,26 @@ async fn launch_host_transfer(
     if session.token.is_empty() || session.token_type != "Bearer" {
         return Err("The local Airling service returned an invalid upload token.".into());
     }
-    let result = upload_selected_file_to_host(app, path, session.token, pairing.certificate_pem).await?;
+    let upload_result = upload_selected_file_to_host(
+        app,
+        path,
+        session.token.clone(),
+        pairing.certificate_pem,
+    ).await;
+
+    // This one-use host-local token is not a paired device credential. Revoke it
+    // immediately after the upload attempt so the durable session registry stays clean.
+    let revoke = local_client
+        .post("https://127.0.0.1:4318/api/pairing/revoke")
+        .bearer_auth(&session.token)
+        .send()
+        .await
+        .map_err(|_| "The local transfer finished, but its temporary authorization could not be revoked.".to_string())?;
+    if !revoke.status().is_success() {
+        return Err("The local transfer finished, but its temporary authorization could not be revoked.".into());
+    }
+
+    let result = upload_result?;
     *state.0.lock().map_err(|_| "Could not access the pending transfer.".to_string())? = None;
     Ok(result)
 }
