@@ -167,8 +167,10 @@ class MainActivity : AppCompatActivity() {
         manualPairingCode.setOnFocusChangeListener { view, hasFocus ->
             if (hasFocus) {
                 view.post {
-                    val scroll = view.parent?.parent as? android.widget.ScrollView
-                    scroll?.smoothScrollTo(0, view.bottom)
+                    view.requestRectangleOnScreen(
+                        android.graphics.Rect(0, 0, view.width, view.height),
+                        true
+                    )
                 }
             }
         }
@@ -372,8 +374,10 @@ class MainActivity : AppCompatActivity() {
             manualPairingCode.post {
                 val keyboard = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                 keyboard.showSoftInput(manualPairingCode, InputMethodManager.SHOW_IMPLICIT)
-                (manualPairingCode.parent?.parent as? android.widget.ScrollView)
-                    ?.smoothScrollTo(0, manualPairingCode.bottom)
+                manualPairingCode.requestRectangleOnScreen(
+                    android.graphics.Rect(0, 0, manualPairingCode.width, manualPairingCode.height),
+                    true
+                )
             }
             showStatus("Enter the six-digit code displayed on Windows.")
             return
