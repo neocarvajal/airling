@@ -138,7 +138,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var receiveAnimationLabel: TextView
     private var receiveOverlayDialog: android.app.Dialog? = null
     private var receiveOverlayDismiss: Runnable? = null
-    private lateinit var gestureLaunchView: GestureLaunchView
     private lateinit var receiveSwitch: Switch
     private var pendingUploadUri: Uri? = null
     private var pendingDownload: AirlingTransfer? = null
@@ -158,7 +157,6 @@ class MainActivity : AppCompatActivity() {
     private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             pendingUploadUri = uri
-            gestureLaunchView.visibility = View.GONE
             transferStatus.text = "File attached: ${selectedFileName(uri)}. Air Grab is starting…"
             showGestureSendDialog(uri)
         }
@@ -215,16 +213,6 @@ class MainActivity : AppCompatActivity() {
         receivingEnabled = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
             .getBoolean("receiving_enabled", true)
         receiveSwitch.isChecked = receivingEnabled
-        gestureLaunchView = findViewById(R.id.gestureLaunchView)
-        gestureLaunchView.visibility = View.GONE
-        val sendPendingUpload = {
-            val uri = pendingUploadUri
-            pendingUploadUri = null
-            gestureLaunchView.visibility = View.GONE
-            if (uri != null) uploadSelectedFile(uri)
-        }
-        gestureLaunchView.onLaunch = null
-        gestureLaunchView.setOnClickListener(null)
         transferPanel.visibility = View.GONE
         findViewById<Button>(R.id.uploadButton).setOnClickListener { uploadPicker.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
