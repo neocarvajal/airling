@@ -136,6 +136,21 @@ test("pairing protects transfers and transfer metadata survives restart", async 
   await once(running.child, "exit");
   running = await startServer(storageDirectory, port);
 
+  const restoredSession = await fetch(`${running.baseUrl}/api/transfers`, {
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(restoredSession.status, 200, "paired-device sessions should survive a server restart");
+
+  const revoked = await fetch(`${running.baseUrl}/api/pairing/revoke`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(revoked.status, 200);
+  const deniedAfterRevoke = await fetch(`${running.baseUrl}/api/transfers`, {
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(deniedAfterRevoke.status, 401);
+
   const newToken = await pair(running.baseUrl);
   const restored = await fetch(`${running.baseUrl}/api/transfers/${result.transfer.id}`, {
     headers: { authorization: `Bearer ${newToken}` }
