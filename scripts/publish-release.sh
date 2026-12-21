@@ -37,8 +37,23 @@ ORIGIN="$(git remote get-url origin)"
 git fetch origin main --tags
 LOCAL_HEAD="$(git rev-parse HEAD)"
 REMOTE_HEAD="$(git rev-parse origin/main)"
-[[ "$LOCAL_HEAD" == "$REMOTE_HEAD" ]] ||
-  fail "Local main must match origin/main before publishing. Commit/push source changes and pull the latest main."
+if [[ "$LOCAL_HEAD" != "$REMOTE_HEAD" ]]; then
+  git merge-base --is-ancestor origin/main HEAD ||
+    fail "Local main diverges from origin/main. Reconcile the branch before publishing."
+  AHEAD_COUNT="$(git rev-list --count origin/main..HEAD)"
+  [[ "$AHEAD_COUNT" == "1" ]] ||
+    fail "Only one local version-bump commit may be ahead of origin/main. Review and push other source commits deliberately."
+  AHEAD_MESSAGE="$(git log -1 --format=%s HEAD)"
+  [[ "$AHEAD_MESSAGE" =~ ^chore\(release\):\ bump\ version\ to\ [0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+    fail "The local commit ahead of origin/main is not the expected build version commit."
+  while IFS= read -r changed; do
+    allowed=0
+    for version_file in "${VERSION_FILES[@]}"; do
+      [[ "$changed" == "$version_file" ]] && allowed=1 && break
+    done
+    [[ "$allowed" -eq 1 ]] || fail "The local version commit contains a non-version file: $changed"
+  done < <(git diff-tree --no-commit-id --name-only -r HEAD)
+fi
 
 VERSION="$(node -p "JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version")"
 [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.([0-9]+)\.([0-9]+)$ ]] || fail "Invalid stable version in package.json: $VERSION"
@@ -108,6 +123,7 @@ echo "Release candidate: Airling $VERSION"
 echo "Source commit:     $LOCAL_HEAD"
 echo "Assets to publish:"
 for asset in "${ASSETS[@]}"; do
+  [[ -s "$asset" ]] || fail "Build artifact is empty: $asset"
   ls -lh "$asset"
 done
 echo
