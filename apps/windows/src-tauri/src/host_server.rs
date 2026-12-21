@@ -18,6 +18,74 @@ pub struct EmbeddedServerState {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct HostPairingInfo {
+    pub code: String,
+    pub expires_in_seconds: u64,
+    pub certificate_pem: String,
+    pub fingerprint_sha256: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PairingStartResponse {
+    code: String,
+    expires_in_seconds: u64,
+}
+
+#[tauri::command]
+pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, String> {
+    // This intentionally bypasses certificate validation only for the fixed loopback
+    // endpoint owned by this desktop process. Remote device connections still validate
+    // the host certificate normally in the pairing and transfer commands.
+    let client = reqwest::Client::builder()
+        .danger_accept_invalid_certs(true)
+        .timeout(Duration::from_secs(5))
+        .build()
+        .map_err(|error| format!("Could not prepare the local pairing request: {error}"))?;
+    let response = client
+        .post("https://127.0.0.1:4318/api/pairing/start")
+        .send()
+        .await
+        .map_err(|_| "The local Airling server is not ready. Wait a moment and try again.".to_string())?;
+    if !response.status().is_success() {
+        return Err(format!("The local Airling server could not create a pairing code (HTTP {}).", response.status()));
+    }
+    let pairing: PairingStartResponse = response
+        .json()
+        .await
+        .map_err(|_| "The local Airling server returned an invalid pairing response.".to_string())?;
+    if pairing.code.len() != 6
+        || !pairing.code.bytes().all(|byte| byte.is_ascii_digit())
+        || pairing.expires_in_seconds == 0
+        || pairing.expires_in_seconds > 120
+    {
+        return Err("The local Airling server returned invalid pairing-code details.".into());
+    }
+
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    let certificate_path = app_data.join("transfers").join("tls").join("server-cert.pem");
+    let certificate_pem = fs::read_to_string(&certificate_path)
+        .map_err(|_| "The local TLS certificate is not available yet. Wait for the host server to finish starting.".to_string())?;
+    let certificate = native_tls::Certificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The local TLS certificate could not be read.".to_string())?;
+    let fingerprint = Sha256::digest(certificate.to_der()
+        .map_err(|_| "The local TLS certificate could not be encoded.".to_string())?);
+    let fingerprint_sha256 = fingerprint.iter()
+        .map(|byte| format!("{byte:02X}"))
+        .collect::<Vec<_>>()
+        .join(":");
+
+    Ok(HostPairingInfo {
+        code: pairing.code,
+        expires_in_seconds: pairing.expires_in_seconds,
+        certificate_pem,
+        fingerprint_sha256,
+    })
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EmbeddedServerStatus {
     pub status: String,
     pub message: Option<String>,
