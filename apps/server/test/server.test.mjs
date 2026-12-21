@@ -278,3 +278,58 @@ test("loopback host can claim repeated one-use sessions without LAN throttling",
     assert.equal(revoke.status, 200);
   }
 });
+
+
+test("cancelled uploads discard partial data and never enter transfer history", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-cancelled-upload-"));
+  const port = 48000 + Math.floor(Math.random() * 1000);
+  const running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const token = await pair(running.baseUrl);
+  const payload = Buffer.alloc(1024 * 1024, 0x41);
+  const digest = createHash("sha256").update(payload).digest("hex");
+  const controller = new AbortController();
+  let streamController;
+  const body = new ReadableStream({
+    start(stream) {
+      streamController = stream;
+    }
+  });
+  const uploadPromise = fetch(`${running.baseUrl}/api/transfers`, {
+    method: "POST",
+    duplex: "half",
+    signal: controller.signal,
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/octet-stream",
+      "x-airling-file-name": "cancelled.bin",
+      "x-airling-file-size": String(payload.length),
+      "x-airling-sha256": digest
+    },
+    body
+  });
+  streamController.enqueue(payload.subarray(0, 64 * 1024));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  controller.abort();
+  streamController.error(new Error("Test upload cancelled."));
+  await assert.rejects(uploadPromise);
+
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const listing = await fetch(`${running.baseUrl}/api/transfers`, {
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(listing.status, 200);
+  assert.deepEqual((await listing.json()).transfers, []);
+
+  const { readdir } = await import("node:fs/promises");
+  const storedFiles = await readdir(storageDirectory);
+  assert.equal(storedFiles.some((name) => name.endsWith(".part")), false);
+  assert.equal(storedFiles.some((name) => name === "transfers.json"), false);
+});
