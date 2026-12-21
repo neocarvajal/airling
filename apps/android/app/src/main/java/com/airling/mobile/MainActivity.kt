@@ -41,7 +41,6 @@ import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.SecureRandom
 import java.security.cert.CertificateException
-import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
