@@ -1828,8 +1828,9 @@ class MainActivity : AppCompatActivity() {
                         } else sourceBitmap
                         val mpImage = BitmapImageBuilder(bitmap).build()
                         gestureLandmarker?.detectAsync(mpImage, SystemClock.uptimeMillis())
-                        imageProxy.close()
                     } catch (_: Exception) {
+                        mainHandler.post { gestureStatusLabel?.text = "Hand tracking is warming up. Keep your hand in view." }
+                    } finally {
                         imageProxy.close()
                     }
                 }
