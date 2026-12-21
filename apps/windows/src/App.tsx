@@ -592,7 +592,7 @@ export default function App() {
       setGestureProgress(0);
       setGestureGrabbed(false);
       setGestureStatus("Show an open hand, then close it to grab the file");
-      setNotice("File ready. Slide to send or use Catch & Drop.");
+      setNotice("File ready · open your hand, then close it to grab and send.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -609,7 +609,7 @@ export default function App() {
         setSwipeStart(null);
           setGestureProgress(0);
         setGestureGrabbed(false);
-        setNotice("File ready · open your hand, then close it to send.");
+        setNotice("File ready · open your hand, then close it to grab and send.");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
