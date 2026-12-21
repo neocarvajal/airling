@@ -36,7 +36,7 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
 
-          const expected = process.env.RELEASE_VERSION;
+          const expected = process.env.RELEASE_VERSION.replace(/^v/, "");
           const root = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
           const server = JSON.parse(fs.readFileSync("apps/server/package.json", "utf8")).version;
           const windowsPackage = JSON.parse(fs.readFileSync("apps/windows/package.json", "utf8")).version;
