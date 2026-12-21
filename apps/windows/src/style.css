@@ -1045,3 +1045,72 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
   .file-drop-overlay { inset: 7px; border-radius: 18px; }
   .file-drop-card { padding: 26px 18px; }
 }
+
+
+/* The selected file is a centered visual cue, never a cursor for hand tracking. */
+.host-floating-file {
+  position: fixed !important;
+  z-index: 120;
+  top: 50% !important;
+  left: 50% !important;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: min(220px, 70vw);
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(.68);
+  pointer-events: none;
+  transition: none !important;
+  animation: airling-file-center-entry 680ms cubic-bezier(.18, 1.45, .32, 1) both;
+  filter: drop-shadow(0 18px 36px rgba(0,0,0,.4));
+}
+.host-floating-file > span {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 86px;
+  border: 1px solid rgba(85,230,223,.8);
+  border-radius: 18px 23px 18px 18px;
+  color: #eaffff;
+  background: linear-gradient(145deg, #253d63, #111a30 78%);
+  box-shadow: 0 16px 42px rgba(0,0,0,.34), 0 0 34px rgba(85,230,223,.24);
+  font-size: 39px;
+  animation: none !important;
+}
+.host-floating-file small {
+  display: block;
+  max-width: min(220px, 70vw);
+  overflow: hidden;
+  padding: 6px 12px;
+  border: 1px solid rgba(85,230,223,.24);
+  border-radius: 999px;
+  color: #f3f6ff;
+  background: rgba(11,16,32,.94);
+  box-shadow: 0 8px 24px rgba(0,0,0,.24);
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.host-floating-file.is-sending {
+  animation: airling-file-center-send 480ms cubic-bezier(.2,.8,.2,1) both;
+}
+.host-floating-file.is-sending > span { animation: none !important; }
+@keyframes airling-file-center-entry {
+  0% { opacity: 0; transform: translate(-50%, -42%) scale(.35) rotate(-12deg); }
+  58% { opacity: 1; transform: translate(-50%, -53%) scale(1.13) rotate(4deg); }
+  78% { transform: translate(-50%, -49%) scale(.96) rotate(-1deg); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); }
+}
+@keyframes airling-file-center-send {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  45% { opacity: 1; transform: translate(-50%, -55%) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -62%) scale(.55); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-floating-file, .host-floating-file.is-sending {
+    animation: none !important;
+    transform: translate(-50%, -50%);
+  }
+}
