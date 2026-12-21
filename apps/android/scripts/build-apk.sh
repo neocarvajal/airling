@@ -73,15 +73,10 @@ if [[ ! "$PREVIOUS_VERSION" =~ ^(0|[1-9][0-9]*)\.([0-9]+)\.([0-9]+)$ ]]; then
     echo "ERROR: Unsupported current version '$PREVIOUS_VERSION'. Expected MAJOR.MINOR.PATCH."
     exit 1
 fi
-if [[ "${AIRLING_BUILD_VERSION_PREPARED:-0}" == "1" ]]; then
-    NEXT_VERSION="$PREVIOUS_VERSION"
-    if [[ -n "${AIRLING_BUILD_VERSION:-}" && "$AIRLING_BUILD_VERSION" != "$NEXT_VERSION" ]]; then
-        echo "ERROR: Prepared build version does not match the current project version."
-        exit 1
-    fi
-else
-    IFS='.' read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "$PREVIOUS_VERSION"
-    NEXT_VERSION="$VERSION_MAJOR.$VERSION_MINOR.$((VERSION_PATCH + 1))"
+NEXT_VERSION="$PREVIOUS_VERSION"
+if [[ "${AIRLING_BUILD_VERSION_PREPARED:-0}" == "1" && -n "${AIRLING_BUILD_VERSION:-}" && "${AIRLING_BUILD_VERSION}" != "$NEXT_VERSION" ]]; then
+    echo "ERROR: Prepared build version does not match the current project version."
+    exit 1
 fi
 
 restore_version_on_failure() {
@@ -105,10 +100,7 @@ echo "Gradle: $("$GRADLE_BIN" --version | awk '/^Gradle / { print $2; exit }')"
 echo "Android SDK: $SDK_DIR"
 echo ""
 
-if [[ "${AIRLING_BUILD_VERSION_PREPARED:-0}" != "1" ]]; then
-    VERSION_BUMPED=1
-    node "$ROOT_DIR/scripts/set-version.mjs" "$NEXT_VERSION"
-fi
+echo "Using shared Airling version: $NEXT_VERSION"
 
 "$GRADLE_BIN" --no-daemon assembleDebug
 
