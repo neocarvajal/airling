@@ -74,7 +74,9 @@ struct ActivityEntry {
 struct ActivityStore(Mutex<()>);
 
 #[tauri::command]
-fn list_activity(app: AppHandle) -> Result<Vec<ActivityEntry>, String> {
+fn list_activity(app: AppHandle, state: State<'_, ActivityStore>) -> Result<Vec<ActivityEntry>, String> {
+    let _guard = state.0.lock()
+        .map_err(|_| "Could not access the Airling activity history.".to_string())?;
     let app_data = app.path().app_data_dir()
         .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
     let path = app_data.join("activity.json");
