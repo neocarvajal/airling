@@ -33,14 +33,26 @@ try {
         throw "Node.js archive checksum mismatch. Expected $archiveSha256, received $actualHash."
     }
 
-    $extractRoot = Join-Path $tempRoot "extracted"
-    Expand-Archive -Path $archivePath -DestinationPath $extractRoot -Force
-    $nodeSource = Join-Path $extractRoot "node-v$nodeVersion-win-x64\node.exe"
-    if (-not (Test-Path $nodeSource -PathType Leaf)) {
-        throw "The downloaded Node.js archive does not contain node.exe."
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($archivePath)
+    try {
+        $nodeEntry = $zip.GetEntry("node-v$nodeVersion-win-x64/node.exe")
+        if ($null -eq $nodeEntry) {
+            throw "The downloaded Node.js archive does not contain node.exe."
+        }
+        $nodeOutput = [System.IO.File]::Create((Join-Path $resourcesRoot "node.exe"))
+        $nodeInput = $nodeEntry.Open()
+        try {
+            $nodeInput.CopyTo($nodeOutput)
+        }
+        finally {
+            $nodeInput.Dispose()
+            $nodeOutput.Dispose()
+        }
     }
-
-    Copy-Item -Path $nodeSource -Destination (Join-Path $resourcesRoot "node.exe") -Force
+    finally {
+        $zip.Dispose()
+    }
 
     if (Test-Path $stagedServerRoot) {
         Remove-Item -Path $stagedServerRoot -Recurse -Force
