@@ -694,8 +694,12 @@ pub fn run() {
         .manage(WebSocketTaskState::default())
         .manage(host_server::EmbeddedServerState::default())
         .setup(|app| {
-            // The desktop client remains usable if the embedded host cannot start;
-            // the host status event and server log expose the failure.
+            // Host preferences are persisted so sharing/discovery switches retain their
+            // state across desktop restarts. A host startup failure does not block transfers
+            // initiated from another device.
+            if let Err(error) = host_server::load_host_preferences(app.handle()) {
+                eprintln!("Could not load Airling host preferences: {error}");
+            }
             let _ = host_server::start_embedded_server(app.handle());
             Ok(())
         })
