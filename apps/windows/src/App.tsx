@@ -156,6 +156,7 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
   const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
   const transferSampleRef = useRef<{ direction: TransferProgress["direction"]; fileName: string; bytes: number; at: number; speed: number } | null>(null);
+  const uploadingRef = useRef(false);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
   const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", enabled: true, discoverable: true });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
@@ -223,6 +224,16 @@ export default function App() {
       unlisten?.();
     };
   }, []);
+
+  async function filterReceivedPeerTransfers(items: TransferMetadata[]): Promise<TransferMetadata[]> {
+    const activity = await invoke<ActivityEntry[]>("list_activity");
+    const sentIds = new Set(
+      activity
+        .filter((entry) => entry.action === "sent_to_device" && entry.transferId)
+        .map((entry) => entry.transferId as string),
+    );
+    return items.filter((item) => !sentIds.has(item.id));
+  }
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -349,15 +360,21 @@ export default function App() {
                 server: selectedServer,
                 token: sessionToken,
                 certificatePem,
-              }).then((items) => setTransfers((current) => mergeTransferLists(current, items))).catch((cause) => {
+              }).then(async (items) => {
+                const receivedItems = await filterReceivedPeerTransfers(items);
+                setTransfers((current) => mergeTransferLists(current, receivedItems));
+              }).catch((cause) => {
                 setError(cause instanceof Error ? cause.message : String(cause));
               });
             }
-            if (payload.type === "transfer.created" && payload.transfer) {
-              setTransfers((current) => [
-                payload.transfer!,
-                ...current.filter((item) => item.id !== payload.transfer!.id),
-              ]);
+            if (payload.type === "transfer.created" && payload.transfer && !uploadingRef.current) {
+              void filterReceivedPeerTransfers([payload.transfer]).then(([received]) => {
+                if (!received) return;
+                setTransfers((current) => [
+                  received,
+                  ...current.filter((item) => item.id !== received.id),
+                ]);
+              }).catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
             }
           }),
           listen<ConnectionStatus>("airling-connection-status", ({ payload }) => {
@@ -511,7 +528,8 @@ export default function App() {
         token,
         certificatePem,
       });
-      setTransfers((current) => mergeTransferLists(current, items));
+      const receivedItems = await filterReceivedPeerTransfers(items);
+      setTransfers((current) => mergeTransferLists(current, receivedItems));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -841,6 +859,7 @@ export default function App() {
   async function uploadTransfer() {
     if (!selectedServer || !sessionToken || launchingHostTransfer || downloadingTransferId.length > 0 || !isTauri()) return;
     setUploading(true);
+    uploadingRef.current = true;
     transferSampleRef.current = null;
     setTransferProgress(null);
     setError("");
@@ -864,6 +883,7 @@ export default function App() {
       else setError(message);
     } finally {
       setUploading(false);
+      uploadingRef.current = false;
       transferSampleRef.current = null;
     setTransferProgress(null);
     }
