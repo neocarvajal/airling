@@ -913,16 +913,16 @@ class MainActivity : AppCompatActivity() {
                             val justArrived = transfer.id == arrivedId
                             val row = LinearLayout(this).apply {
                                 orientation = LinearLayout.VERTICAL
-                                setPadding(14.dp(), 13.dp(), 14.dp(), 13.dp())
+                                setPadding(14.toDp(), 13.toDp(), 14.toDp(), 13.toDp())
                                 background = android.graphics.drawable.GradientDrawable().apply {
                                     setColor(android.graphics.Color.rgb(20, 29, 51))
-                                    cornerRadius = 15.dp().toFloat()
-                                    setStroke(1.dp(), android.graphics.Color.rgb(44, 65, 102))
+                                    cornerRadius = 15.toDp().toFloat()
+                                    setStroke(1.toDp(), android.graphics.Color.rgb(44, 65, 102))
                                 }
                                 layoutParams = LinearLayout.LayoutParams(
                                     LinearLayout.LayoutParams.MATCH_PARENT,
                                     LinearLayout.LayoutParams.WRAP_CONTENT
-                                ).apply { bottomMargin = 9.dp() }
+                                ).apply { bottomMargin = 9.toDp() }
                             }
                             val heading = LinearLayout(this).apply {
                                 orientation = LinearLayout.HORIZONTAL
@@ -935,11 +935,11 @@ class MainActivity : AppCompatActivity() {
                                 setTextColor(android.graphics.Color.rgb(200, 251, 255))
                                 background = android.graphics.drawable.GradientDrawable().apply {
                                     setColor(android.graphics.Color.rgb(29, 49, 82))
-                                    cornerRadius = 11.dp().toFloat()
-                                    setStroke(1.dp(), android.graphics.Color.rgb(56, 107, 131))
+                                    cornerRadius = 11.toDp().toFloat()
+                                    setStroke(1.toDp(), android.graphics.Color.rgb(56, 107, 131))
                                 }
-                                layoutParams = LinearLayout.LayoutParams(46.dp(), 48.dp()).apply {
-                                    marginEnd = 12.dp()
+                                layoutParams = LinearLayout.LayoutParams(46.toDp(), 48.toDp()).apply {
+                                    marginEnd = 12.toDp()
                                 }
                             }
                             val title = TextView(this).apply {
@@ -970,7 +970,7 @@ class MainActivity : AppCompatActivity() {
                                 text = "${formatBytes(transfer.size)} · ${transfer.createdAt}"
                                 textSize = 11f
                                 setTextColor(android.graphics.Color.rgb(160, 174, 200))
-                                setPadding(0, 9.dp(), 0, 0)
+                                setPadding(0, 9.toDp(), 0, 0)
                             }
                             val actions = LinearLayout(this).apply {
                                 orientation = LinearLayout.HORIZONTAL
@@ -979,16 +979,16 @@ class MainActivity : AppCompatActivity() {
                             val open = Button(this).apply {
                                 text = "Open"
                                 isAllCaps = false
-                                layoutParams = LinearLayout.LayoutParams(0, 48.dp(), 1f).apply {
-                                    marginEnd = 6.dp()
+                                layoutParams = LinearLayout.LayoutParams(0, 48.toDp(), 1f).apply {
+                                    marginEnd = 6.toDp()
                                 }
                                 setOnClickListener { openReceivedTransfer(transfer) }
                             }
                             val download = Button(this).apply {
                                 text = "Save to this phone"
                                 isAllCaps = false
-                                layoutParams = LinearLayout.LayoutParams(0, 48.dp(), 1f).apply {
-                                    marginStart = 6.dp()
+                                layoutParams = LinearLayout.LayoutParams(0, 48.toDp(), 1f).apply {
+                                    marginStart = 6.toDp()
                                 }
                                 setOnClickListener { pendingDownload = transfer; downloadPicker.launch(transfer.fileName) }
                             }
@@ -1350,7 +1350,7 @@ class MainActivity : AppCompatActivity() {
             hint = "Search files or actions"
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
+            setPadding(14.toDp(), 8.toDp(), 14.toDp(), 8.toDp())
         }
         val list = android.widget.ListView(this)
         val emptyView = TextView(this).apply {
@@ -1409,7 +1409,7 @@ class MainActivity : AppCompatActivity() {
             }
             filterButtons[key] = button
             filterRow.addView(button, LinearLayout.LayoutParams(
-                0, 42.dp(), 1f
+                0, 42.toDp(), 1f
             ))
         }
         updateFilterButtons()
@@ -1423,7 +1423,7 @@ class MainActivity : AppCompatActivity() {
         })
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18.dp(), 4.dp(), 18.dp(), 4.dp())
+            setPadding(18.toDp(), 4.toDp(), 18.toDp(), 4.toDp())
             addView(search, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
@@ -1431,10 +1431,10 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
             addView(emptyView, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 72.dp()
+                LinearLayout.LayoutParams.MATCH_PARENT, 72.toDp()
             ))
             addView(list, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 360.dp()
+                LinearLayout.LayoutParams.MATCH_PARENT, 360.toDp()
             ))
         }
         AlertDialog.Builder(this)
@@ -2087,7 +2087,7 @@ class MainActivity : AppCompatActivity() {
         eventsSocket = null
     }
 
-    private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
+    private fun Int.toDp(): Int = (this * resources.displayMetrics.density).toInt()
 
     private fun formatDuration(totalSeconds: Long): String {
         val seconds = totalSeconds.coerceAtLeast(0)
