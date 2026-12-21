@@ -59,6 +59,88 @@ struct TransferMetadata {
     created_at: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ActivityEntry {
+    id: String,
+    action: String,
+    file_name: String,
+    size: u64,
+    occurred_at_ms: u128,
+    transfer_id: Option<String>,
+}
+
+#[derive(Default)]
+struct ActivityStore(Mutex<()>);
+
+#[tauri::command]
+fn list_activity(app: AppHandle) -> Result<Vec<ActivityEntry>, String> {
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    let path = app_data.join("activity.json");
+    match fs::read_to_string(path) {
+        Ok(content) => serde_json::from_str(&content)
+            .map_err(|_| "The Airling activity history is invalid.".to_string()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(_) => Err("Could not read the Airling activity history.".into()),
+    }
+}
+
+#[tauri::command]
+fn record_activity(
+    app: AppHandle,
+    state: State<'_, ActivityStore>,
+    action: String,
+    file_name: String,
+    size: u64,
+    transfer_id: Option<String>,
+) -> Result<(), String> {
+    const ALLOWED_ACTIONS: &[&str] = &[
+        "received_on_pc", "downloaded_to_pc", "saved_to_pc", "sent_to_device",
+    ];
+    if !ALLOWED_ACTIONS.contains(&action.as_str())
+        || file_name.is_empty()
+        || file_name.len() > 255
+        || file_name.contains('/')
+        || file_name.contains('\\')
+        || file_name.chars().any(char::is_control)
+        || size > 2 * 1024 * 1024 * 1024
+        || transfer_id.as_ref().is_some_and(|id| id.len() > 64 || id.chars().any(char::is_control))
+    {
+        return Err("The activity record contains invalid metadata.".into());
+    }
+    let _guard = state.0.lock()
+        .map_err(|_| "Could not access the Airling activity history.".to_string())?;
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    fs::create_dir_all(&app_data)
+        .map_err(|_| "Could not prepare the Airling activity history.".to_string())?;
+    let path = app_data.join("activity.json");
+    let mut entries: Vec<ActivityEntry> = match fs::read_to_string(&path) {
+        Ok(content) => serde_json::from_str(&content)
+            .map_err(|_| "The Airling activity history is invalid.".to_string())?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(_) => return Err("Could not read the Airling activity history.".into()),
+    };
+    let occurred_at_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| "The system clock is invalid.".to_string())?
+        .as_millis();
+    let id = format!("{}-{}", occurred_at_ms, entries.len());
+    entries.insert(0, ActivityEntry {
+        id, action, file_name, size, occurred_at_ms, transfer_id,
+    });
+    entries.truncate(500);
+    let temporary = app_data.join("activity.json.tmp");
+    let serialized = serde_json::to_vec(&entries)
+        .map_err(|_| "Could not encode the Airling activity history.".to_string())?;
+    fs::write(&temporary, serialized)
+        .map_err(|_| "Could not save the Airling activity history.".to_string())?;
+    fs::rename(&temporary, &path)
+        .map_err(|_| "Could not finalize the Airling activity history.".to_string())?;
+    Ok(())
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TransferListResponse {
@@ -1087,6 +1169,7 @@ pub fn run() {
         .manage(HostWebSocketTaskState::default())
         .manage(host_server::EmbeddedServerState::default())
         .manage(PendingHostFileState::default())
+        .manage(ActivityStore::default())
         .setup(|app| {
             // Host preferences are persisted so sharing/discovery switches retain their
             // state across desktop restarts. A host startup failure does not block transfers
@@ -1099,6 +1182,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             discover_airling_servers,
+            list_activity,
+            record_activity,
             list_host_transfers,
             save_host_transfer,
             claim_pairing,
