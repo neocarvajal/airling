@@ -188,6 +188,7 @@ class MainActivity : AppCompatActivity() {
         transferPanel.visibility = View.GONE
         findViewById<Button>(R.id.uploadButton).setOnClickListener { uploadPicker.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
+        findViewById<Button>(R.id.activityHistoryButton).setOnClickListener { showActivityHistory() }
         receiveSwitch.setOnCheckedChangeListener { _, enabled ->
             receivingEnabled = enabled
             getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
@@ -1024,6 +1025,66 @@ class MainActivity : AppCompatActivity() {
         receiveAnimationPanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
     }
 
+    private fun recordActivity(action: String, transfer: AirlingTransfer) {
+        val preferences = getSharedPreferences("airling_activity", Context.MODE_PRIVATE)
+        val entries = try {
+            org.json.JSONArray(preferences.getString("entries", "[]") ?: "[]")
+        } catch (_: Exception) {
+            org.json.JSONArray()
+        }
+        if (action == "Received from PC") {
+            for (index in 0 until entries.length()) {
+                if (entries.optJSONObject(index)?.optString("transferId") == transfer.id &&
+                    entries.optJSONObject(index)?.optString("action") == action
+                ) return
+            }
+        }
+        val entry = JSONObject().apply {
+            put("action", action)
+            put("fileName", transfer.fileName)
+            put("size", transfer.size)
+            put("transferId", transfer.id)
+            put("occurredAt", System.currentTimeMillis())
+        }
+        val updated = org.json.JSONArray().put(entry)
+        for (index in 0 until minOf(entries.length(), 199)) {
+            updated.put(entries.getJSONObject(index))
+        }
+        preferences.edit().putString("entries", updated.toString()).apply()
+    }
+
+    private fun showActivityHistory() {
+        val entries = try {
+            org.json.JSONArray(getSharedPreferences("airling_activity", Context.MODE_PRIVATE)
+                .getString("entries", "[]") ?: "[]")
+        } catch (_: Exception) {
+            org.json.JSONArray()
+        }
+        if (entries.length() == 0) {
+            AlertDialog.Builder(this)
+                .setTitle("Recent activity")
+                .setMessage("Completed sends, received files and saved downloads will appear here.")
+                .setPositiveButton("Close", null)
+                .show()
+            return
+        }
+        val lines = (0 until entries.length()).mapNotNull { index ->
+            val entry = entries.optJSONObject(index) ?: return@mapNotNull null
+            val name = entry.optString("fileName", "File")
+            val action = entry.optString("action", "File activity")
+            val size = formatBytes(entry.optLong("size", 0))
+            val time = java.text.DateFormat.getDateTimeInstance(
+                java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
+            ).format(java.util.Date(entry.optLong("occurredAt", 0)))
+            "$action\n$name · $size\n$time"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Recent activity · ${entries.length()}")
+            .setItems(lines.toTypedArray(), null)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
     private fun cleanupExpiredPreviews() {
         val previewDirectory = java.io.File(cacheDir, "previews")
         val expiration = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
@@ -1073,6 +1134,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     try {
                         startActivity(intent)
+                        recordActivity("Opened from PC", transfer)
                         transferStatus.text = "Opened ${transfer.fileName}. A private preview copy is kept temporarily by Airling."
                         showIncomingFileBounce(transfer.fileName, "Ready to view ✓")
                     } catch (_: ActivityNotFoundException) {
@@ -1108,6 +1170,7 @@ class MainActivity : AppCompatActivity() {
                 } ?: throw IllegalStateException("Could not write to the selected destination.")
                 temporary.delete()
                 runOnUiThread {
+                    recordActivity("Saved to phone", transfer)
                     showIncomingFileBounce(transfer.fileName, "Received and verified ✓")
                     transferStatus.text = "Saved and verified ${transfer.fileName}."
                 }
@@ -1133,6 +1196,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 runOnUiThread {
                     uploadInProgress = false
+                    recordActivity("Sent to PC", uploaded)
                     transferStatus.text = "Sent and verified ${uploaded.fileName}."
                     refreshTransfers()
                 }
@@ -1160,6 +1224,7 @@ class MainActivity : AppCompatActivity() {
                 mainHandler.post {
                     if (!eventsActive || uploadInProgress) return@post
                     lastArrivedTransferId = transfer.id
+                    recordActivity("Received from PC", transfer)
                     showIncomingFileBounce(transfer.fileName, "Ready to open or save")
                     transferStatus.text = "Received from your PC: ${transfer.fileName}"
                     refreshTransfers()
