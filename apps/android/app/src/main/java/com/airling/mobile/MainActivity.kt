@@ -107,6 +107,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var gestureDialog: android.app.Dialog? = null
     @Volatile private var gestureStatusLabel: TextView? = null
     @Volatile private var gestureProgressView: View? = null
+    @Volatile private var gestureFileBadge: View? = null
     @Volatile private var gestureStarted = false
     @Volatile private var gestureCaptured = false
     @Volatile private var gestureSending = false
@@ -1316,7 +1317,8 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(android.graphics.Color.rgb(243, 246, 255))
                 setPadding(0, dp(16), 0, 0)
             }
-            val status = TextView(this).apply {
+            gestureFileBadge = fileBadge
+        val status = TextView(this).apply {
                 text = message
                 textSize = 14f
                 gravity = android.view.Gravity.CENTER
@@ -1768,6 +1770,17 @@ class MainActivity : AppCompatActivity() {
             }
             elevation = dp(3).toFloat()
             visibility = View.GONE
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                val current = text?.toString().orEmpty()
+                text = when {
+                    current.contains("open hand", ignoreCase = true) || current.contains("close your fist", ignoreCase = true) -> "Hold your open hand in view, close your fist to grab, then pull your fist away to send."
+                    current.contains("captured", ignoreCase = true) || current.contains("moving away", ignoreCase = true) -> "Keep your fist closed. Moving it away pulls the file out; holding still will not send."
+                    current.contains("sending", ignoreCase = true) -> "Airling is securely transferring the selected file to your paired Windows PC."
+                    else -> "Tap for gesture help. Open hand: prepare · closed fist: grab · pull away: send."
+                }
+            }
         }
         gestureStatusLabel = status
         val progress = View(this).apply {
@@ -1823,6 +1836,7 @@ class MainActivity : AppCompatActivity() {
                 gestureDialog = null
                 gestureStatusLabel = null
                 gestureProgressView = null
+                gestureFileBadge = null
             }
         }
         gestureDialog = dialog
@@ -1980,7 +1994,11 @@ class MainActivity : AppCompatActivity() {
                 gestureBaselinePalm = palmWidth
                 gestureDepthStartedAt = 0L
                 mainHandler.post {
-                    showGestureInstruction("File captured · move your closed fist away from the phone.")
+                    showGestureInstruction("File captured · move your closed fist away from the phone. Tap for help.")
+                    gestureFileBadge?.animate()?.cancel()
+                    gestureFileBadge?.animate()?.scaleX(1.22f)?.scaleY(1.22f)?.rotation(-5f)?.setDuration(220)?.setInterpolator(android.view.animation.OvershootInterpolator(1.8f))?.withEndAction {
+                        gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.rotation(0f)?.setDuration(180)?.start()
+                    }?.start()
                     gestureProgressView?.animate()?.scaleX(1f)?.setDuration(180)?.start()
                 }
             } else {
@@ -1993,8 +2011,14 @@ class MainActivity : AppCompatActivity() {
             val depthMoved = ratio <= .80f
             if (depthMoved) {
                 if (gestureDepthStartedAt == 0L) gestureDepthStartedAt = now
+                val pullProgress = ((.80f - ratio) / .38f).coerceIn(0f, 1f)
                 mainHandler.post {
-                    showGestureInstruction("Moving away · releasing to Windows…")
+                    showGestureInstruction("Pulling file out · ${ (pullProgress * 100).toInt() }% · tap for help")
+                    val scale = 1f + pullProgress * .48f
+                    gestureFileBadge?.scaleX = scale
+                    gestureFileBadge?.scaleY = scale
+                    gestureFileBadge?.translationY = -dp((pullProgress * 18f).toInt()).toFloat()
+                    gestureProgressView?.scaleX = pullProgress.coerceAtLeast(.08f)
                 }
                 if (now - gestureDepthStartedAt >= 320L) {
                     gestureSending = true
@@ -2014,7 +2038,11 @@ class MainActivity : AppCompatActivity() {
                 }
             } else {
                 gestureDepthStartedAt = 0L
-                mainHandler.postDelayed({ showGestureInstruction("Captured · move your closed fist away from the phone to send.") }, 0L)
+                mainHandler.post {
+                    gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.setDuration(180)?.start()
+                    gestureProgressView?.animate()?.scaleX(.08f)?.setDuration(180)?.start()
+                    showGestureInstruction("Captured · move your closed fist away from the phone to send. Tap for help.")
+                }
             }
         } else if (!gestureCaptured && !open && !fist) {
             gestureArmedAt = 0L
