@@ -32,14 +32,7 @@ Write-Host "Using pnpm: $($pnpmCommand.Source)"
 Push-Location $RepositoryRoot
 try {
     Write-Host ""
-    Write-Host "=== INSTALLING WINDOWS WORKSPACE DEPENDENCIES ==="
-    & $pnpmCommand.Source install --no-frozen-lockfile
-    if ($LASTEXITCODE -ne 0) {
-        throw "pnpm install failed with exit code $LASTEXITCODE."
-    }
-
-    Write-Host ""
-    Write-Host "=== BUILDING WINDOWS INSTALLERS ==="
+    Write-Host "=== BUILDING WINDOWS INSTALLERS (USING EXISTING DEPENDENCIES) ==="
     & $pnpmCommand.Source --filter @airling/windows build:installer
     if ($LASTEXITCODE -ne 0) {
         throw "Windows installer build failed with exit code $LASTEXITCODE."
