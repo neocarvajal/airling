@@ -38,6 +38,9 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -129,6 +132,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
         previewView = findViewById(R.id.cameraPreview)
         statusText = findViewById(R.id.statusText)
@@ -192,21 +196,21 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        rootScrollView.viewTreeObserver.addOnGlobalLayoutListener {
-            // Keep the focused code field visible as the keyboard opens, closes,
-            // or changes height (for example, when switching keyboard layouts).
-            if (manualPairingCode.hasFocus() && rootScrollView.height > 0) {
+        ViewCompat.setOnApplyWindowInsetsListener(rootScrollView) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val bottomInset = maxOf(bars.bottom, ime.bottom)
+            view.setPadding(view.paddingLeft, bars.top, view.paddingRight,
+                bottomInset + (20 * resources.displayMetrics.density).toInt())
+            if (ime.bottom > 0 && manualPairingCode.hasFocus()) {
                 manualPairingCode.post {
-                    rootScrollView.requestChildRectangleOnScreen(
-                        manualPairingCode,
-                        android.graphics.Rect(
-                            0, 0, manualPairingCode.width, manualPairingCode.height
-                        ),
-                        true
-                    )
+                    rootScrollView.smoothScrollTo(0, manualPairingCode.bottom -
+                        rootScrollView.height + rootScrollView.paddingBottom + 24)
                 }
             }
+            insets
         }
+        ViewCompat.requestApplyInsets(rootScrollView)
         manualPairingCode.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 pairUsingManualCode()
@@ -322,7 +326,7 @@ class MainActivity : AppCompatActivity() {
         val listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) = Unit
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                if (serviceInfo.serviceName != serviceName || serviceInfo.serviceType != SERVICE_TYPE) return
+                if (!serviceInfo.serviceType.trimEnd('.').equals(SERVICE_TYPE.trimEnd('.'), ignoreCase = true)) return
                 try {
                     nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                         override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) { completed.countDown() }
@@ -566,7 +570,7 @@ class MainActivity : AppCompatActivity() {
         val listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) = Unit
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                if (serviceInfo.serviceName != expectedName || serviceInfo.serviceType != SERVICE_TYPE) return
+                if (!serviceInfo.serviceType.trimEnd('.').equals(SERVICE_TYPE.trimEnd('.'), ignoreCase = true)) return
                 runOnUiThread { showStatus("Found the host. Verifying its network identity…") }
                 nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
