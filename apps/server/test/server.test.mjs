@@ -42,7 +42,9 @@ async function pair(baseUrl) {
 test("startup removes abandoned partial upload files", async (t) => {
   const storageDirectory = await mkdtemp(join(tmpdir(), "airling-stale-upload-"));
   const stalePath = join(storageDirectory, "123e4567-e89b-12d3-a456-426614174000.part");
+  const committedPath = join(storageDirectory, "123e4567-e89b-12d3-a456-426614174001");
   await writeFile(stalePath, Buffer.alloc(1024));
+  await writeFile(committedPath, "verified transfer");
   const port = 49000 + Math.floor(Math.random() * 500);
   const running = await startServer(storageDirectory, port);
   t.after(async () => {
@@ -53,6 +55,7 @@ test("startup removes abandoned partial upload files", async (t) => {
     await rm(storageDirectory, { recursive: true, force: true });
   });
   await assert.rejects(readFile(stalePath), { code: "ENOENT" });
+  assert.equal(await readFile(committedPath, "utf8"), "verified transfer");
 });
 
 test("pairing protects transfers and transfer metadata survives restart", async (t) => {
