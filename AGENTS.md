@@ -39,7 +39,18 @@ The user wants each new local build invocation to produce a newly versioned arti
 - Do not increment versions during ordinary development, dependency installation, tests, or app startup.
 - Do not assume the current versioning script is correct; inspect it and verify its behavior before relying on it.
 
-## 4. Development environment and safe Windows build synchronization
+## 4. Manual release publishing
+
+- Publish only after the user has generated and manually tested the local installers/APK.
+- Use `pnpm release:publish` (or `bash scripts/publish-release.sh`) from the WSL repository.
+- The publisher requires GitHub CLI (`gh`) authenticated by the user, the `main` branch synchronized with `origin/main`, consistent version metadata, and at least one version-matched artifact under `artifacts/android` or `artifacts/windows`.
+- Attach only artifacts whose filenames match the current release version; skip older artifacts. Include a SHA-256 checksum manifest.
+- Before publishing, show the release candidate and require the user to type `PUBLISH`.
+- On explicit confirmation, commit only the five version metadata files if they are modified, push `main`, create an annotated `vMAJOR.MINOR.PATCH` tag, and publish a GitHub Release with the selected artifacts and generated release notes.
+- Never use GitHub Actions. Never stage or commit source changes, generated build outputs, or unrelated user files as part of release publishing.
+- Do not claim the release is published until the GitHub CLI confirms successful creation.
+
+## 5. Development environment and safe Windows build synchronization
 
 The user's primary development repository is in WSL Ubuntu at `/home/neocarvajal/airling` (usually `~/airling`).
 
