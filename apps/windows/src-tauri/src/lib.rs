@@ -963,7 +963,10 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
                         Ok(Some(Ok(Message::Text(text)))) => {
                             if let Ok(payload) = serde_json::from_str::<Value>(text.as_ref()) {
                                 if payload.get("protocolVersion").and_then(Value::as_str) == Some(PROTOCOL_VERSION)
-                                    && payload.get("type").and_then(Value::as_str) == Some("transfer.created")
+                                    && matches!(
+                                        payload.get("type").and_then(Value::as_str),
+                                        Some("transfer.created" | "pairing.completed")
+                                    )
                                 {
                                     let _ = app.emit("airling-host-transfer", payload);
                                 }
