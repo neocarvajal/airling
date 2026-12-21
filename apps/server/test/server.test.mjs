@@ -81,6 +81,32 @@ test("pairing protects transfers and transfer metadata survives restart", async 
   assert.equal(socket.protocol, "airling");
   const readyEvent = await readyEventPromise;
   assert.equal(readyEvent.protocolVersion, "1");
+
+  const hostSocket = new WebSocket("ws://127.0.0.1:" + port + "/api/host/events");
+  t.after(() => hostSocket.close());
+  const hostReady = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Timed out waiting for host connection.ready")), 3000);
+    hostSocket.on("message", (data) => {
+      const event = JSON.parse(data.toString());
+      if (event.type !== "connection.ready") return;
+      clearTimeout(timeout);
+      resolve(event);
+    });
+    hostSocket.once("error", reject);
+  });
+  await once(hostSocket, "open");
+  assert.equal((await hostReady).protocolVersion, "1");
+  const hostTransferEvent = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Timed out waiting for host transfer.created")), 3000);
+    hostSocket.on("message", (data) => {
+      const event = JSON.parse(data.toString());
+      if (event.type !== "transfer.created") return;
+      clearTimeout(timeout);
+      resolve(event);
+    });
+    hostSocket.once("error", reject);
+  });
+
   const createdEventPromise = nextEvent("transfer.created");
   const headers = {
     authorization: `Bearer ${token}`,
@@ -97,6 +123,8 @@ test("pairing protects transfers and transfer metadata survives restart", async 
   assert.equal(result.transfer.fileName, "sample.txt");
   const createdEvent = await createdEventPromise;
   assert.equal(createdEvent.transfer.id, result.transfer.id);
+  const hostCreatedEvent = await hostTransferEvent;
+  assert.equal(hostCreatedEvent.transfer.id, result.transfer.id);
 
   const download = await fetch(`${baseUrl}/api/transfers/${result.transfer.id}`, {
     headers: { authorization: `Bearer ${token}` }
