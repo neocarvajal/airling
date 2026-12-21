@@ -1202,3 +1202,8 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
   .host-file-stage::before, .host-file-stage::after { display: none; }
 }
 
+@keyframes airling-file-delivery {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  42% { opacity: 1; transform: translateY(-10px) scale(1.12); }
+  100% { opacity: 0; transform: translateY(-34px) scale(.38); }
+}
