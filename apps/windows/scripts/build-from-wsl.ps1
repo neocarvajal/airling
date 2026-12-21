@@ -7,18 +7,40 @@ $ErrorActionPreference = "Stop"
 $RepositoryRoot = (Resolve-Path $RepositoryRoot).Path
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 
+# WSL-launched non-interactive PowerShell may not inherit the same PATH as
+# an interactive Windows terminal. Add common pnpm installation locations.
+$pnpmDirectories = @(
+    $env:PNPM_HOME,
+    (Join-Path $env:APPDATA "npm"),
+    (Join-Path $env:LOCALAPPDATA "pnpm"),
+    (Join-Path $env:ProgramFiles "nodejs")
+) | Where-Object { $_ -and (Test-Path $_) }
+
+foreach ($directory in $pnpmDirectories) {
+    if (($env:PATH -split ';') -notcontains $directory) {
+        $env:PATH = "$directory;$env:PATH"
+    }
+}
+
+$pnpmCommand = Get-Command "pnpm.cmd" -ErrorAction SilentlyContinue
+if (-not $pnpmCommand) {
+    throw "pnpm.cmd was not found in Windows. Install pnpm on Windows (for example: npm install --global pnpm), or add its installation directory to PATH/PNPM_HOME, then retry."
+}
+
+Write-Host "Using pnpm: $($pnpmCommand.Source)"
+
 Push-Location $RepositoryRoot
 try {
     Write-Host ""
     Write-Host "=== INSTALLING WINDOWS WORKSPACE DEPENDENCIES ==="
-    & pnpm.cmd install --no-frozen-lockfile
+    & $pnpmCommand.Source install --no-frozen-lockfile
     if ($LASTEXITCODE -ne 0) {
         throw "pnpm install failed with exit code $LASTEXITCODE."
     }
 
     Write-Host ""
     Write-Host "=== BUILDING WINDOWS INSTALLERS ==="
-    & pnpm.cmd --filter @airling/windows build:installer
+    & $pnpmCommand.Source --filter @airling/windows build:installer
     if ($LASTEXITCODE -ne 0) {
         throw "Windows installer build failed with exit code $LASTEXITCODE."
     }
