@@ -420,7 +420,7 @@ class MainActivity : AppCompatActivity() {
         }
         try {
             nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
-            completed.await(8, TimeUnit.SECONDS)
+            completed.await(12, TimeUnit.SECONDS)
         } catch (_: Exception) {
             return null
         } finally {
@@ -567,20 +567,29 @@ class MainActivity : AppCompatActivity() {
             acquire()
         }
         val found = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val resolving = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val listener = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(serviceType: String) = Unit
+            override fun onDiscoveryStarted(serviceType: String) {
+                runOnUiThread { showStatus("Scanning your Wi-Fi network for Airling devices…") }
+            }
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                 if (!isAirlingService(serviceInfo)) return
+                val serviceKey = serviceInfo.serviceName.lowercase()
+                if (!resolving.add(serviceKey)) return
                 try {
                     nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+                        override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                            resolving.remove(serviceInfo.serviceName.lowercase())
+                        }
                         override fun onServiceResolved(resolved: NsdServiceInfo) {
+                            resolving.remove(resolved.serviceName.lowercase())
                             val address = resolved.host as? Inet4Address ?: return
                             if (!address.isSiteLocalAddress || resolved.port != 4318) return
                             val attrs = resolved.attributes
                             val compatible = attrs["protocolVersion"]?.toString(Charsets.UTF_8) == "1" &&
                                 attrs["scheme"]?.toString(Charsets.UTF_8) == "https" &&
-                                attrs["httpPath"]?.toString(Charsets.UTF_8) == "/api/transfers"
+                                attrs["httpPath"]?.toString(Charsets.UTF_8) == "/api/transfers" &&
+                                attrs["eventsPath"]?.toString(Charsets.UTF_8) == "/api/events"
                             if (!compatible) return
                             val host = address.hostAddress ?: return
                             val identity = "${resolved.serviceName}|$host"
@@ -595,11 +604,13 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 }
                                 discoveredDevicesContainer.addView(item)
-                                showStatus("Found ${found.size} Airling device(s). Select one or enter its address manually.")
+                                showStatus("Found ${found.size} network address(es) for Airling devices.")
                             }
                         }
                     })
-                } catch (_: Exception) { }
+                } catch (_: Exception) {
+                    resolving.remove(serviceKey)
+                }
             }
             override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
@@ -619,7 +630,7 @@ class MainActivity : AppCompatActivity() {
             if (found.isEmpty()) showStatus("No Airling devices found. You can still enter the PC address manually.")
             else showStatus("Discovery finished. Select a device and enter its pairing code.")
         }
-        mainHandler.postDelayed(discoveryTimeout!!, 8_000)
+        mainHandler.postDelayed(discoveryTimeout!!, 12_000)
         try {
             nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         } catch (error: Exception) {
@@ -767,19 +778,25 @@ class MainActivity : AppCompatActivity() {
             setReferenceCounted(false)
             acquire()
         }
+        val resolving = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val listener = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(serviceType: String) = Unit
+            override fun onDiscoveryStarted(serviceType: String) {
+                runOnUiThread { showStatus("Looking for the QR host on your local network…") }
+            }
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                if (!isAirlingService(serviceInfo)) return
+                if (!isAirlingService(serviceInfo) ||
+                    !serviceInfo.serviceName.equals(expectedName, ignoreCase = true)
+                ) return
+                val serviceKey = serviceInfo.serviceName.lowercase()
+                if (!resolving.add(serviceKey)) return
                 runOnUiThread { showStatus("Found the host. Verifying its network identity…") }
-                nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
+                try {
+                    nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                        runOnUiThread {
-                            scanBusy.set(false)
-                            showStatus("Could not resolve the host. Check that both devices share the same Wi-Fi network.")
-                        }
+                        resolving.remove(serviceInfo.serviceName.lowercase())
                     }
                     override fun onServiceResolved(resolved: NsdServiceInfo) {
+                        resolving.remove(resolved.serviceName.lowercase())
                         val payload = pairingPayload ?: return
                         if (!resolved.serviceName.equals(expectedName, ignoreCase = true)) return
                         val address = resolved.host
@@ -824,7 +841,10 @@ class MainActivity : AppCompatActivity() {
                             pairWithHost(host, payload)
                         }
                     }
-                })
+                    })
+                } catch (_: Exception) {
+                    resolving.remove(serviceKey)
+                }
             }
             override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
@@ -841,9 +861,9 @@ class MainActivity : AppCompatActivity() {
         discoveryTimeout = Runnable {
             stopServiceDiscovery()
             scanBusy.set(false)
-            showStatus("No matching Airling host was found. Make sure local network visibility is enabled on the host.")
+            showStatus("No matching Airling host was found. Check that both devices share the same Wi-Fi network and that visibility is enabled on Windows.")
         }
-        mainHandler.postDelayed(discoveryTimeout!!, 12_000)
+        mainHandler.postDelayed(discoveryTimeout!!, 15_000)
         try {
             nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         } catch (error: Exception) {
