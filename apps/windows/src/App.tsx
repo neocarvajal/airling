@@ -469,6 +469,16 @@ export default function App() {
       setLoadingTransfers(false);
     }
   }
+  async function cancelActiveTransfer() {
+    if (!isTauri()) return;
+    try {
+      const cancelled = await invoke<boolean>("cancel_active_transfer");
+      setNotice(cancelled ? "Cancelling transfer and removing the incomplete file…" : "No active transfer to cancel.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
   async function downloadTransfer(transfer: TransferMetadata) {
     if (!selectedServer || !sessionToken || !isTauri()) return;
     setDownloadingTransferId(transfer.id);
@@ -488,7 +498,9 @@ export default function App() {
         await recordActivity("downloaded_to_pc", transfer.fileName, transfer.size, transfer.id);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      const message = cause instanceof Error ? cause.message : String(cause);
+      if (message.toLowerCase().includes("cancelled")) setNotice("Transfer cancelled. The incomplete file was discarded.");
+      else setError(message);
     } finally {
       setDownloadingTransferId("");
       transferSampleRef.current = null;
@@ -619,7 +631,9 @@ export default function App() {
       setSwipeDistance(0);
       await refreshTransfers();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      const message = cause instanceof Error ? cause.message : String(cause);
+      if (message.toLowerCase().includes("cancelled")) setNotice("Transfer cancelled. The incomplete upload was discarded.");
+      else setError(message);
     } finally {
       setLaunchingHostTransfer(false);
       transferSampleRef.current = null;
@@ -820,7 +834,9 @@ export default function App() {
         setNotice("Upload cancelled.");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      const message = cause instanceof Error ? cause.message : String(cause);
+      if (message.toLowerCase().includes("cancelled")) setNotice("Transfer cancelled. The incomplete upload was discarded.");
+      else setError(message);
     } finally {
       setUploading(false);
       transferSampleRef.current = null;
@@ -1166,6 +1182,9 @@ export default function App() {
            ? `${(transferProgress.speedBytesPerSecond / 1024 / 1024).toFixed(1)} MB/s · ${transferProgress.etaSeconds === null ? "Calculating time…" : `${Math.ceil(transferProgress.etaSeconds)}s left`}`
            : "Calculating transfer speed…"}</small>
      </div>
+     <button className="select-device transfer-cancel" type="button" onClick={cancelActiveTransfer}>
+       Cancel transfer
+     </button>
    </div>
  )}
  <div className="history-entry-row peer-history-entry">
