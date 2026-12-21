@@ -32,7 +32,7 @@ mkdir -p "$OUTPUT_DIR"
 
 WIN_BUILD_DIR="$(wslpath -w "$WIN_BUILD_DIR")"
 WIN_OUTPUT_DIR="$(wslpath -w "$OUTPUT_DIR")"
-WIN_SCRIPT="$WIN_BUILD_DIR\\apps\\windows\\scripts\\build-from-wsl.ps1"
+WIN_SCRIPT="$(wslpath -w "$REPO_ROOT/apps/windows/scripts/build-from-wsl.ps1")"
 
 echo
 echo "=== USING EXISTING WINDOWS CHECKOUT (NO COPY / NO INSTALL) ==="
