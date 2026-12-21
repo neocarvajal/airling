@@ -1212,6 +1212,7 @@ class MainActivity : AppCompatActivity() {
                         transferStatus.text = "Opened ${transfer.fileName}. A private preview copy is kept temporarily by Airling."
                         showIncomingFileBounce(transfer.fileName, "Ready to view ✓")
                     } catch (_: ActivityNotFoundException) {
+                        previewFile.delete()
                         transferStatus.text = "No app can open this file type. Use Save to this phone to choose another app or location."
                         showIncomingFileBounce(transfer.fileName, "Ready to save")
                     }
