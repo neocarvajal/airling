@@ -876,11 +876,21 @@ async fn upload_selected_file_to_host(
         result = request => result.map_err(|error| if cancellation.is_cancelled() { "Transfer cancelled.".to_string() } else { format!("The local Airling host could not store the selected file: {error}") })?,
     };
     if !response.status().is_success() {
-        return Err(match response.status().as_u16() {
+        let status = response.status();
+        let response_body = response.text().await.unwrap_or_default();
+        let host_message = serde_json::from_str::<Value>(&response_body)
+            .ok()
+            .and_then(|body| body.get("error")?.get("message")?.as_str().map(str::to_owned));
+
+        return Err(match status.as_u16() {
             401 => "The local upload session expired. Try again.".into(),
             413 => "The selected file exceeds the host transfer limit.".into(),
-            400 => "The local host rejected the file metadata or checksum.".into(),
-            _ => format!("The local host could not store the file (HTTP {}).", response.status()),
+            400 => host_message
+                .map(|message| format!("The local host rejected the upload: {message}"))
+                .unwrap_or_else(|| "The local host rejected the file metadata or checksum (HTTP 400).".into()),
+            _ => host_message
+                .map(|message| format!("The local host could not store the file: {message}"))
+                .unwrap_or_else(|| format!("The local host could not store the file (HTTP {}).", status)),
         });
     }
     let result: UploadResponse = response.json().await
