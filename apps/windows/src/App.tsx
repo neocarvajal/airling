@@ -49,6 +49,7 @@ interface HostPairingInfo {
 interface HostServerStatus {
   status: "starting" | "running" | "stopped" | "error";
   message?: string | null;
+  enabled: boolean;
   discoverable: boolean;
 }
 
@@ -81,7 +82,7 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
   const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
-  const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", discoverable: true });
+  const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", enabled: true, discoverable: true });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
   const [creatingHostPairing, setCreatingHostPairing] = useState(false);
   const [updatingHostSettings, setUpdatingHostSettings] = useState(false);
@@ -119,6 +120,7 @@ export default function App() {
         if (!disposed) setHostServerStatus({
           status: "error",
           message: cause instanceof Error ? cause.message : String(cause),
+          enabled: true,
           discoverable: true,
         });
       });
@@ -440,10 +442,10 @@ export default function App() {
             <button
               type="button"
               role="switch"
-              aria-checked={hostServerStatus.status === "running" || hostServerStatus.status === "starting"}
+              aria-checked={hostServerStatus.enabled}
               aria-label="Share files from this PC"
-              className={"toggle-switch " + (hostServerStatus.status === "running" || hostServerStatus.status === "starting" ? "on" : "")}
-              onClick={() => updateHostSharing(hostServerStatus.status !== "running" && hostServerStatus.status !== "starting")}
+              className={"toggle-switch " + (hostServerStatus.enabled ? "on" : "")}
+              onClick={() => updateHostSharing(!hostServerStatus.enabled)}
               disabled={updatingHostSettings || hostServerStatus.status === "starting"}
             ><span /></button>
           </div>
