@@ -1317,7 +1317,6 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(android.graphics.Color.rgb(243, 246, 255))
                 setPadding(0, dp(16), 0, 0)
             }
-            gestureFileBadge = fileBadge
         val status = TextView(this).apply {
                 text = message
                 textSize = 14f
