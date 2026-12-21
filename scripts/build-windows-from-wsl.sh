@@ -4,9 +4,6 @@ set -Eeuo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 REPO_ROOT="$(cd "$REPO_ROOT" && pwd)"
 
-# A release build always gets a new patch version committed on main first.
-bash "$REPO_ROOT/scripts/bump-version-before-build.sh"
-CURRENT_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 BUILD_DIR="/mnt/c/Users/neoca/airling-build"
 OUTPUT_DIR="$REPO_ROOT/artifacts/windows"
 
@@ -18,6 +15,24 @@ if ! command -v wslpath >/dev/null 2>&1; then
   echo "ERROR: wslpath is required."
   exit 1
 fi
+
+# A release version is committed for the build and rolled back if compilation fails.
+PREVIOUS_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+bash "$REPO_ROOT/scripts/bump-version-before-build.sh"
+RELEASE_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+BUILD_SUCCEEDED=0
+rollback_version_on_failure() {
+  local status=$?
+  if [[ "$BUILD_SUCCEEDED" -ne 1 && "$(git -C "$REPO_ROOT" rev-parse HEAD)" == "$RELEASE_COMMIT" ]]; then
+    echo "Build failed; rolling back the unshipped version bump."
+    git -C "$REPO_ROOT" reset --hard "$PREVIOUS_COMMIT"
+  fi
+  trap - EXIT
+  exit "$status"
+}
+trap rollback_version_on_failure EXIT
+
+CURRENT_COMMIT="$RELEASE_COMMIT"
 
 echo "=== AIRLING WINDOWS BUILD FROM WSL ==="
 echo "Source repository: $REPO_ROOT"
@@ -68,3 +83,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$WIN_SCRIPT" \
 echo
 echo "=== WINDOWS INSTALLERS ==="
 find "$OUTPUT_DIR" -maxdepth 1 -type f \( -iname '*.exe' -o -iname '*.msi' \) -printf '%f  %k KB\n' | sort
+BUILD_SUCCEEDED=1
