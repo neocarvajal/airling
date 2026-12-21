@@ -1656,7 +1656,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showGestureSendDialog(uri: Uri) {
-        val     private fun showGestureSendDialog(uri: Uri) {
         val fileName = selectedFileName(uri)
         val accent = when (fileName.substringAfterLast('.', "").lowercase()) {
             "pdf" -> Color.rgb(226, 35, 26)
@@ -1992,7 +1991,8 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) { }
     }
 
-ent = transferClient
+    private fun uploadSelectedFile(uri: Uri) {
+        val client = transferClient
         if (client == null) {
             transferStatus.text = "Not connected to your PC. Pair Airling again before sending."
             return
