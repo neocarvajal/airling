@@ -1,0 +1,43 @@
+import fs from "node:fs";
+
+const version = process.argv[2];
+
+if (!version || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/.test(version)) {
+  console.error("Usage: pnpm version:set <MAJOR.MINOR.PATCH[-prerelease]>");
+  process.exit(1);
+}
+
+const [major, minor, patch] = version.split(/[.-]/).slice(0, 3).map(Number);
+if (major > 2100 || minor > 999 || patch > 999) {
+  console.error("Android versionCode supports major <= 2100 and minor/patch <= 999.");
+  process.exit(1);
+}
+const androidVersionCode = major * 1_000_000 + minor * 1_000 + patch;
+
+const jsonFiles = [
+  "package.json",
+  "apps/server/package.json",
+  "apps/windows/package.json",
+  "apps/windows/src-tauri/tauri.conf.json",
+];
+
+for (const path of jsonFiles) {
+  const data = JSON.parse(fs.readFileSync(path, "utf8"));
+  data.version = version;
+  fs.writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+}
+
+const gradlePath = "apps/android/app/build.gradle.kts";
+const gradle = fs.readFileSync(gradlePath, "utf8");
+const updatedGradle = gradle.replace(/(versionName\s*=\s*")[^"]+(")/, `$1${version}$2`);
+if (updatedGradle === gradle) {
+  throw new Error(`Could not find versionName in ${gradlePath}`);
+}
+
+const withVersionCode = updatedGradle.replace(/versionCode\s*=\s*\d+/, `versionCode = ${androidVersionCode}`);
+if (withVersionCode === updatedGradle) {
+  throw new Error(`Could not find versionCode in ${gradlePath}`);
+}
+
+fs.writeFileSync(gradlePath, withVersionCode);
+console.log(`Updated all Airling projects to ${version} (Android versionCode ${androidVersionCode}).`);

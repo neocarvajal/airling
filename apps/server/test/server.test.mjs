@@ -1,0 +1,248 @@
+import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { once } from "node:events";
+import test from "node:test";
+import assert from "node:assert/strict";
+import WebSocket from "ws";
+
+async function startServer(storageDirectory, port) {
+  const child = spawn(process.execPath, ["src/server.mjs"], {
+    cwd: new URL("..", import.meta.url),
+    env: { ...process.env, AIRLING_HOST: "127.0.0.1", AIRLING_PORT: String(port), AIRLING_STORAGE_DIR: storageDirectory }
+  });
+  const baseUrl = `http://127.0.0.1:${port}`;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (child.exitCode !== null) throw new Error("Server exited before becoming ready.");
+    try {
+      const response = await fetch(`${baseUrl}/health`);
+      if (response.ok) return { child, baseUrl };
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  child.kill("SIGTERM");
+  throw new Error("Server did not become ready.");
+}
+
+async function pair(baseUrl) {
+  const start = await fetch(`${baseUrl}/api/pairing/start`, { method: "POST" });
+  assert.equal(start.status, 201);
+  const { code } = await start.json();
+  const claim = await fetch(`${baseUrl}/api/pairing/claim`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code })
+  });
+  assert.equal(claim.status, 200);
+  return (await claim.json()).token;
+}
+
+test("pairing protects transfers and transfer metadata survives restart", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-test-"));
+  const port = 44000 + Math.floor(Math.random() * 1000);
+  let running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running?.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const { baseUrl } = running;
+  const health = await fetch(`${baseUrl}/health`);
+  assert.deepEqual(await health.json(), { status: "ok", protocolVersion: "1" });
+
+  const payload = Buffer.from("Airling streaming test payload");
+  const digest = createHash("sha256").update(payload).digest("hex");
+
+  const denied = await fetch(`${baseUrl}/api/transfers`, { method: "POST" });
+  assert.equal(denied.status, 401);
+
+  const token = await pair(baseUrl);
+  const rejectedSocket = new WebSocket("ws://127.0.0.1:" + port + "/api/events", ["airling", "bearer.invalid-token"]);
+  await assert.rejects(once(rejectedSocket, "open"), /401/u);
+
+  const socket = new WebSocket("ws://127.0.0.1:" + port + "/api/events", ["airling", "bearer." + token]);
+  t.after(() => socket.close());
+  const nextEvent = (expectedType) => new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Timed out waiting for " + expectedType)), 3000);
+    const onMessage = (data) => {
+      const event = JSON.parse(data.toString());
+      if (event.type !== expectedType) return;
+      clearTimeout(timeout); socket.off("message", onMessage); resolve(event);
+    };
+    socket.on("message", onMessage); socket.once("error", reject);
+  });
+  const readyEventPromise = nextEvent("connection.ready");
+  await once(socket, "open");
+  assert.equal(socket.protocol, "airling");
+  const readyEvent = await readyEventPromise;
+  assert.equal(readyEvent.protocolVersion, "1");
+
+  const hostSocket = new WebSocket("ws://127.0.0.1:" + port + "/api/host/events");
+  t.after(() => hostSocket.close());
+  const hostReady = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Timed out waiting for host connection.ready")), 3000);
+    hostSocket.on("message", (data) => {
+      const event = JSON.parse(data.toString());
+      if (event.type !== "connection.ready") return;
+      clearTimeout(timeout);
+      resolve(event);
+    });
+    hostSocket.once("error", reject);
+  });
+  await once(hostSocket, "open");
+  assert.equal((await hostReady).protocolVersion, "1");
+  const hostTransferEvent = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Timed out waiting for host transfer.created")), 3000);
+    hostSocket.on("message", (data) => {
+      const event = JSON.parse(data.toString());
+      if (event.type !== "transfer.created") return;
+      clearTimeout(timeout);
+      resolve(event);
+    });
+    hostSocket.once("error", reject);
+  });
+
+  const createdEventPromise = nextEvent("transfer.created");
+  const headers = {
+    authorization: `Bearer ${token}`,
+    "content-type": "application/octet-stream",
+    "content-length": String(payload.length),
+    "x-airling-file-name": "sample.txt",
+    "x-airling-file-size": String(payload.length),
+    "x-airling-sha256": digest
+  };
+  const upload = await fetch(`${baseUrl}/api/transfers`, { method: "POST", headers, body: payload });
+  assert.equal(upload.status, 201);
+  const result = await upload.json();
+  assert.equal(result.transfer.sha256, digest);
+  assert.equal(result.transfer.fileName, "sample.txt");
+  const createdEvent = await createdEventPromise;
+  assert.equal(createdEvent.transfer.id, result.transfer.id);
+  const hostCreatedEvent = await hostTransferEvent;
+  assert.equal(hostCreatedEvent.transfer.id, result.transfer.id);
+
+  const download = await fetch(`${baseUrl}/api/transfers/${result.transfer.id}`, {
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(download.status, 200);
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()), payload);
+
+  running.child.kill("SIGTERM");
+  await once(running.child, "exit");
+  running = await startServer(storageDirectory, port);
+
+  const restoredSession = await fetch(`${running.baseUrl}/api/transfers`, {
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(restoredSession.status, 200, "paired-device sessions should survive a server restart");
+
+  const revoked = await fetch(`${running.baseUrl}/api/pairing/revoke`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(revoked.status, 200);
+  const deniedAfterRevoke = await fetch(`${running.baseUrl}/api/transfers`, {
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(deniedAfterRevoke.status, 401);
+
+  const newToken = await pair(running.baseUrl);
+  const restored = await fetch(`${running.baseUrl}/api/transfers/${result.transfer.id}`, {
+    headers: { authorization: `Bearer ${newToken}` }
+  });
+  assert.equal(restored.status, 200);
+  assert.deepEqual(Buffer.from(await restored.arrayBuffer()), payload);
+});
+
+
+test("host discovery can be toggled through the loopback control endpoint", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-host-control-"));
+  const port = 45000 + Math.floor(Math.random() * 1000);
+  const running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const invalid = await fetch(`${running.baseUrl}/api/host/discovery`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled: "false" })
+  });
+  assert.equal(invalid.status, 400);
+
+  const disabled = await fetch(`${running.baseUrl}/api/host/discovery`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled: false })
+  });
+  assert.equal(disabled.status, 200);
+  assert.deepEqual(await disabled.json(), { discoverable: false });
+});
+
+test("the host can request a graceful local server shutdown", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-host-shutdown-"));
+  const port = 46000 + Math.floor(Math.random() * 1000);
+  const running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(`${running.baseUrl}/api/host/shutdown`, { method: "POST" });
+  assert.equal(response.status, 202);
+  assert.deepEqual(await response.json(), { status: "shutting-down" });
+  let timeout;
+  await Promise.race([
+    once(running.child, "exit"),
+    new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new Error("Server did not shut down gracefully.")), 5000);
+      timeout.unref();
+    })
+  ]);
+  clearTimeout(timeout);
+  assert.notEqual(running.child.exitCode, null);
+});
+
+
+test("a new pairing code invalidates the previous code", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-pairing-rotation-"));
+  const port = 47000 + Math.floor(Math.random() * 1000);
+  const running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const firstResponse = await fetch(`${running.baseUrl}/api/pairing/start`, { method: "POST" });
+  const first = await firstResponse.json();
+  assert.equal(firstResponse.status, 201);
+  assert.equal(typeof first.expiresAtUnixMs, "number");
+  assert.ok(first.expiresAtUnixMs > Date.now());
+
+  const secondResponse = await fetch(`${running.baseUrl}/api/pairing/start`, { method: "POST" });
+  const second = await secondResponse.json();
+  assert.equal(secondResponse.status, 201);
+
+  const claim = async (code) => fetch(`${running.baseUrl}/api/pairing/claim`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code })
+  });
+  assert.equal((await claim(first.code)).status, 401);
+  assert.equal((await claim(second.code)).status, 200);
+});

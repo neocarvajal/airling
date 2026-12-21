@@ -1,0 +1,786 @@
+import { useEffect, useState } from "react";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+
+interface DiscoveredServer {
+  serviceName: string;
+  host: string;
+  addresses: string[];
+  port: number;
+  protocolVersion: string;
+  httpPath: string;
+  eventsPath: string;
+  scheme: "http" | "https";
+}
+
+type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
+
+let eventConnectionSequence = 0;
+let hostEventConnectionSequence = 0;
+
+interface ServerEvent {
+  type: "connection.ready" | "transfer.created";
+  protocolVersion: string;
+  occurredAt: string;
+  transfer?: TransferMetadata;
+}
+
+interface TransferMetadata {
+  id: string;
+  fileName: string;
+  size: number;
+  sha256: string;
+  createdAt: string;
+}
+
+interface TransferProgress {
+  direction: "upload" | "download";
+  fileName: string;
+  transferredBytes: number;
+  totalBytes: number;
+}
+
+interface HostFileSelection { fileName: string; size: number; }
+
+interface PairingResult { token: string; certificatePem: string; }
+
+interface HostPairingInfo {
+  code: string;
+  expiresInSeconds: number;
+  verificationCode: string;
+  qrSvg: string;
+}
+
+interface HostServerStatus {
+  status: "starting" | "running" | "stopped" | "error";
+  message?: string | null;
+  enabled: boolean;
+  discoverable: boolean;
+}
+
+
+function mergeTransferLists(
+  current: TransferMetadata[],
+  incoming: TransferMetadata[],
+): TransferMetadata[] {
+  const merged = new Map<string, TransferMetadata>(
+    incoming.map((transfer): [string, TransferMetadata] => [transfer.id, transfer]),
+  );
+  for (const transfer of current) {
+    if (!merged.has(transfer.id)) merged.set(transfer.id, transfer);
+  }
+  return [...merged.values()].sort(
+    (left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt),
+  );
+}
+
+export default function App() {
+  const [servers, setServers] = useState<DiscoveredServer[]>([]);
+  const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
+  const [pairingCode, setPairingCode] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [certificatePem, setCertificatePem] = useState("");
+  const [paired, setPaired] = useState(false);
+  const [sessionToken, setSessionToken] = useState("");
+  const [transfers, setTransfers] = useState<TransferMetadata[]>([]);
+  const [incomingTransferId, setIncomingTransferId] = useState("");
+  const [loadingTransfers, setLoadingTransfers] = useState(false);
+  const [downloadingTransferId, setDownloadingTransferId] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
+  const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", enabled: true, discoverable: true });
+  const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
+  const [hostIncomingTransfer, setHostIncomingTransfer] = useState<TransferMetadata | null>(null);
+  const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
+  const [launchingHostTransfer, setLaunchingHostTransfer] = useState(false);
+  const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
+  const [swipeDistance, setSwipeDistance] = useState(0);
+  const [creatingHostPairing, setCreatingHostPairing] = useState(false);
+  const [updatingHostSettings, setUpdatingHostSettings] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [pairing, setPairing] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    void listen<TransferProgress>("airling-transfer-progress", ({ payload }) => {
+      setTransferProgress(payload);
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    }).catch((cause) => {
+      if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    void invoke<HostServerStatus>("get_host_server_status")
+      .then((status) => { if (!disposed) setHostServerStatus(status); })
+      .catch((cause) => {
+        if (!disposed) setHostServerStatus({
+          status: "error",
+          message: cause instanceof Error ? cause.message : String(cause),
+          enabled: true,
+          discoverable: true,
+        });
+      });
+    void listen<HostServerStatus>("airling-host-server-status", ({ payload }) => {
+      setHostServerStatus(payload);
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    }).catch((cause) => {
+      if (!disposed) setHostServerStatus({
+        status: "error",
+        message: cause instanceof Error ? cause.message : String(cause),
+        enabled: true,
+        discoverable: true,
+      });
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+
+  useEffect(() => {
+    if (!isTauri() || hostServerStatus.status !== "running") return;
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    const connectionId = `host-${++hostEventConnectionSequence}`;
+    void listen<ServerEvent>("airling-host-transfer", ({ payload }) => {
+      if (payload.protocolVersion !== "1" || payload.type !== "transfer.created" || !payload.transfer) return;
+      setHostIncomingTransfer(payload.transfer);
+      window.setTimeout(() => setHostIncomingTransfer((current) => current?.id === payload.transfer?.id ? null : current), 5000);
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    }).catch((cause) => {
+      if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
+    });
+    void invoke("start_host_event_listener", { connectionId }).catch((cause) => {
+      if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+      void invoke("stop_host_event_listener", { connectionId }).catch(() => {});
+    };
+  }, [hostServerStatus.status]);
+
+  useEffect(() => {
+    if (!paired || !selectedServer || !sessionToken || !isTauri()) {
+      setConnectionStatus("disconnected");
+      return;
+    }
+
+    let disposed = false;
+    const connectionId = `windows-${++eventConnectionSequence}`;
+    let unlistenEvents: UnlistenFn | undefined;
+    let unlistenStatus: UnlistenFn | undefined;
+
+    async function connectEvents() {
+      try {
+        const [stopEvents, stopStatus] = await Promise.all([
+          listen<ServerEvent>("airling-event", ({ payload }) => {
+            if (payload.protocolVersion !== "1") return;
+            if (payload.type === "connection.ready") {
+              void invoke<TransferMetadata[]>("list_transfers", {
+                server: selectedServer,
+                token: sessionToken,
+                certificatePem,
+              }).then((items) => setTransfers((current) => mergeTransferLists(current, items))).catch((cause) => {
+                setError(cause instanceof Error ? cause.message : String(cause));
+              });
+            }
+            if (payload.type === "transfer.created" && payload.transfer) {
+              setIncomingTransferId(payload.transfer.id);
+              window.setTimeout(() => setIncomingTransferId((current) => current === payload.transfer!.id ? "" : current), 3200);
+              setTransfers((current) => [
+                payload.transfer!,
+                ...current.filter((item) => item.id !== payload.transfer!.id),
+              ]);
+            }
+          }),
+          listen<ConnectionStatus>("airling-connection-status", ({ payload }) => {
+            setConnectionStatus(payload);
+          }),
+        ]);
+
+        if (disposed) {
+          stopEvents();
+          stopStatus();
+          return;
+        }
+
+        unlistenEvents = stopEvents;
+        unlistenStatus = stopStatus;
+        await invoke("start_event_listener", {
+          server: selectedServer,
+          token: sessionToken,
+          certificatePem,
+          connectionId,
+        });
+        if (disposed) await invoke("stop_event_listener", { connectionId });
+      } catch (cause) {
+        if (!disposed) {
+          setConnectionStatus("disconnected");
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
+      }
+    }
+
+    void connectEvents();
+
+    return () => {
+      disposed = true;
+      unlistenEvents?.();
+      unlistenStatus?.();
+      void invoke("stop_event_listener", { connectionId }).catch(() => undefined);
+    };
+  }, [paired, selectedServer, sessionToken, certificatePem]);
+
+  async function updateHostSharing(enabled: boolean) {
+    if (!isTauri() || updatingHostSettings) return;
+    setUpdatingHostSettings(true);
+    setError("");
+    setNotice("");
+    try {
+      const status = await invoke<HostServerStatus>("set_host_server_enabled", { enabled });
+      setHostServerStatus(status);
+      if (!enabled) {
+        setHostPairingInfo(null);
+        setNotice("File sharing is paused. Your received files remain saved on this device.");
+      } else {
+        setNotice("Airling is starting its local sharing service.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setUpdatingHostSettings(false);
+    }
+  }
+
+  async function updateHostDiscoverability(enabled: boolean) {
+    if (!isTauri() || updatingHostSettings) return;
+    setUpdatingHostSettings(true);
+    setError("");
+    setNotice("");
+    try {
+      const status = await invoke<HostServerStatus>("set_host_discoverable", { enabled });
+      setHostServerStatus(status);
+      setNotice(enabled
+        ? "Nearby Airling devices can now discover this PC."
+        : "This PC is hidden from automatic discovery. Sharing remains available to already paired devices.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setUpdatingHostSettings(false);
+    }
+  }
+
+  async function createHostPairing() {
+    if (!isTauri()) return;
+    setCreatingHostPairing(true);
+    setError("");
+    setNotice("");
+    try {
+      const info = await invoke<HostPairingInfo>("create_host_pairing");
+      setHostPairingInfo(info);
+      setNotice("A new one-time pairing code is ready. It expires in two minutes.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setCreatingHostPairing(false);
+    }
+  }
+
+  async function copyHostValue(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setNotice(label + " copied to the clipboard.");
+    } catch {
+      setError("Could not copy the " + label.toLowerCase() + ". Select and copy it manually.");
+    }
+  }
+
+  async function discover() {
+    if (!isTauri()) {
+      setError("Native discovery is available in the Windows desktop app.");
+      return;
+    }
+
+    setScanning(true);
+    setError("");
+    setNotice("");
+    try {
+      const results = await invoke<DiscoveredServer[]>(
+        "discover_airling_servers",
+        { timeoutMs: 5000 },
+      );
+      setServers(results);
+      if (selectedServer) {
+        const refreshed = results.find((server) => server.serviceName === selectedServer.serviceName);
+        setSelectedServer(refreshed ?? null);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  function selectServer(server: DiscoveredServer) {
+    setSelectedServer(server);
+    setPairingCode("");
+    setVerificationCode("");
+    setCertificatePem("");
+    setPaired(false);
+    setSessionToken("");
+    setTransfers([]);
+    setError("");
+    setNotice("");
+  }
+
+  async function refreshTransfers(token = sessionToken) {
+    if (!selectedServer || !token || !isTauri()) return;
+    setLoadingTransfers(true);
+    setError("");
+    try {
+      const items = await invoke<TransferMetadata[]>("list_transfers", {
+        server: selectedServer,
+        token,
+        certificatePem,
+      });
+      setTransfers((current) => mergeTransferLists(current, items));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setLoadingTransfers(false);
+    }
+  }
+  async function downloadTransfer(transfer: TransferMetadata) {
+    if (!selectedServer || !sessionToken || !isTauri()) return;
+    setDownloadingTransferId(transfer.id);
+    setTransferProgress(null);
+    setError("");
+    setNotice("");
+    try {
+      const result = await invoke<string>("download_transfer", {
+        server: selectedServer,
+        transfer,
+        token: sessionToken,
+        certificatePem,
+      });
+      setNotice(result);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setDownloadingTransferId("");
+      setTransferProgress(null);
+    }
+  }
+
+  async function chooseHostFile() {
+    if (!isTauri() || launchingHostTransfer) return;
+    setError("");
+    setNotice("");
+    try {
+      const selected = await invoke<HostFileSelection | null>("select_host_file");
+      if (selected) {
+        setPendingHostFile(selected);
+        setSwipeDistance(0);
+        setNotice("File selected. Swipe it toward the Android device to send.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  async function launchHostTransfer() {
+    if (!pendingHostFile || launchingHostTransfer || !isTauri()) return;
+    setLaunchingHostTransfer(true);
+    setTransferProgress(null);
+    setError("");
+    setNotice("");
+    try {
+      const result = await invoke<string>("launch_host_transfer");
+      setNotice(result);
+      setPendingHostFile(null);
+      setSwipeDistance(0);
+      await refreshTransfers();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setLaunchingHostTransfer(false);
+      setTransferProgress(null);
+    }
+  }
+
+  async function uploadTransfer() {
+    if (!selectedServer || !sessionToken || !isTauri()) return;
+    setUploading(true);
+    setTransferProgress(null);
+    setError("");
+    setNotice("");
+    try {
+      const result = await invoke<string>("upload_transfer", {
+        server: selectedServer,
+        token: sessionToken,
+        certificatePem,
+      });
+      setNotice(result);
+      if (!result.startsWith("Upload cancelled")) await refreshTransfers();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setUploading(false);
+      setTransferProgress(null);
+    }
+  }
+  async function claimPairing() {
+    if (!selectedServer || pairingCode.length !== 6 || verificationCode.length !== 6 || !isTauri()) return;
+
+    setPairing(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await invoke<PairingResult>("claim_pairing", {
+        server: selectedServer,
+        code: pairingCode,
+        verificationCode,
+      });
+      setCertificatePem(result.certificatePem);
+      setSessionToken(result.token);
+      setPaired(true);
+      await refreshTransfers(result.token);
+      setPairingCode("");
+      setVerificationCode("");
+      setNotice("This device is paired. Your session token stays in memory for this app session.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setPairing(false);
+    }
+  }
+
+  return (
+    <main className="shell">
+      <header className="topbar">
+        <div className="wordmark"><span className="mark">A</span> airling</div>
+        <span className={`status host-${hostServerStatus.status}`} title={hostServerStatus.message ?? "Airling local sharing status"}>
+          <i /> {hostServerStatus.status === "running" ? "SHARING READY" : hostServerStatus.status === "starting" ? "STARTING AIRLING" : hostServerStatus.status === "stopped" ? "SHARING PAUSED" : "HOST NEEDS ATTENTION"}
+        </span>
+      </header>
+
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="eyebrow">YOUR LOCAL FILE SPACE</p>
+          <h1>Send files.<br /><em>Simply.</em></h1>
+          <p className="intro">
+            Your devices, connected privately on the same network.
+          </p>
+        </div>
+        <button className="scan" onClick={discover} disabled={scanning || pairing}>
+          {scanning ? "Searching…" : "⌕  Find devices"}
+        </button>
+        {error && <p className="error" role="alert">{error}</p>}
+        {notice && <p className="notice" role="status">{notice}</p>}
+      </section>
+
+      <section className="host-control-card">
+        <div className="host-control-heading">
+          <div>
+            <p className="eyebrow">YOUR DEVICE</p>
+            <h2>Share with nearby devices</h2>
+            <p>Airling manages the secure transfer service automatically. No terminal or network setup needed.</p>
+          </div>
+          <div className={"host-status-indicator host-status-" + hostServerStatus.status}>
+            <span className="host-status-dot" />
+            <span>{hostServerStatus.status === "running" ? "Ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Needs attention"}</span>
+          </div>
+        </div>
+
+        {hostIncomingTransfer && (
+          <div className="host-arrival-banner" role="status" aria-live="polite">
+            <span className="host-arrival-orbit"><i /></span>
+            <div>
+              <strong>New file available to paired devices</strong>
+              <small>{hostIncomingTransfer.fileName} · {(hostIncomingTransfer.size / 1024 / 1024).toFixed(2)} MB · verified by Airling</small>
+            </div>
+          </div>
+        )}
+
+{hostServerStatus.status === "running" && (
+        <section className="host-send-panel">
+          <div className="host-send-heading">
+            <div>
+              <strong>Send to this Android</strong>
+              <small>Choose a file, then swipe it toward the phone to launch the transfer.</small>
+            </div>
+            <button className="select-device" onClick={chooseHostFile} disabled={launchingHostTransfer}>
+              {pendingHostFile ? "Choose another file" : "Choose file"}
+            </button>
+          </div>
+          {pendingHostFile && (
+            <div
+              className={"host-swipe-target " + (swipeDistance > 0 ? "dragging" : "") + (launchingHostTransfer ? " sending" : "")}
+              role="group"
+              aria-label="Swipe selected file toward Android to send"
+              onPointerDown={(event) => {
+                if (launchingHostTransfer) return;
+                setSwipeStartX(event.clientX);
+                setSwipeDistance(0);
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                if (swipeStartX !== null) setSwipeDistance(Math.max(0, Math.min(180, event.clientX - swipeStartX)));
+              }}
+              onPointerUp={(event) => {
+                if (swipeStartX !== null && event.clientX - swipeStartX >= 100) void launchHostTransfer();
+                setSwipeStartX(null);
+                setSwipeDistance(0);
+              }}
+              onPointerCancel={() => { setSwipeStartX(null); setSwipeDistance(0); }}
+            >
+              <div className="host-swipe-file" style={{ transform: "translateX(" + swipeDistance + "px)" }}>
+                <span className="host-swipe-file-icon">↗</span>
+                <span><strong>{pendingHostFile.fileName}</strong><small>{(pendingHostFile.size / 1024 / 1024).toFixed(2)} MB</small></span>
+              </div>
+              <div className="host-swipe-arrow">⟶</div>
+              <div className="host-swipe-phone"><span>▯</span><small>ANDROID</small></div>
+              <small className="host-swipe-hint">{launchingHostTransfer ? "Sending and verifying…" : "Swipe right to send"}</small>
+            </div>
+          )}
+          {pendingHostFile && !launchingHostTransfer && (
+            <button className="send-now" onClick={launchHostTransfer}>Send now instead</button>
+          )}
+        </section>
+        )}
+        <details className="compact-settings">
+          <summary>Sharing and visibility settings</summary>
+        <div className="host-switch-list">
+          <div className="host-switch-row">
+            <div className="host-switch-copy">
+              <strong>Share files from this PC</strong>
+              <small>Allow paired devices to send files here and access shared transfers.</small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hostServerStatus.enabled}
+              aria-label="Share files from this PC"
+              className={"toggle-switch " + (hostServerStatus.enabled ? "on" : "")}
+              onClick={() => updateHostSharing(!hostServerStatus.enabled)}
+              disabled={updatingHostSettings || hostServerStatus.status === "starting"}
+            ><span /></button>
+          </div>
+          <div className="host-switch-row">
+            <div className="host-switch-copy">
+              <strong>Visible on local network</strong>
+              <small>Let nearby Airling devices find this PC automatically. Paired devices can still connect when discovery is off.</small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hostServerStatus.discoverable}
+              aria-label="Visible on local network"
+              className={"toggle-switch " + (hostServerStatus.discoverable ? "on" : "")}
+              onClick={() => updateHostDiscoverability(!hostServerStatus.discoverable)}
+              disabled={updatingHostSettings || hostServerStatus.status !== "running"}
+            ><span /></button>
+          </div>
+        </div>
+
+        <div className="host-service-footer">
+          <span className={"service-light " + (hostServerStatus.status === "running" ? "active" : "")} />
+          <span>{hostServerStatus.status === "running"
+            ? (hostServerStatus.discoverable ? "Secure sharing active · Discoverable" : "Secure sharing active · Hidden from discovery")
+            : hostServerStatus.status === "starting" ? "Preparing secure sharing…" : hostServerStatus.status === "stopped" ? "Sharing is paused" : "The sharing service needs attention"}</span>
+          {hostServerStatus.status === "error" && (
+            <button className="select-device" onClick={() => updateHostSharing(true)} disabled={updatingHostSettings}>Retry</button>
+          )}
+        </div>
+        {hostServerStatus.message && <p className="error" role="alert">{hostServerStatus.message}</p>}
+        </details>
+
+        {hostServerStatus.status === "running" && (
+          <details className="compact-pairing">
+            <summary>Pair a new device</summary>
+          <div className="host-pairing">
+            <div className="host-pairing-intro">
+              <div>
+                <strong>Pair a new device</strong>
+                <small>{hostServerStatus.discoverable
+                  ? "Generate a temporary QR to connect another Airling device securely."
+                  : "Enable local network visibility before creating a pairing QR."}</small>
+              </div>
+              <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || updatingHostSettings || !hostServerStatus.discoverable}>
+                {creatingHostPairing ? "Generating…" : !hostServerStatus.discoverable ? "Enable visibility to pair" : hostPairingInfo ? "New QR" : "Generate QR"}
+              </button>
+            </div>
+            {hostPairingInfo && (
+              <div className="host-pairing-details">
+                <div className="host-qr-layout">
+                  <div className="host-qr-frame">
+                    <img
+                      className="host-pairing-qr"
+                      src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(hostPairingInfo.qrSvg)}
+                      alt="Secure Airling device pairing QR code"
+                    />
+                  </div>
+                  <div className="host-qr-copy">
+                    <span className="host-qr-kicker">SCAN TO CONNECT</span>
+                    <strong>Open Airling on your phone</strong>
+                    <small>Scan once to connect. Airling securely saves the pairing and reconnects automatically after app or PC restarts.</small>
+                    <div className="host-code-row">
+                      <div>
+                        <small>BACKUP PAIRING CODE · 2 MINUTES</small>
+                        <strong className="host-code">{hostPairingInfo.code}</strong>
+                      </div>
+                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy</button>
+                    </div>
+                  </div>
+                </div>
+                <div className="host-verification-code">
+                  <small>MANUAL PAIRING · VERIFY THIS NUMBER ON BOTH DEVICES</small>
+                  <strong>{hostPairingInfo.verificationCode}</strong>
+                </div>
+              </div>
+            )}
+          </div>
+          </details>
+        )}
+      </section>
+
+      <section className="devices" aria-live="polite">
+        <div className="section-heading">
+          <h2>Available devices</h2>
+          <span>{servers.length}</span>
+        </div>
+        {servers.length === 0 ? (
+          <div className="empty">
+            <div className="radar"><span /><span /><span /></div>
+            <p>{scanning ? "Listening for Airling devices…" : "No devices found yet"}</p>
+            <small>Make sure both devices are connected to the same Wi-Fi network.</small>
+          </div>
+        ) : (
+          <ul className="device-list">
+            {servers.map((server) => (
+              <li className={`device ${selectedServer?.serviceName === server.serviceName ? "selected" : ""}`} key={server.serviceName}>
+                <div className="device-icon">⌁</div>
+                <div className="device-info">
+                  <strong>{server.serviceName}</strong>
+                  <small>{server.addresses.join(", ") || server.host}:{server.port}</small>
+                </div>
+                <span className="version">{server.scheme.toUpperCase()} · v{server.protocolVersion}</span>
+                <button className="select-device" onClick={() => selectServer(server)}>
+                  {selectedServer?.serviceName === server.serviceName ? "Selected" : "Select"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {selectedServer && (
+        <section className="pairing-panel">
+          <div className="section-heading"><h2>Pair with {selectedServer.serviceName}</h2></div>
+          {paired && sessionToken.length > 0 ? (
+            <>
+            <div className="paired-state"><span className="paired-dot" /> Paired · secure session active <span className={`connection-state ${connectionStatus}`}>{connectionStatus}</span></div>
+<div className="transfer-heading">
+  <h3>Available transfers</h3>
+  <div className="transfer-actions">
+    <button className="select-device" onClick={uploadTransfer} disabled={uploading || downloadingTransferId.length > 0}>
+      {uploading ? "Uploading…" : "Send a file"}
+    </button>
+    <button className="select-device" onClick={() => refreshTransfers()} disabled={loadingTransfers || uploading}>
+      {loadingTransfers ? "Refreshing…" : "Refresh"}
+    </button>
+  </div>
+</div>
+ {transferProgress && (
+   <div className="transfer-progress" role="status" aria-live="polite">
+     <div className="transfer-progress-label">
+       <strong>{transferProgress.direction === "upload" ? "Sending" : "Receiving"} {transferProgress.fileName}</strong>
+       <span>{transferProgress.totalBytes > 0 ? Math.min(100, Math.round((transferProgress.transferredBytes / transferProgress.totalBytes) * 100)) : 100}%</span>
+     </div>
+     <progress
+       max={transferProgress.totalBytes || 1}
+       value={Math.min(transferProgress.transferredBytes, transferProgress.totalBytes)}
+       aria-label={`${transferProgress.direction === "upload" ? "Upload" : "Download"} progress`}
+     />
+     <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB of {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
+   </div>
+ )}
+ {transfers.length === 0 ? (
+   <p className="transfer-empty">{loadingTransfers ? "Loading transfers…" : "No files have been shared yet."}</p>
+ ) : (
+   <ul className="transfer-list">
+     {transfers.map((transfer) => (
+       <li key={transfer.id} className={"transfer-item " + (incomingTransferId === transfer.id ? "transfer-arrived" : "")}>
+         <div className="transfer-info">
+           <strong>{transfer.fileName}</strong>
+           {incomingTransferId === transfer.id && <span className="arrival-label">JUST ARRIVED</span>}
+           <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
+         </div>
+         <span className="transfer-hash" title={transfer.sha256}>{transfer.sha256.slice(0, 12)}</span>
+         <button
+           className="download-transfer"
+           onClick={() => downloadTransfer(transfer)}
+           disabled={downloadingTransferId.length > 0 || uploading}
+         >
+           {downloadingTransferId === transfer.id ? "Saving…" : "Download"}
+         </button>
+       </li>
+     ))}
+   </ul>
+ )}
+            </>
+          ) : (
+            <>
+              <p>Enter the one-time pairing code and the six-digit security number shown on the other Airling device. Airling verifies the number before trusting its certificate.</p>
+              <div className="pairing-controls">
+                <input
+                  aria-label="Six-digit pairing code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="Pairing code"
+                  value={pairingCode}
+                  onChange={(event) => setPairingCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                />
+                <input
+                  aria-label="Six-digit security number"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Security number"
+                  value={verificationCode}
+                  onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                />
+                <button className="pair" onClick={claimPairing} disabled={pairing || pairingCode.length !== 6 || verificationCode.length !== 6}>
+                  {pairing ? "Verifying…" : "Pair device"}
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+      <footer>DISCOVERY DOES NOT AUTHORIZE ACCESS · ONE-TIME PAIRING REQUIRED</footer>
+    </main>
+  );
+}
