@@ -2,17 +2,19 @@ $ErrorActionPreference = "Stop"
 
 $windowsRoot = Split-Path -Parent $PSScriptRoot
 $vcvarsRelativePath = "VC\Auxiliary\Build\vcvars64.bat"
-$vswherePath = Join-Path \${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+$vswherePath = Join-Path $env:ProgramFiles(x86) "Microsoft Visual Studio\Installer\vswhere.exe"
 
 Push-Location $windowsRoot
 try {
-    Write-Host "\`n=== PREPARING BUNDLED RUNTIME ==="
+    Write-Host ""
+    Write-Host "=== PREPARING BUNDLED RUNTIME ==="
     & pnpm.cmd run prepare:runtime
     if ($LASTEXITCODE -ne 0) {
         throw "Runtime preparation failed."
     }
 
-    Write-Host "\`n=== LOCATING MSVC BUILD TOOLS ==="
+    Write-Host ""
+    Write-Host "=== LOCATING MSVC BUILD TOOLS ==="
     $vcvarsPath = $null
 
     if (Test-Path $vswherePath) {
@@ -26,7 +28,7 @@ try {
     }
 
     if (-not $vcvarsPath) {
-        $fallback = Join-Path \${env:ProgramFiles(x86)} "Microsoft Visual Studio\2022\BuildTools\$vcvarsRelativePath"
+        $fallback = Join-Path $env:ProgramFiles(x86) "Microsoft Visual Studio\2022\BuildTools\$vcvarsRelativePath"
         if (Test-Path $fallback) {
             $vcvarsPath = $fallback
         }
@@ -37,7 +39,8 @@ try {
     }
 
     Write-Host "Using MSVC environment: $vcvarsPath"
-    Write-Host "\`n=== BUILDING AIRLING INSTALLERS ==="
+    Write-Host ""
+    Write-Host "=== BUILDING AIRLING INSTALLERS ==="
 
     $buildCommand = 'call "' + $vcvarsPath + '" && pnpm.cmd exec tauri build'
     & $env:ComSpec /d /c $buildCommand
@@ -52,7 +55,8 @@ try {
         throw "The build completed but no EXE or MSI installers were found under $bundleRoot."
     }
 
-    Write-Host "\`n=== GENERATED INSTALLERS ==="
+    Write-Host ""
+    Write-Host "=== GENERATED INSTALLERS ==="
     $installers | Select-Object FullName, Length | Format-Table -AutoSize
 }
 finally {
