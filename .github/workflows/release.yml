@@ -2,112 +2,48 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: airling-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Validate release version
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Check release tooling syntax
-        run: node --check scripts/set-version.mjs
-
-      - name: Validate tag and project versions
-        id: version
-        shell: bash
-        run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "Invalid release tag: $TAG (expected vMAJOR.MINOR.PATCH[-prerelease])"
-            exit 1
-          fi
-          VERSION="${TAG#v}"
-          node --input-type=module <<'NODE'
-          import fs from "node:fs";
-
-          const expected = process.env.RELEASE_VERSION.replace(/^v/, "");
-          const root = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
-          const server = JSON.parse(fs.readFileSync("apps/server/package.json", "utf8")).version;
-          const windowsPackage = JSON.parse(fs.readFileSync("apps/windows/package.json", "utf8")).version;
-          const tauri = JSON.parse(fs.readFileSync("apps/windows/src-tauri/tauri.conf.json", "utf8")).version;
-          const gradle = fs.readFileSync("apps/android/app/build.gradle.kts", "utf8");
-          const android = gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1];
-
-          const versions = {
-            "root package.json": root,
-            "server package.json": server,
-            "Windows package.json": windowsPackage,
-            "Tauri config": tauri,
-            "Android versionName": android,
-          };
-
-          const mismatches = Object.entries(versions)
-            .filter(([, value]) => value !== expected)
-            .map(([name, value]) => `${name}: expected ${expected}, found ${value ?? "missing"}`);
-
-          if (mismatches.length) {
-            console.error("Release version mismatch:");
-            for (const mismatch of mismatches) console.error(`- ${mismatch}`);
-            process.exit(1);
-          }
-
-          console.log(`All application versions match ${expected}.`);
-          NODE
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-        env:
-          RELEASE_VERSION: ${{ github.ref_name }}
-
   android:
     name: Build Android APK
-    needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-
       - name: Install Android platform
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
+      - name: Set release version
+        run: node scripts/set-version.mjs 0.1.${{ github.run_number }}
       - name: Build Android APK
         working-directory: apps/android
         run: gradle --no-daemon :app:assembleDebug
-
       - name: Stage release APK
         shell: bash
         run: |
           mkdir -p release-assets
           cp apps/android/app/build/outputs/apk/debug/*.apk release-assets/Airling-Android.apk
-
       - name: Upload Android release asset
         uses: actions/upload-artifact@v4
         with:
@@ -118,39 +54,31 @@ jobs:
 
   windows:
     name: Build Windows installer
-    needs: validate
     runs-on: windows-latest
     timeout-minutes: 45
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 10
-
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
-
       - name: Install NSIS
         run: choco install nsis --no-progress -y
-
       - name: Install workspace dependencies
         run: pnpm install --no-frozen-lockfile
-
+      - name: Set release version
+        run: node scripts/set-version.mjs 0.1.${{ github.run_number }}
       - name: Stage embedded Node.js and server runtime
         run: pnpm --filter @airling/windows prepare:runtime
-
       - name: Build Windows NSIS installer
         run: pnpm --filter @airling/windows tauri build --bundles nsis
-
       - name: Stage release installer
         shell: pwsh
         run: |
@@ -158,7 +86,6 @@ jobs:
           $installer = Get-ChildItem "apps/windows/src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
           if (-not $installer) { throw "Windows NSIS installer was not generated." }
           Copy-Item $installer.FullName "release-assets/Airling-Windows-Setup.exe"
-
       - name: Upload Windows release asset
         uses: actions/upload-artifact@v4
         with:
@@ -170,54 +97,111 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs:
-      - validate
       - android
       - windows
     runs-on: ubuntu-latest
     permissions:
       contents: write
-
     steps:
+      - name: Check out repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Download Android asset
         uses: actions/download-artifact@v4
         with:
           name: android-release-asset
           path: release-assets
-
       - name: Download Windows asset
         uses: actions/download-artifact@v4
         with:
           name: windows-release-asset
           path: release-assets
-
       - name: Generate SHA-256 checksums
         working-directory: release-assets
         run: sha256sum Airling-Android.apk Airling-Windows-Setup.exe > SHA256SUMS.txt
+      - name: Generate app-specific release notes
+        shell: bash
+        env:
+          RELEASE_VERSION: 0.1.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          PREVIOUS_TAG="$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
+          if [[ -n "$PREVIOUS_TAG" ]]; then
+            LOG_RANGE="$PREVIOUS_TAG..${GITHUB_SHA}"
+          else
+            LOG_RANGE="${GITHUB_SHA}"
+          fi
 
+          {
+            echo "# Airling v${RELEASE_VERSION}"
+            echo
+            echo "Builds for Android and Windows generated from commit ${GITHUB_SHA:0:12}."
+            echo
+            echo "## Android"
+            found=false
+            while IFS=$'\t' read -r sha subject; do
+              files="$(git diff-tree --no-commit-id --name-only -r "$sha")"
+              if grep -q '^apps/android/' <<< "$files"; then
+                echo "- $subject"
+                found=true
+              fi
+            done < <(git log --no-merges -n 30 --format='%H%x09%s' "$LOG_RANGE")
+            $found || echo "- No Android-specific source changes in this release."
+            echo
+            echo "## Windows"
+            found=false
+            while IFS=$'\t' read -r sha subject; do
+              files="$(git diff-tree --no-commit-id --name-only -r "$sha")"
+              if grep -q '^apps/windows/' <<< "$files"; then
+                echo "- $subject"
+                found=true
+              fi
+            done < <(git log --no-merges -n 30 --format='%H%x09%s' "$LOG_RANGE")
+            $found || echo "- No Windows-specific source changes in this release."
+            echo
+            echo "## Server"
+            found=false
+            while IFS=$'\t' read -r sha subject; do
+              files="$(git diff-tree --no-commit-id --name-only -r "$sha")"
+              if grep -q '^apps/server/' <<< "$files"; then
+                echo "- $subject"
+                found=true
+              fi
+            done < <(git log --no-merges -n 30 --format='%H%x09%s' "$LOG_RANGE")
+            $found || echo "- No server-specific source changes in this release."
+            echo
+            echo "## Shared tooling and documentation"
+            found=false
+            while IFS=$'\t' read -r sha subject; do
+              files="$(git diff-tree --no-commit-id --name-only -r "$sha")"
+              if grep -qvE '^apps/(android|windows|server)/' <<< "$files"; then
+                echo "- $subject"
+                found=true
+              fi
+            done < <(git log --no-merges -n 30 --format='%H%x09%s' "$LOG_RANGE")
+            $found || echo "- No shared tooling or documentation changes."
+            echo
+            echo "## Downloads"
+            echo "- Android: `Airling-Android.apk` (debug-signed)"
+            echo "- Windows: `Airling-Windows-Setup.exe` (unsigned NSIS installer)"
+            echo "- Checksums: `SHA256SUMS.txt`"
+            echo
+            echo "## Validation"
+            echo "- Both installers were built from the same source commit."
+            echo "- Successful builds verify packaging, not real-device pairing or end-to-end transfer behavior."
+            echo "- Test QR pairing, manual code, automatic LAN discovery, and file transfer on your devices before relying on this version."
+          } > RELEASE_NOTES.md
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: Airling ${{ github.ref_name }}
-          generate_release_notes: true
-          prerelease: true
-          body: |
-            ## Airling ${{ needs.validate.outputs.version }}
-
-            This is an early-access release for testing Windows-to-Android local file transfers.
-
-            ### Downloads
-            - **Android:** `Airling-Android.apk`
-            - **Windows:** `Airling-Windows-Setup.exe`
-            - **Integrity:** `SHA256SUMS.txt`
-
-            ### Important
-            - The Android APK is debug-signed.
-            - The Windows installer is not code-signed; Windows SmartScreen may show a warning.
-            - Validate installation, pairing, transfers, reconnection, and firewall behavior before relying on this build.
-
-            See the automatically generated notes below for changes included in this version.
+          tag_name: v0.1.${{ github.run_number }}
+          name: Airling v0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          body_path: RELEASE_NOTES.md
           files: |
             release-assets/Airling-Android.apk
             release-assets/Airling-Windows-Setup.exe
             release-assets/SHA256SUMS.txt
+          prerelease: true
+          fail_on_unmatched_files: true
