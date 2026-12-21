@@ -2,153 +2,161 @@
 
 **Files move naturally.**
 
-Airling is a local-first file transfer experience designed to move files between Windows and Android devices over the same network — without routing files through cloud storage.
+Airling is a local-first file transfer app for Windows and Android. It moves files directly across a shared local network instead of routing them through cloud storage. The project combines a Windows desktop host, an embedded local transfer server, a native Android client, secure one-time pairing, and gesture-driven interactions.
 
-The project combines a lightweight transfer service, native device discovery, secure pairing, and a desktop client. Its longer-term direction is gesture-driven interaction: making sending and receiving feel as natural as moving a file from one device to another.
+> **Project status:** Active development. The Windows desktop host and embedded server are implemented. Android supports QR pairing, persistent secure sessions, file upload/download, and live transfer notifications. Automated build workflows are in place for Android APKs, Windows installers, and tagged GitHub Releases. Real-world device testing, release signing, and some gesture/background scenarios remain before a stable public release.
 
-> **Project status:** Active development. The local transfer service and Windows client foundation are implemented, including live byte-level transfer progress. The Android QR pairing foundation is implemented; Android file transfers, gesture recognition, and real device-to-device validation are still in progress. Airling is not yet a production-ready release.
+## Product goals
 
-## What Airling is building
+- **Local-first transfers:** keep file contents on the local network.
+- **Large-file streaming:** stream rather than buffer complete files in memory; the server default maximum is 2 GiB.
+- **Automatic discovery:** discover Airling hosts over mDNS.
+- **One-time pairing:** scan a short-lived QR once; securely restore the paired session on later launches.
+- **Encrypted connections:** use HTTPS/WSS on LAN connections with explicit certificate trust and hostname/IP validation.
+- **Live delivery feedback:** update both clients when a transfer arrives.
+- **Natural interaction:** use gesture-based file launch and arrival animations, with conventional controls as accessible alternatives.
 
-- **Direct local transfers** — move files over a shared LAN instead of uploading them to a third-party cloud.
-- **Large-file streaming** — stream file contents rather than buffering an entire transfer in memory. The server's default maximum file size is 2 GiB.
-- **Device discovery** — find Airling hosts on the local network using mDNS.
-- **Explicit pairing** — authorize a device with a short-lived, single-use code.
-- **Encrypted transport** — use HTTPS/WSS for LAN connections, with explicit certificate trust and normal hostname/IP validation.
-- **Live updates** — receive authenticated WebSocket events when transfers become available.
-- **Gesture-first interaction (planned)** — explore camera-based gesture recognition, synchronized motion feedback, and haptics across devices.
+## Current capabilities
 
-## Current implementation
-
-| Component | Implemented |
+| Area | Current implementation |
 | --- | --- |
-| Local server | Streaming upload/download, transfer metadata, SHA-256 verification, pairing, bearer-token authorization |
-| LAN discovery | mDNS advertisement by the server and native discovery in the Windows client |
-| Transport security | HTTPS/WSS on LAN bindings, persistent self-signed certificate provisioning, optional operator-supplied TLS certificate |
-| Windows desktop | Tauri 2 + React UI, device discovery, embedded Node.js host runtime, in-app sharing controls, secure QR pairing generation, authenticated transfer listing |
-| Windows transfers | Native file dialogs, streaming upload/download, live byte-level progress, size and SHA-256 verification |
-| Live events | Authenticated WebSocket client, reconnect handling, live transfer-list updates |
-| Android client | Native Kotlin QR scanner, mDNS service matching, certificate pinning, HTTPS pairing claim, encrypted session restore and host rediscovery |
-| Gesture recognition and synchronized feedback | Planned |
+| Local server | Streaming upload/download, persistent transfer metadata, SHA-256 integrity checks, pairing and token authorization |
+| LAN security | Automatic persistent self-signed TLS certificate for LAN binding; HTTPS/WSS; TLS 1.2 minimum |
+| Discovery | mDNS advertisement and native discovery; visibility can be toggled without restarting the host |
+| Windows desktop | Tauri 2, React, TypeScript and Rust; manages the embedded server, runtime, storage, TLS and discovery |
+| Windows host UX | Share and network-visibility switches, pairing QR, native file dialogs, transfer progress and incoming-file animation |
+| Android | Native Kotlin app, QR scanner, mDNS matching, certificate pinning, encrypted session persistence, automatic reconnection |
+| Android transfers | Authenticated transfer listing, streaming uploads, verified downloads and live incoming-transfer notifications |
+| Gesture interaction | Android file-launch gesture and arrival feedback; broader cross-device gesture workflow is still being refined |
+| Build and distribution | GitHub Actions workflows for debug APKs and Windows NSIS installers; tagged builds publish both assets to a GitHub Pre-release |
 
-The Android client encrypts its paired-device credential and certificate pin with an Android Keystore-backed AES-GCM key. The server stores only SHA-256 token digests, allowing sessions to survive host restarts without storing bearer tokens in plaintext.
+Android encrypts its bearer token, pinned certificate, and host identity with AES-GCM using a non-exportable Android Keystore key. The server stores only SHA-256 digests of paired tokens, never raw bearer tokens.
 
 ## How it works
 
-1. The Windows desktop app starts and manages its bundled local server runtime; the standalone Node.js server remains available for development and other hosts.
-2. The server advertises its service on the LAN through mDNS.
-3. The Windows host generates a short-lived pairing QR containing the one-time code and public TLS certificate fingerprint/material.
-4. The Android client scans the QR, discovers the matching mDNS service, verifies the certificate fingerprint, retains normal TLS SAN validation, and claims the code over HTTPS. The Windows client retains a manual certificate-trust fallback.
-5. Once paired, the client can list, upload, and download files. Authenticated WebSocket events keep the transfer list up to date.
+1. The Windows app starts and manages its embedded Airling server automatically.
+2. The server advertises its service on the local network through mDNS.
+3. The Windows host generates a short-lived, single-use pairing QR containing the pairing code and public TLS certificate information.
+4. Android scans the QR, finds the matching mDNS service, verifies the certificate fingerprint, and claims the code over HTTPS.
+5. Android encrypts the returned session credentials in Android Keystore-backed storage. On later launches it first tries the last known host address and then rediscovers the same service if the address changed. A new QR is not needed unless the pairing is revoked, app data is cleared, or the app is reinstalled.
+6. Paired clients exchange files over authenticated HTTPS and receive transfer updates over authenticated WebSockets.
 
-mDNS is used for discovery only; it does not establish trust or authenticate a device. Pairing and certificate validation remain mandatory for the Windows secure connection.
+The Android **Available to receive** switch controls its live event connection. Turning it off pauses live arrival detection; it does not erase pairing credentials or prevent manual refresh and downloads. The selection persists across app restarts.
+
+mDNS is discovery only. It does not authenticate a device or replace TLS certificate verification and pairing.
 
 ## Architecture
 
-- **Windows app:** Tauri 2, React, TypeScript, and a Rust native layer for mDNS, TLS, file I/O, WebSocket connectivity, and lifecycle management of the bundled local server.
-- **Local server:** Node.js HTTP(S), streaming transfer endpoints, pairing and authorization, persistent metadata, WebSocket events, and mDNS advertisement.
-- **Shared protocol:** versioned protocol definitions used across project components.
-- **Android app:** native Kotlin client with QR scanning, mDNS discovery, pinned TLS pairing, and an in-memory session token.
-
-A browser-only implementation is not sufficient for the intended experience: native platform integration is needed for local-network discovery, secure file access, and a polished device-to-device workflow.
+- **Windows app:** Tauri 2, React, TypeScript and Rust. Native responsibilities include mDNS, TLS, file I/O, WebSocket connectivity and lifecycle management of the embedded server.
+- **Local server:** Node.js HTTP(S), streaming transfer endpoints, pairing and authorization, persistent metadata, WebSocket events and mDNS advertisement.
+- **Android app:** native Kotlin, CameraX/ML Kit QR scanning, Android NSD discovery, OkHttp networking, pinned TLS, Android Keystore session storage and file pickers.
+- **Shared protocol:** versioned protocol definitions shared across components.
 
 ## Repository layout
 
 ```text
 apps/
-  server/       Local transfer service and pairing flow
-  windows/      Tauri desktop client
+  server/       Local transfer service, pairing, storage and events
+  windows/      Tauri desktop host and Windows installer configuration
   android/      Native Android client
 packages/
   protocol/     Shared protocol definitions
+.github/
+  workflows/    CI, APK, Windows installer and release automation
 ```
 
-## Getting started
+## Development setup
 
 ### Requirements
 
 - Node.js 22 or newer
 - pnpm 10
-- Rust toolchain
-- Windows development environment for building and running the desktop app
+- Rust stable toolchain
+- Windows for running and packaging the desktop app
+- JDK 17 and Android SDK Platform 35 for Android development
 
-### Install dependencies
+Install workspace dependencies:
 
 ```sh
 pnpm install
 ```
 
-### Run Airling
-
-Start the Windows desktop app:
+Run the Windows desktop app:
 
 ```sh
 pnpm --filter @airling/windows tauri dev
 ```
 
-The app starts and manages its local transfer service automatically. Use the **Share files from this PC** and **Visible on local network** switches in the interface to control sharing and discovery. Airling provisions and reuses its TLS certificate, stores received files persistently, and manages its local network advertisement in the background. No separate server terminal or pairing CLI is needed for normal app use.
+The desktop app starts and manages its local transfer server automatically. Use **Share files from this PC** and **Visible on local network** in the UI to control host availability and mDNS advertisement. Normal desktop use does not require a separate server terminal, Node.js installation, environment variables, or pairing CLI.
 
-The standalone Node.js server commands are reserved for server development and automated testing; see [Local server](apps/server/README.md).
-
-### Run the Windows client
+Run the standalone server only for development and testing:
 
 ```sh
-pnpm --filter @airling/windows dev
-pnpm --filter @airling/windows tauri dev
+pnpm --filter @airling/server start
+pnpm --filter @airling/server test
 ```
 
-Build the frontend:
+Run the Android debug build from `apps/android` with JDK 17 and Gradle 8.11.1:
 
 ```sh
-pnpm --filter @airling/windows build
+gradle --no-daemon :app:assembleDebug
 ```
 
-Build the desktop application:
+See the component guides for detailed setup and configuration:
+- [Local server](apps/server/README.md)
+- [Windows client and installer](apps/windows/README.md)
+- [Android client](apps/android/README.md)
+
+## GitHub Actions and downloads
+
+The repository includes these automated workflows:
+
+| Workflow | Trigger | Output |
+| --- | --- | --- |
+| CI | Push to `main`, pull request, or manual run | Server tests, Windows frontend/native checks and Android build checks |
+| Android APK | Android changes on `main` or manual run | `airling-android-debug-apk` artifact |
+| Windows Installer | Windows/server/workspace changes on `main` or manual run | `airling-windows-installer` artifact |
+| Release | Push a version tag matching `v*` | GitHub Pre-release with Android APK and Windows NSIS installer |
+
+To create a release after validating a version, push a version tag, for example:
 
 ```sh
-pnpm --filter @airling/windows tauri build
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
-See the component documentation for platform-specific setup and security details.
+The Release workflow builds both platforms in parallel and publishes the assets only if both builds succeed. Release assets are named `Airling-Android.apk` and `Airling-Windows-Setup.exe`. Releases are initially marked as pre-releases.
+
+- [GitHub Actions](https://github.com/neocarvajal/airling/actions)
+- [Airling Releases](https://github.com/neocarvajal/airling/releases)
+
+**Signing status:** the current Android artifact is a debug APK and the Windows installer is not yet code-signed. These are suitable for controlled testing, not a final trusted public distribution. Production signing and release validation remain future work. Workflow artifacts are temporary; tagged GitHub Releases are the persistent download location.
 
 ## Security model
 
-- Pairing codes are short-lived, single-use, and rate-limited.
-- Transfer APIs and WebSocket events require a bearer token issued after pairing.
-- The server persists only SHA-256 digests of paired-device tokens; raw bearer tokens stay on clients and Android encrypts its token with Android Keystore.
-- Paired-device tokens survive server restarts and can be revoked through the local API.
-- LAN bindings use HTTPS/WSS by default. TLS 1.2 is the minimum.
-- The Windows client requires the host's public certificate as an explicit trust anchor and still validates the certificate SAN against the discovered host address.
-- Bearer tokens are not placed in URLs.
-- mDNS advertisements are untrusted discovery metadata, not proof of device identity.
-- The TLS private key must remain on the host and must never be committed or shared.
+- Pairing codes are six-digit, short-lived (two minutes), single-use and rate-limited.
+- Pairing initiation is loopback-only.
+- Transfer APIs and remote WebSocket events require a bearer token issued after pairing.
+- The server persists only SHA-256 token digests in `sessions.json`; raw bearer tokens are never stored server-side.
+- Paired sessions survive server restarts and can be revoked through the authenticated revoke endpoint.
+- Android stores its token and pinned certificate encrypted using an Android Keystore-backed AES-GCM key.
+- LAN bindings use HTTPS/WSS by default, with TLS 1.2 minimum.
+- Clients explicitly trust the paired host certificate and continue validating its SAN against the host address.
+- Bearer tokens are never placed in URLs.
+- mDNS metadata is untrusted discovery information, not proof of identity.
+- The host TLS private key must remain on the host and must never be committed or shared.
 
-For a custom certificate, configure both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`. See the [server documentation](apps/server/README.md) for configuration and certificate setup.
+See [server security and configuration](apps/server/README.md) for details.
 
-## Validation and known limitations
+## Known limitations and validation
 
-- The server test suite, Windows frontend build, and native Windows Rust tests passed in [GitHub Actions run #16](https://github.com/neocarvajal/airling/actions/runs/50696400869). This validates the automated checks, not a live Windows-to-host or Windows-to-Android transfer.
-- The Windows host runtime, in-app sharing/discovery switches, live service indicators, and local secure QR generation are implemented. The Android client now scans the QR, discovers the matching mDNS service, pins the scanned certificate, and claims the pairing code. Authenticated transfers and live events on Android remain in progress.
-- Live Windows-to-host transfer validation is not yet complete.
-- Android discovery, pairing, and transfer support are not implemented yet.
-- Gesture recognition, synchronized animations, and haptic feedback are planned.
-- Device revocation, storage quotas, and transfer expiry policies are not implemented yet.
-- Self-signed certificate renewal and rotation do not yet have a dedicated user-facing workflow.
-
-## Documentation
-
-- [Local server](apps/server/README.md)
-- [Windows client](apps/windows/README.md)
-
-## Project direction
-
-Airling is being developed in stages:
-
-1. Establish a secure and reliable local transfer foundation.
-2. Complete the Windows experience and validate real device-to-device transfers.
-3. Build the Android client and complete cross-platform pairing.
-4. Add synchronized feedback and gesture recognition.
-5. Refine and validate the complete experience for everyday use.
+- Real Windows-to-Android transfers and sustained multi-device behavior still require broader hands-on testing.
+- Android live events run while the transfer screen/activity is active; background delivery after the app is fully stopped is not implemented.
+- The cross-device gesture experience is still being refined; conventional file actions remain available.
+- Self-signed certificate rotation and renewal do not yet have a dedicated user-facing workflow.
+- A user-facing paired-device management screen and storage quotas/transfer expiry policies are not implemented.
+- Windows installers are currently unsigned, and Android release builds are not yet production-signed.
+- A successful CI build validates compilation and automated tests, not all real-device network, firewall, sleep/resume, or UX scenarios.
 
 ---
 
