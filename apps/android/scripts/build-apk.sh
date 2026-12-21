@@ -110,7 +110,7 @@ if [[ ! -x "$AAPT" ]]; then
     echo "ERROR: Android aapt was not found at $AAPT; cannot verify APK version metadata."
     exit 1
 fi
-APK_VERSION="$("$AAPT" dump badging "$APK_PATH" | sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+APK_VERSION="$(\"$AAPT\" dump badging \"$APK_PATH\" | sed -n \"s/.*versionName='\\([^']*\\)'.*/\\1/p\" | head -n 1)"
 if [[ "$APK_VERSION" != "$NEXT_VERSION" ]]; then
     echo "ERROR: APK version metadata '$APK_VERSION' does not match expected '$NEXT_VERSION'."
     exit 1
