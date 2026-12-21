@@ -249,6 +249,7 @@ internal class TransferClient(
             .build()
         val call = http.newCall(request)
         activeCall.set(call)
+        if (cancellationRequested.get()) call.cancel()
         try {
             call.execute().use { response ->
                 if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
