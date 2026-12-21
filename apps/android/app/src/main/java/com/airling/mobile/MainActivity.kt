@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
     private var eventsActive = false
     private var uploadInProgress = false
     private val transferBusy = AtomicBoolean(false)
+    private val transferRefreshPending = AtomicBoolean(false)
     private var lastArrivedTransferId: String? = null
     private var receivingEnabled = true
 
@@ -1223,7 +1224,7 @@ class MainActivity : AppCompatActivity() {
                     showIncomingFileBounce(transfer.fileName, "Preview unavailable")
                 }
             } finally {
-                transferBusy.set(false)
+                finishTransfer()
             }
         }
     }
@@ -1258,7 +1259,16 @@ class MainActivity : AppCompatActivity() {
                 hideTransferProgress()
                 runOnUiThread { transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete download was removed." else error.message ?: "Download failed." }
             } finally {
-                transferBusy.set(false)
+                finishTransfer()
+            }
+        }
+    }
+
+    private fun finishTransfer() {
+        transferBusy.set(false)
+        if (transferRefreshPending.compareAndSet(true, false)) {
+            mainHandler.post {
+                if (transferClient != null) refreshTransfers()
             }
         }
     }
@@ -1310,7 +1320,7 @@ class MainActivity : AppCompatActivity() {
                     transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete upload was discarded." else error.message ?: "Upload failed."
                 }
             } finally {
-                transferBusy.set(false)
+                finishTransfer()
             }
         }
     }
@@ -1328,7 +1338,14 @@ class MainActivity : AppCompatActivity() {
         eventsSocket = client.listenEvents(
             onTransferCreated = { transfer ->
                 mainHandler.post {
-                    if (!eventsActive || transferBusy.get() || uploadInProgress) return@post
+                    if (!eventsActive) return@post
+                    // An event can arrive while another transfer owns the single
+                    // network worker. Defer the list refresh instead of dropping
+                    // the event and leaving the transfer list stale.
+                    if (transferBusy.get() || uploadInProgress) {
+                        transferRefreshPending.set(true)
+                        return@post
+                    }
                     lastArrivedTransferId = transfer.id
                     recordActivity("Received from PC", transfer)
                     showIncomingFileBounce(transfer.fileName, "Ready to open or save")
