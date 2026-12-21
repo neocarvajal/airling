@@ -145,11 +145,11 @@ git push origin "$TAG"
 
 CHECKSUM_FILE="$ROOT_DIR/artifacts/SHA256SUMS-$VERSION.txt"
 mkdir -p "$ROOT_DIR/artifacts"
-(
-  cd "$ROOT_DIR"
-  sha256sum "${ASSETS[@]/#$ROOT_DIR\//}" > "$CHECKSUM_FILE"
-)
-
+: > "$CHECKSUM_FILE"
+for asset in "${ASSETS[@]}"; do
+  relative_asset="${asset#"$ROOT_DIR"/}"
+  (cd "$ROOT_DIR" && sha256sum "$relative_asset") >> "$CHECKSUM_FILE"
+done
 gh release create "$TAG" "${ASSETS[@]}" "$CHECKSUM_FILE" \
   --repo "$REPO_SLUG" \
   --title "Airling $VERSION" \
