@@ -1017,10 +1017,18 @@ export default function App() {
         )}
 
         {hostIncomingTransfer && (
-          <div key={hostIncomingTransfer.id} className="host-arrival-banner is-receiving" role="status" aria-live="polite">
-            <span className="host-arrival-orbit"><i /></span>
+          <div
+            key={hostIncomingTransfer.id}
+            className={"host-arrival-banner is-receiving file-tone-" + fileTypeTone(hostIncomingTransfer.fileName)}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="host-arrival-file" aria-hidden="true">
+              <span className="host-arrival-file-mark">{fileTypeIcon(hostIncomingTransfer.fileName)}</span>
+              <span className="host-arrival-file-extension">{hostIncomingTransfer.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</span>
+            </span>
             <div>
-              <strong>New file available to paired devices</strong>
+              <strong>File received successfully</strong>
               <small>{hostIncomingTransfer.fileName} · {(hostIncomingTransfer.size / 1024 / 1024).toFixed(2)} MB · verified by Airling</small>
             </div>
           </div>
