@@ -1335,3 +1335,81 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
 .transfer-progress-meta small:last-child {
   color: #55e6df;
 }
+
+
+/* Air Grab uses a document-shaped preview instead of a floating emoji. */
+.host-file-stage {
+  min-height: 210px;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(85,230,223,.17), transparent 55%),
+    linear-gradient(145deg, rgba(25,37,65,.78), rgba(7,14,29,.92));
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.host-file-stage.is-grabbed {
+  border-color: rgba(85,230,223,.68);
+  box-shadow: inset 0 0 0 1px rgba(85,230,223,.14), 0 0 38px rgba(85,230,223,.13);
+}
+.host-floating-file { width: min(230px, 78%); }
+.host-floating-file > .host-file-document {
+  display: grid;
+  justify-items: stretch;
+  gap: 9px;
+  width: 154px;
+  min-height: 164px;
+  padding: 15px 13px 12px;
+  border: 1px solid rgba(85,230,223,.58);
+  border-radius: 13px 20px 13px 13px;
+  color: #eafcff;
+  background:
+    linear-gradient(145deg, rgba(39,61,94,.98), rgba(15,25,45,.99));
+  box-shadow: 0 18px 44px rgba(0,0,0,.36), 0 0 30px rgba(85,230,223,.16);
+  transform-origin: 50% 85%;
+  transition: transform .22s cubic-bezier(.2,1.4,.4,1), box-shadow .22s ease;
+  font-size: inherit;
+}
+.host-file-document-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.host-file-document-head span { font-size: 26px; line-height: 1; }
+.host-file-document-head b {
+  padding: 4px 6px;
+  border: 1px solid rgba(85,230,223,.34);
+  border-radius: 5px;
+  color: #aef8f4;
+  background: rgba(85,230,223,.09);
+  font-size: 9px;
+  letter-spacing: .1em;
+}
+.host-file-document > i {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(199,220,241,.2);
+}
+.host-file-document > i:nth-of-type(2) { width: 78%; }
+.host-file-document > i:nth-of-type(3) { width: 58%; }
+.host-file-document > strong {
+  align-self: end;
+  overflow: hidden;
+  margin-top: 5px;
+  color: #f3f6ff;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.host-file-stage.is-grabbed .host-file-document {
+  transform: translateY(-9px) rotate(1.5deg) scale(1.055);
+  box-shadow: 0 24px 54px rgba(0,0,0,.42), 0 0 44px rgba(85,230,223,.3);
+}
+.host-file-stage.is-grabbed::before { animation: airling-orbit-pulse .75s ease-out infinite; }
+.host-send-now { width: 100%; min-height: 46px; margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .host-file-document, .host-file-stage { transition: none !important; }
+  .host-file-stage.is-grabbed::before { animation: none !important; }
+}
