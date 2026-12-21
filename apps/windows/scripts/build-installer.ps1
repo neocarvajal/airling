@@ -4,6 +4,15 @@ $windowsRoot = Split-Path -Parent $PSScriptRoot
 $vcvarsRelativePath = "VC\Auxiliary\Build\vcvars64.bat"
 $programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
 $vswherePath = Join-Path $programFilesX86 "Microsoft Visual Studio\Installer\vswhere.exe"
+$cargoBin = Join-Path $env:USERPROFILE ".cargo\bin"
+$cargoExe = Join-Path $cargoBin "cargo.exe"
+
+if (-not (Test-Path $cargoExe)) {
+    throw "Windows Cargo was not found at $cargoExe. Install the Windows Rust toolchain before building."
+}
+
+$env:Path = "$cargoBin;$env:Path"
+Write-Host "Using Windows Rust toolchain: $(& $cargoExe --version)"
 
 Push-Location $windowsRoot
 try {
@@ -43,7 +52,7 @@ try {
     Write-Host ""
     Write-Host "=== BUILDING AIRLING INSTALLERS ==="
 
-    $buildCommand = 'call "' + $vcvarsPath + '" && pnpm.cmd exec tauri build'
+    $buildCommand = 'call "' + $vcvarsPath + '" && where cargo && cargo --version && pnpm.cmd exec tauri build'
     & $env:ComSpec /d /c $buildCommand
     if ($LASTEXITCODE -ne 0) {
         throw "Tauri Windows build failed with exit code $LASTEXITCODE."
