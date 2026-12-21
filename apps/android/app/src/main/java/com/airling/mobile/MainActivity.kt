@@ -1320,7 +1320,10 @@ class MainActivity : AppCompatActivity() {
                     transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete upload was discarded." else error.message ?: "Upload failed."
                 }
             } finally {
-                finishTransfer()
+                mainHandler.post {
+                    uploadInProgress = false
+                    finishTransfer()
+                }
             }
         }
     }
@@ -1342,7 +1345,7 @@ class MainActivity : AppCompatActivity() {
                     // An event can arrive while another transfer owns the single
                     // network worker. Defer the list refresh instead of dropping
                     // the event and leaving the transfer list stale.
-                    if (transferBusy.get() || uploadInProgress) {
+                    if (transferBusy.get()) {
                         transferRefreshPending.set(true)
                         return@post
                     }
