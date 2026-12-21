@@ -127,21 +127,6 @@ function playFileReceivedSound() {
   }
 }
 
-function mergeTransferLists(
-  current: TransferMetadata[],
-  incoming: TransferMetadata[],
-): TransferMetadata[] {
-  const merged = new Map<string, TransferMetadata>(
-    incoming.map((transfer): [string, TransferMetadata] => [transfer.id, transfer]),
-  );
-  for (const transfer of current) {
-    if (!merged.has(transfer.id)) merged.set(transfer.id, transfer);
-  }
-  return [...merged.values()].sort(
-    (left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt),
-  );
-}
-
 function fileTypeIcon(fileName: string): string {
   const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
   if (extension === "pdf") return "PDF";
