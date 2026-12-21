@@ -179,6 +179,35 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
                     .unwrap_or(info.get_fullname())
                     .to_string();
 
+                // The Windows host must not list its own mDNS advertisement as a
+                // nearby device. Android receiver discovery will be advertised separately.
+                if service_name == "Airling Windows" {
+                    continue;
+                }
+
+                let server = DiscoveredServer {
+                    service_name,
+                    host: info.get_hostname().trim_end_matches('.').to_string(),
+                    addresses,
+                    port: info.get_port(),
+                    protocol_version: version.unwrap_or_default().to_string(),
+                    http_path: http_path.unwrap_or_default().to_string(),
+                    events_path: events_path.unwrap_or_default().to_string(),
+                    scheme: scheme.to_string(),
+                };
+
+                if !discovered.iter().any(|existing: &DiscoveredServer| {
+                    existing.service_name == server.service_name
+                }) {
+                    discovered.push(server);
+                }
+                continue;
+
+                    .get_fullname()
+                    .strip_suffix(SERVICE_TYPE)
+                    .unwrap_or(info.get_fullname())
+                    .to_string();
+
                 let server = DiscoveredServer {
                     service_name,
                     host: info.get_hostname().trim_end_matches('.').to_string(),
