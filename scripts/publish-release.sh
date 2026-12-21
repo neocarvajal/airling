@@ -57,8 +57,9 @@ for (const path of jsonPaths) {
   if (data.version !== expected) throw new Error(`${path} has version ${data.version}; expected ${expected}`);
 }
 const gradle = fs.readFileSync("apps/android/app/build.gradle.kts", "utf8");
-if (!new RegExp(`versionName\\s*=\\s*"${expected.replaceAll(".", "\\\\.")}"`).test(gradle)) {
-  throw new Error("Android versionName does not match package.json.");
+const androidVersion = gradle.match(/versionName\\s*=\\s*"([^"]+)"/)?.[1];
+if (androidVersion !== expected) {
+  throw new Error(`Android versionName is ${androidVersion ?? "missing"}; expected ${expected}`);
 }
 NODE
 
@@ -75,23 +76,25 @@ while IFS= read -r changed; do
   [[ "$allowed" -eq 1 ]] || fail "Uncommitted source change detected: $changed. Keep the tested source immutable and resolve it before release."
 done < <(git diff --name-only)
 
-[[ -d "$ANDROID_DIR" ]] || fail "Android artifacts directory not found: $ANDROID_DIR"
-[[ -d "$WINDOWS_DIR" ]] || fail "Windows artifacts directory not found: $WINDOWS_DIR"
-
 ASSETS=()
 APK="$ANDROID_DIR/Airling_$VERSION.apk"
-[[ -f "$APK" ]] || fail "Expected tested Android APK not found: $APK"
-ASSETS+=("$APK")
+if [[ -f "$APK" ]]; then
+  ASSETS+=("$APK")
+fi
 
 shopt -s nullglob
-WINDOWS_ASSETS=("$WINDOWS_DIR"/*.exe "$WINDOWS_DIR"/*.msi)
+WINDOWS_CANDIDATES=("$WINDOWS_DIR"/*.exe "$WINDOWS_DIR"/*.msi)
 shopt -u nullglob
-(("${#WINDOWS_ASSETS[@]}" > 0)) || fail "No Windows EXE/MSI installers found in $WINDOWS_DIR."
-for asset in "${WINDOWS_ASSETS[@]}"; do
-  [[ "$(basename "$asset")" == *"$VERSION"* ]] ||
-    fail "Windows artifact does not include release version $VERSION: $asset"
-  ASSETS+=("$asset")
+for asset in "${WINDOWS_CANDIDATES[@]}"; do
+  if [[ "$(basename "$asset")" == *"$VERSION"* ]]; then
+    ASSETS+=("$asset")
+  else
+    echo "Skipping installer from another version: $(basename "$asset")"
+  fi
 done
+
+(("${#ASSETS[@]}" > 0)) || fail "No build artifacts for version $VERSION were found. Expected $APK and/or versioned EXE/MSI files in $WINDOWS_DIR."
+
 
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
   fail "Tag $TAG already exists locally. Releases are immutable; choose a new version."
@@ -115,7 +118,9 @@ read -r -p "Type PUBLISH to continue: " confirmation
 
 # Commit only the version files. Artifacts and all unrelated files remain untouched.
 git add -- "${VERSION_FILES[@]}"
-git commit -m "chore(release): prepare Airling $VERSION"
+if ! git diff --cached --quiet; then
+  git commit -m "chore(release): prepare Airling $VERSION"
+fi
 RELEASE_COMMIT="$(git rev-parse HEAD)"
 
 git push origin main
