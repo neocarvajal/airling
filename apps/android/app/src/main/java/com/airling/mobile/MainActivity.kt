@@ -516,6 +516,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun discoverAvailableDevices() {
+        stopServiceDiscovery()
+        scanBusy.set(true)
         discoveredDevicesContainer.removeAllViews()
         showStatus("Searching for Airling devices on your local network…")
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -561,7 +563,10 @@ class MainActivity : AppCompatActivity() {
             override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                runOnUiThread { showStatus("Device discovery failed. Check Wi-Fi and local network permissions.") }
+                runOnUiThread {
+                    scanBusy.set(false)
+                    showStatus("Device discovery failed. Check Wi-Fi and local network permissions.")
+                }
                 stopServiceDiscovery()
             }
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
@@ -569,6 +574,7 @@ class MainActivity : AppCompatActivity() {
         discoveryListener = listener
         discoveryTimeout = Runnable {
             stopServiceDiscovery()
+            scanBusy.set(false)
             if (found.isEmpty()) showStatus("No Airling devices found. You can still enter the PC address manually.")
             else showStatus("Discovery finished. Select a device and enter its pairing code.")
         }
