@@ -1062,7 +1062,7 @@ export default function App() {
  )}
  <div className="history-entry-row peer-history-entry">
    <div><strong>Shared with this device</strong><small>{transfers.length} file{transfers.length === 1 ? "" : "s"} available</small></div>
-   <button className="text-action" onClick={openTransferCenter}>View history →</button>
+   <button className="text-action" onClick={openTransferCenter}>View files →</button>
  </div>
             </>
           ) : (
@@ -1099,7 +1099,7 @@ export default function App() {
           <section className="history-window">
             <header className="history-window-header">
               <div><p className="eyebrow">AIRLING FILES</p><h2 id="history-title">Files &amp; activity</h2><small>Manage files currently available through your paired devices.</small></div>
-              <button className="history-close" onClick={() => setHistoryOpen(false)} aria-label="Close transfer history">×</button>
+              <button className="history-close" onClick={() => setHistoryOpen(false)} aria-label="Close files and activity">×</button>
             </header>
             <div className="history-section">
               <div className="history-section-heading"><h3>Received on this PC</h3><span>{hostTransfers.length}</span></div>
