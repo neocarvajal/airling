@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { Badge, Button } from "@radix-ui/themes";
 
 interface DiscoveredServer {
   serviceName: string;
@@ -703,9 +704,9 @@ export default function App() {
     <main className={"shell " + (fileDropActive ? "file-drop-active" : "")}>
       <header className="topbar">
         <div className="wordmark"><span className="mark">A</span> airling</div>
-        <span className={`status host-${hostServerStatus.status}`} title={hostServerStatus.message ?? "Airling local sharing status"}>
-          <i /> {hostServerStatus.status === "running" ? "SHARING READY" : hostServerStatus.status === "starting" ? "STARTING AIRLING" : hostServerStatus.status === "stopped" ? "SHARING PAUSED" : "HOST NEEDS ATTENTION"}
-        </span>
+        <Badge className={`status host-${hostServerStatus.status}`} color={hostServerStatus.status === "running" ? "jade" : hostServerStatus.status === "error" ? "red" : "gray"} variant="soft" title={hostServerStatus.message ?? "Airling local sharing status"}>
+          {hostServerStatus.status === "running" ? "Sharing ready" : hostServerStatus.status === "starting" ? "Starting Airling" : hostServerStatus.status === "stopped" ? "Sharing paused" : "Host needs attention"}
+        </Badge>
       </header>
 
       <section className="hero">
@@ -717,9 +718,9 @@ export default function App() {
           </p>
         </div>
         <div className="hero-actions">
-          <button className="scan" onClick={discover} disabled={scanning || pairing}>
-            {scanning ? "Searching…" : "⌕  Find devices"}
-          </button>
+          <Button className="scan" color="jade" variant="solid" size="3" onClick={discover} disabled={scanning || pairing}>
+            {scanning ? "Searching…" : "Find devices"}
+          </Button>
         </div>
         {(error || notice) && (
           <div className="hero-feedback" aria-live="polite">
@@ -759,9 +760,9 @@ export default function App() {
               <strong>Send to this Android</strong>
               <small>Choose a file, then swipe it toward the phone to launch the transfer.</small>
             </div>
-            <button className="select-device" onClick={chooseHostFile} disabled={launchingHostTransfer}>
+            <Button className="select-device" color="jade" variant="soft" size="2" onClick={chooseHostFile} disabled={launchingHostTransfer}>
               {pendingHostFile ? "Choose another file" : "Choose file"}
-            </button>
+            </Button>
           </div>
           {pendingHostFile && (
             <>
