@@ -17,6 +17,7 @@ import android.app.AlertDialog
 import android.widget.Switch
 import android.widget.LinearLayout
 import android.view.View
+import android.widget.ScrollView
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import okhttp3.WebSocket
@@ -63,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var scanButton: Button
     private lateinit var manualPairingCode: EditText
+    private lateinit var rootScrollView: ScrollView
     private lateinit var manualVerificationPanel: View
     private lateinit var manualVerificationCode: TextView
     private lateinit var confirmManualPairButton: Button
@@ -121,6 +123,7 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.statusText)
         scanButton = findViewById(R.id.scanButton)
         manualPairingCode = findViewById(R.id.manualPairingCode)
+        rootScrollView = findViewById(R.id.rootScrollView)
         manualVerificationPanel = findViewById(R.id.manualVerificationPanel)
         manualVerificationCode = findViewById(R.id.manualVerificationCode)
         confirmManualPairButton = findViewById(R.id.confirmManualPairButton)
@@ -166,9 +169,27 @@ class MainActivity : AppCompatActivity() {
         manualPairButton.setOnClickListener { pairUsingManualCode() }
         manualPairingCode.setOnFocusChangeListener { view, hasFocus ->
             if (hasFocus) {
+                // The first focus callback can run before Android resizes the
+                // window for the IME. Scroll again after the keyboard is laid out.
                 view.post {
-                    view.requestRectangleOnScreen(
+                    rootScrollView.requestChildRectangleOnScreen(
+                        view,
                         android.graphics.Rect(0, 0, view.width, view.height),
+                        true
+                    )
+                }
+            }
+        }
+        rootScrollView.viewTreeObserver.addOnGlobalLayoutListener {
+            // Keep the focused code field visible as the keyboard opens, closes,
+            // or changes height (for example, when switching keyboard layouts).
+            if (manualPairingCode.hasFocus && rootScrollView.height > 0) {
+                manualPairingCode.post {
+                    rootScrollView.requestChildRectangleOnScreen(
+                        manualPairingCode,
+                        android.graphics.Rect(
+                            0, 0, manualPairingCode.width, manualPairingCode.height
+                        ),
                         true
                     )
                 }
