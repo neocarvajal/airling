@@ -32,3 +32,6 @@ Desktop.ini
 .cache/
 .tmp/
 temp/
+
+# Generated embedded Windows runtime (Node.js + production server dependencies)
+apps/windows/src-tauri/resources/
