@@ -33,6 +33,12 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
       - name: Build Android APK
         working-directory: apps/android
         run: gradle --no-daemon :app:assembleDebug
@@ -72,6 +78,9 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Install NSIS
+        run: choco install nsis --no-progress -y
 
       - name: Install workspace dependencies
         run: pnpm install --no-frozen-lockfile
