@@ -73,3 +73,23 @@ export interface TransferCreatedEvent {
 }
 
 export type ServerEvent = ConnectionReadyEvent | TransferCreatedEvent;
+
+
+/**
+ * Self-contained QR payload for pairing a phone with a nearby Airling host.
+ * The certificate is a public certificate and is used as an explicit trust anchor.
+ * Clients must verify its SHA-256 fingerprint and still validate the server SAN.
+ */
+export interface PairingQrPayload {
+  kind: "airling.pairing";
+  protocolVersion: typeof PROTOCOL_VERSION;
+  serviceName: string;
+  port: number;
+  scheme: "https";
+  httpPath: "/api/transfers";
+  eventsPath: "/api/events";
+  code: string;
+  expiresAtUnixMs: number;
+  certificatePem: string;
+  fingerprintSha256: string;
+}
