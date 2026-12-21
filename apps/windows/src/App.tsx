@@ -91,6 +91,7 @@ function fileTypeIcon(fileName: string): string {
 }
 
 export default function App() {
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
   const [pairingCode, setPairingCode] = useState("");
@@ -749,9 +750,12 @@ export default function App() {
     <main className={"shell " + (fileDropActive ? "file-drop-active" : "")}>
       <header className="topbar">
         <div className="wordmark"><span className="mark">A</span> airling</div>
-        <Badge className={`status host-${hostServerStatus.status}`} color={hostServerStatus.status === "running" ? "jade" : hostServerStatus.status === "error" ? "red" : "gray"} variant="soft" title={hostServerStatus.message ?? "Airling local sharing status"}>
-          {hostServerStatus.status === "running" ? "Sharing ready" : hostServerStatus.status === "starting" ? "Starting Airling" : hostServerStatus.status === "stopped" ? "Sharing paused" : "Host needs attention"}
-        </Badge>
+        <div className="topbar-actions">
+          <button className="history-link" onClick={() => setHistoryOpen(true)}>Transfer history <span>{hostTransfers.length + transfers.length}</span></button>
+          <Badge className={`status host-${hostServerStatus.status}`} color={hostServerStatus.status === "running" ? "jade" : hostServerStatus.status === "error" ? "red" : "gray"} variant="soft" title={hostServerStatus.message ?? "Airling local sharing status"}>
+            {hostServerStatus.status === "running" ? "Sharing ready" : hostServerStatus.status === "starting" ? "Starting Airling" : hostServerStatus.status === "stopped" ? "Sharing paused" : "Host needs attention"}
+          </Badge>
+        </div>
       </header>
 
       <section className="hero">
@@ -789,20 +793,10 @@ export default function App() {
         </div>
 
         {hostTransfers.length > 0 && (
-          <section className="host-inbox" aria-label="Files received on this PC">
-            <div className="host-inbox-heading">
-              <div><strong>Received on this PC</strong><small>{hostTransfers.length} file{hostTransfers.length === 1 ? "" : "s"} · ready to save</small></div>
-              <button className="text-action" onClick={refreshHostTransfers}>Refresh</button>
-            </div>
-            <ul className="host-inbox-list">
-              {hostTransfers.map((transfer) => (
-                <li key={transfer.id}>
-                  <div className="host-inbox-file"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></div>
-                  <Button size="2" variant="soft" color="jade" onClick={() => void saveHostTransfer(transfer)}>Save file</Button>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <div className="history-entry-row">
+            <div><strong>Received on this PC</strong><small>{hostTransfers.length} file{hostTransfers.length === 1 ? "" : "s"} ready in transfer history</small></div>
+            <button className="text-action" onClick={() => setHistoryOpen(true)}>View history →</button>
+          </div>
         )}
 
         {hostIncomingTransfer && (
@@ -1052,29 +1046,10 @@ export default function App() {
      <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB of {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
    </div>
  )}
- {transfers.length === 0 ? (
-   <p className="transfer-empty">{loadingTransfers ? "Loading transfers…" : "No files have been shared yet."}</p>
- ) : (
-   <ul className="transfer-list">
-     {transfers.map((transfer) => (
-       <li key={transfer.id} className={"transfer-item " + (incomingTransferId === transfer.id ? "transfer-arrived" : "")}>
-         <div className="transfer-info">
-           <strong>{transfer.fileName}</strong>
-           {incomingTransferId === transfer.id && <span className="arrival-label">JUST ARRIVED</span>}
-           <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
-         </div>
-         <span className="transfer-hash" title={transfer.sha256}>{transfer.sha256.slice(0, 12)}</span>
-         <button
-           className="download-transfer"
-           onClick={() => downloadTransfer(transfer)}
-           disabled={downloadingTransferId.length > 0 || uploading}
-         >
-           {downloadingTransferId === transfer.id ? "Saving…" : "Download"}
-         </button>
-       </li>
-     ))}
-   </ul>
- )}
+ <div className="history-entry-row peer-history-entry">
+   <div><strong>Shared with this device</strong><small>{transfers.length} available file{transfers.length === 1 ? "" : "s"}</small></div>
+   <button className="text-action" onClick={() => setHistoryOpen(true)}>View history →</button>
+ </div>
             </>
           ) : (
             <>
@@ -1104,6 +1079,43 @@ export default function App() {
             </>
           )}
         </section>
+      )}
+      {historyOpen && (
+        <div className="history-overlay" role="dialog" aria-modal="true" aria-labelledby="history-title">
+          <section className="history-window">
+            <header className="history-window-header">
+              <div><p className="eyebrow">AIRLING ACTIVITY</p><h2 id="history-title">Transfer history</h2><small>Your recent files, kept out of the send workspace.</small></div>
+              <button className="history-close" onClick={() => setHistoryOpen(false)} aria-label="Close transfer history">×</button>
+            </header>
+            <div className="history-section">
+              <div className="history-section-heading"><h3>Received on this PC</h3><span>{hostTransfers.length}</span></div>
+              {hostTransfers.length === 0 ? <p className="transfer-empty">No files have arrived on this PC yet.</p> : (
+                <ul className="transfer-list">
+                  {hostTransfers.map((transfer) => (
+                    <li key={transfer.id} className="transfer-item">
+                      <div className="transfer-info"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></div>
+                      <button className="download-transfer" onClick={() => void saveHostTransfer(transfer)}>Save file</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="history-section">
+              <div className="history-section-heading"><h3>Available from connected device</h3><span>{transfers.length}</span></div>
+              {transfers.length === 0 ? <p className="transfer-empty">No shared files are available from the selected device.</p> : (
+                <ul className="transfer-list">
+                  {transfers.map((transfer) => (
+                    <li key={transfer.id} className={"transfer-item " + (incomingTransferId === transfer.id ? "transfer-arrived" : "")}>
+                      <div className="transfer-info"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></div>
+                      <button className="download-transfer" onClick={() => void downloadTransfer(transfer)} disabled={downloadingTransferId.length > 0 || uploading}>{downloadingTransferId === transfer.id ? "Saving…" : "Download"}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="history-window-footer"><span>Transfers are shared only with paired devices.</span><button className="select-device" onClick={() => { void refreshHostTransfers(); void refreshTransfers(); }}>Refresh history</button></div>
+          </section>
+        </div>
       )}
       <footer>DISCOVERY DOES NOT AUTHORIZE ACCESS · ONE-TIME PAIRING REQUIRED</footer>
     </main>
