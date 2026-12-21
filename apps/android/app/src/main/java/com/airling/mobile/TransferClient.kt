@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -14,7 +15,10 @@ import okio.BufferedSink
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -36,6 +40,17 @@ internal class TransferClient(
     private val token: String
 ) {
     private val http: OkHttpClient
+    private val activeCall = AtomicReference<Call?>(null)
+    private val cancellationRequested = AtomicBoolean(false)
+
+    fun cancelActiveTransfer(): Boolean {
+        val call = activeCall.get() ?: return false
+        cancellationRequested.set(true)
+        call.cancel()
+        return true
+    }
+
+    fun consumeCancellation(): Boolean = cancellationRequested.getAndSet(false)
 
     init {
         val trustManager = PinnedTrustManager(certificate)
@@ -92,7 +107,10 @@ internal class TransferClient(
             .header("Authorization", "Bearer $token")
             .get()
             .build()
-        http.newCall(request).execute().use { response ->
+        val call = http.newCall(request)
+        activeCall.set(call)
+        try {
+        call.execute().use { response ->
             if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
             if (!response.isSuccessful) throw IllegalStateException("Could not load transfers (HTTP ${response.code}).")
             val json = JSONObject(response.body?.string() ?: "{}")
@@ -164,7 +182,10 @@ internal class TransferClient(
             .header("X-Airling-SHA256", hash)
             .post(body)
             .build()
-        http.newCall(request).execute().use { response ->
+        val call = http.newCall(request)
+        activeCall.set(call)
+        try {
+        call.execute().use { response ->
             if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
             if (!response.isSuccessful) {
                 val errorJson = try { JSONObject(response.body?.string() ?: "{}") } catch (_: Exception) { JSONObject() }
@@ -182,6 +203,12 @@ internal class TransferClient(
                 "The host did not confirm the uploaded file integrity."
             }
             return transfer
+        }
+        } catch (error: IOException) {
+            if (cancellationRequested.get()) throw IllegalStateException("Transfer cancelled.")
+            throw error
+        } finally {
+            activeCall.compareAndSet(call, null)
         }
     }
 
@@ -221,6 +248,15 @@ internal class TransferClient(
                 destination.delete()
                 "The downloaded file failed its size or SHA-256 integrity check."
             }
+        }
+        } catch (error: IOException) {
+            if (cancellationRequested.get()) {
+                destination.delete()
+                throw IllegalStateException("Transfer cancelled.")
+            }
+            throw error
+        } finally {
+            activeCall.compareAndSet(call, null)
         }
     }
 
