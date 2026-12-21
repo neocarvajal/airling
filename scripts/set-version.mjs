@@ -7,6 +7,13 @@ if (!version || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/.
   process.exit(1);
 }
 
+const [major, minor, patch] = version.split(/[.-]/).slice(0, 3).map(Number);
+if (major > 2100 || minor > 999 || patch > 999) {
+  console.error("Android versionCode supports major <= 2100 and minor/patch <= 999.");
+  process.exit(1);
+}
+const androidVersionCode = major * 1_000_000 + minor * 1_000 + patch;
+
 const jsonFiles = [
   "package.json",
   "apps/server/package.json",
@@ -31,5 +38,10 @@ if (updatedGradle === gradle) {
   throw new Error(`Could not find versionName in ${gradlePath}`);
 }
 
-fs.writeFileSync(gradlePath, updatedGradle);
-console.log(`Updated all Airling projects to ${version}.`);
+const withVersionCode = updatedGradle.replace(/(versionCode\\s*=\\s*)\\d+/, `$1${androidVersionCode}`);
+if (withVersionCode === updatedGradle) {
+  throw new Error(`Could not find versionCode in ${gradlePath}`);
+}
+
+fs.writeFileSync(gradlePath, withVersionCode);
+console.log(`Updated all Airling projects to ${version} (Android versionCode ${androidVersionCode}).`);
