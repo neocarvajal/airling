@@ -122,6 +122,11 @@ fn record_activity(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(_) => return Err("Could not read the Airling activity history.".into()),
     };
+    if action == "received_on_pc" && transfer_id.as_ref().is_some_and(|id| {
+        entries.iter().any(|entry| entry.action == action && entry.transfer_id.as_ref() == Some(id))
+    }) {
+        return Ok(());
+    }
     let occurred_at_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|_| "The system clock is invalid.".to_string())?
