@@ -2,6 +2,10 @@
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+
+# A release build always gets a new patch version committed on main first.
+bash "$ROOT_DIR/scripts/bump-version-before-build.sh"
+
 ANDROID_DIR="$ROOT_DIR/apps/android"
 APK_PATH="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 GRADLE_VERSION="8.11.1"
