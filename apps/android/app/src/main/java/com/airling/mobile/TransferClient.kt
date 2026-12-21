@@ -68,6 +68,7 @@ internal class TransferClient(
 
     fun listenEvents(
         onTransferCreated: (AirlingTransfer) -> Unit,
+        onConnected: () -> Unit,
         onDisconnected: (String?) -> Unit
     ): WebSocket {
         val request = Request.Builder()
@@ -75,6 +76,10 @@ internal class TransferClient(
             .header("Sec-WebSocket-Protocol", "airling, bearer.$token")
             .build()
         return http.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                onConnected()
+            }
+
             override fun onMessage(webSocket: WebSocket, text: String) {
                 try {
                     val event = JSONObject(text)
