@@ -1610,11 +1610,20 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
   line-height: 1.4;
 }
 .air-grab-instruction {
-  min-height: 34px;
-  margin-top: 9px;
-  color: #d5deef;
-  font-size: 12px;
-  line-height: 1.5;
+  display: block;
+  width: 100%;
+  min-height: 58px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(85,230,223,.42);
+  border-radius: 12px;
+  color: #ffffff;
+  background: rgba(85,230,223,.11);
+  box-shadow: 0 0 24px rgba(85,230,223,.09);
+  font-size: clamp(18px, 2.2vw, 22px);
+  font-weight: 750;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 .air-grab-meter {
   width: min(260px, 100%);
@@ -1633,11 +1642,11 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
   transition: width 80ms linear;
 }
 .air-grab-hint {
-  max-width: 300px;
-  margin-top: 12px;
-  color: #98a8c6;
-  font-size: 10px;
-  line-height: 1.5;
+  max-width: 340px;
+  margin-top: 14px;
+  color: #c4d0e5;
+  font-size: 13px;
+  line-height: 1.6;
 }
 .air-grab-cancel { margin-top: 20px; }
 @keyframes air-grab-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
