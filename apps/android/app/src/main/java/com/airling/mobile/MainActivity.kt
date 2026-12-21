@@ -348,6 +348,7 @@ class MainActivity : AppCompatActivity() {
                     nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                         override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) { completed.countDown() }
                         override fun onServiceResolved(resolved: NsdServiceInfo) {
+                            if (!resolved.serviceName.equals(serviceName, ignoreCase = true)) return
                             val attributes = resolved.attributes
                             val compatible = resolved.port == expectedPort &&
                                 attributes["protocolVersion"]?.toString(Charsets.UTF_8) == "1" &&
@@ -480,7 +481,11 @@ class MainActivity : AppCompatActivity() {
                 showStatus("Pairing is already in progress.")
                 return
             }
-            pairingPayload = PairingPayload(
+            val existingPayload = pairingPayload
+            val payload = if (existingPayload != null &&
+                existingPayload.code == code &&
+                existingPayload.expiresAtUnixMs > System.currentTimeMillis()
+            ) existingPayload else PairingPayload(
                 serviceName = "Airling Windows",
                 port = 4318,
                 code = code,
@@ -488,27 +493,14 @@ class MainActivity : AppCompatActivity() {
                 certificate = null,
                 fingerprint = ""
             )
+            pairingPayload = payload
             manualVerificationPanel.visibility = View.GONE
             val enteredHost = manualHostAddress.text.toString().trim()
             if (enteredHost.isNotBlank()) {
-                require(enteredHost.matches(Regex("(?i)[a-z0-9.-]{1,253}"))) {
-                    "Enter a valid host name or local IP address."
-                }
-                showStatus("Checking the selected Airling host certificate…")
-                networkExecutor.execute {
-                    try {
-                        val certificate = retrieveHostCertificate(enteredHost, 4318)
-                        showManualVerification(enteredHost, pairingPayload!!, certificate)
-                    } catch (error: Exception) {
-                        runOnUiThread {
-                            scanBusy.set(false)
-                            showStatus(error.message ?: "Could not verify the selected Airling host.")
-                        }
-                    }
-                }
+                connectToHostAddress(enteredHost, payload)
             } else {
                 showStatus("Finding your Airling PC and preparing a secure identity check…")
-                startServiceDiscovery("Airling Windows")
+                startServiceDiscovery(payload.serviceName)
             }
         } catch (error: Exception) {
             showStatus(error.message ?: "Could not start manual pairing.")
@@ -586,6 +578,36 @@ class MainActivity : AppCompatActivity() {
             showStatus("Could not search for nearby devices: ${error.message}")
         }
     }
+    private fun connectToHostAddress(host: String, payload: PairingPayload) {
+        if (!host.matches(Regex("(?i)[a-z0-9.-]{1,253}"))) {
+            scanBusy.set(false)
+            showStatus("Enter a valid local IP address or host name.")
+            return
+        }
+        showStatus("Connecting directly to $host and verifying its security identity…")
+        networkExecutor.execute {
+            try {
+                val certificate = retrieveHostCertificate(host, payload.port)
+                if (payload.fingerprint.isNotBlank()) {
+                    val actualFingerprint = sha256Fingerprint(certificate)
+                    require(actualFingerprint.equals(payload.fingerprint, ignoreCase = true)) {
+                        "The host certificate does not match the QR code. Cancel pairing and generate a new QR."
+                    }
+                    val verifiedPayload = payload.copy(certificate = certificate)
+                    pairingPayload = verifiedPayload
+                    pairWithHost(host, verifiedPayload)
+                } else {
+                    showManualVerification(host, payload, certificate)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    scanBusy.set(false)
+                    showStatus(error.message ?: "Could not verify the selected Airling host.")
+                }
+            }
+        }
+    }
+
     private fun retrieveHostCertificate(host: String, port: Int): X509Certificate {
         val trustAll = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
@@ -655,9 +677,16 @@ class MainActivity : AppCompatActivity() {
             }
             stopScannerAnimation()
             vibrateForQrRead()
-            pairingPayload = PairingPayload(serviceName, port, code, expiresAt, null, normalizeFingerprint(fingerprint))
-            showStatus("QR verified. Looking for $serviceName on your local network…")
-            startServiceDiscovery(serviceName)
+            val payload = PairingPayload(serviceName, port, code, expiresAt, null, normalizeFingerprint(fingerprint))
+            pairingPayload = payload
+            manualPairingCode.setText(code)
+            val enteredHost = manualHostAddress.text.toString().trim()
+            if (enteredHost.isNotBlank()) {
+                connectToHostAddress(enteredHost, payload)
+            } else {
+                showStatus("QR verified. Looking for $serviceName on your local network…")
+                startServiceDiscovery(serviceName)
+            }
         } catch (error: Exception) {
             scanBusy.set(false)
             showStatus(error.message ?: "Could not read the Airling pairing QR.")
@@ -688,6 +717,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     override fun onServiceResolved(resolved: NsdServiceInfo) {
                         val payload = pairingPayload ?: return
+                        if (!resolved.serviceName.equals(expectedName, ignoreCase = true)) return
                         val address = resolved.host
                         val attributes = resolved.attributes
                         val validTxt = attributes["protocolVersion"]?.toString(Charsets.UTF_8) == "1" &&
