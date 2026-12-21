@@ -1743,3 +1743,105 @@ footer { padding-top: 14px; }
  .quick-settings .host-switch-list { flex-wrap: wrap; justify-content: space-between; }
  .quick-settings .host-service-footer { white-space: normal; }
 }
+
+/* Make Air status and transfer messages easy to scan in the Windows desktop app. */
+.app-feedback-slot {
+  min-height: 0;
+  margin: 0 0 16px;
+}
+.app-feedback-slot .error,
+.app-feedback-slot .notice,
+.host-control-card > .error {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 17px;
+  border-width: 1px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  white-space: normal;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .16);
+}
+.app-feedback-slot .notice::before {
+  content: "AIRLING UPDATE";
+  color: #75eee3;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+.app-feedback-slot .error::before,
+.host-control-card > .error::before {
+  content: "ACTION NEEDED";
+  color: #ffaaaa;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+.host-control-card > .error {
+  margin: 12px 0 0;
+}
+.host-arrival-banner {
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 17px 19px;
+}
+.host-arrival-banner > div {
+  flex: 1;
+  gap: 7px;
+}
+.host-arrival-banner strong {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.host-arrival-banner small {
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.transfer-progress {
+  padding: 16px 17px;
+  border-radius: 12px;
+}
+.transfer-progress-label {
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.transfer-progress-label strong {
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.transfer-progress-label span {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 750;
+}
+.transfer-progress-meta small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+@media (max-width: 560px) {
+  .app-feedback-slot .error,
+  .app-feedback-slot .notice,
+  .host-control-card > .error {
+    padding: 13px 14px;
+    font-size: 13px;
+  }
+  .host-arrival-banner {
+    align-items: flex-start;
+    padding: 14px;
+  }
+  .transfer-progress-label {
+    flex-wrap: wrap;
+  }
+}
