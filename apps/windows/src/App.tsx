@@ -556,7 +556,8 @@ export default function App() {
 
   const normalizedActivitySearch = activitySearch.trim().toLocaleLowerCase();
   const filteredActivityEntries = activityEntries.filter((entry) => {
-    const matchesSearch = entry.fileName.toLocaleLowerCase().includes(normalizedActivitySearch);
+    const searchableText = `${entry.fileName} ${activityActionLabel[entry.action]}`.toLocaleLowerCase();
+    const matchesSearch = searchableText.includes(normalizedActivitySearch);
     const matchesDirection = activityFilter === "all"
       || (activityFilter === "received" && entry.action !== "sent_to_device")
       || (activityFilter === "shared" && entry.action === "sent_to_device");
