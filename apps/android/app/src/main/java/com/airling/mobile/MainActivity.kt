@@ -114,6 +114,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var receiveAnimationPanel: View
     private lateinit var receiveAnimationIcon: TextView
     private lateinit var receiveAnimationLabel: TextView
+    private var receiveOverlayDialog: android.app.Dialog? = null
+    private var receiveOverlayDismiss: Runnable? = null
     private lateinit var gestureLaunchView: GestureLaunchView
     private lateinit var receiveSwitch: Switch
     private var pendingUploadUri: Uri? = null
@@ -1073,7 +1075,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showIncomingFileBounce(fileName: String, message: String) {
+    private fun showIncomingFileBounce(fileName: String, message: String, immersive: Boolean = false) {
+        if (immersive) {
+            showImmersiveReceiveAnimation(fileName, message)
+            return
+        }
         receiveAnimationIcon.text = fileTypeIcon(fileName)
         receiveAnimationLabel.text = "$fileName · $message"
         receiveAnimationPanel.visibility = View.VISIBLE
@@ -1097,6 +1103,140 @@ class MainActivity : AppCompatActivity() {
         receiveAnimationPanel.alpha = 0f
         receiveAnimationPanel.translationY = 10f
         receiveAnimationPanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
+    }
+
+    private fun showImmersiveReceiveAnimation(fileName: String, message: String) {
+        mainHandler.post {
+            receiveOverlayDismiss?.let(mainHandler::removeCallbacks)
+            receiveOverlayDialog?.dismiss()
+
+            val density = resources.displayMetrics.density
+            fun dp(value: Int) = (value * density).toInt()
+            val extension = fileName.substringAfterLast('.', "FILE").uppercase().take(8)
+            val root = android.widget.FrameLayout(this).apply {
+                setBackgroundColor(android.graphics.Color.argb(224, 7, 14, 29))
+                isClickable = true
+            }
+            val card = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(28), dp(30), dp(28), dp(26))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.rgb(18, 29, 51))
+                    cornerRadius = dp(28).toFloat()
+                    setStroke(dp(1), android.graphics.Color.argb(125, 85, 230, 223))
+                }
+                elevation = dp(24).toFloat()
+            }
+            val eyebrow = TextView(this).apply {
+                text = "AIRLING · FILE RECEIVED"
+                textSize = 10f
+                letterSpacing = .16f
+                setTextColor(android.graphics.Color.rgb(85, 230, 223))
+                gravity = android.view.Gravity.CENTER
+            }
+            val document = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(18), dp(16), dp(18), dp(16))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.rgb(35, 56, 86))
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), android.graphics.Color.argb(190, 85, 230, 223))
+                }
+                elevation = dp(14).toFloat()
+            }
+            val fileGlyph = TextView(this).apply {
+                text = fileTypeIcon(fileName)
+                textSize = 42f
+                gravity = android.view.Gravity.CENTER
+            }
+            val format = TextView(this).apply {
+                text = extension
+                textSize = 10f
+                letterSpacing = .12f
+                setTextColor(android.graphics.Color.rgb(174, 248, 244))
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.argb(28, 85, 230, 223))
+                    cornerRadius = dp(6).toFloat()
+                    setStroke(dp(1), android.graphics.Color.argb(95, 85, 230, 223))
+                }
+            }
+            val line = View(this).apply {
+                setBackgroundColor(android.graphics.Color.argb(55, 199, 220, 241))
+            }
+            val title = TextView(this).apply {
+                text = fileName
+                textSize = 14f
+                maxLines = 2
+                gravity = android.view.Gravity.CENTER
+                setTextColor(android.graphics.Color.rgb(243, 246, 255))
+                setPadding(0, dp(16), 0, 0)
+            }
+            val status = TextView(this).apply {
+                text = message
+                textSize = 12f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(android.graphics.Color.rgb(160, 174, 200))
+                setPadding(0, dp(12), 0, 0)
+            }
+            document.addView(fileGlyph, android.widget.LinearLayout.LayoutParams(dp(96), dp(86)))
+            document.addView(format)
+            document.addView(line, android.widget.LinearLayout.LayoutParams(dp(112), dp(1)).apply {
+                topMargin = dp(13)
+            })
+            document.addView(title)
+            card.addView(eyebrow)
+            card.addView(document, android.widget.LinearLayout.LayoutParams(dp(210), android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(22)
+            })
+            card.addView(status)
+            val cardParams = android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER
+            ).apply {
+                leftMargin = dp(24)
+                rightMargin = dp(24)
+            }
+            root.addView(card, cardParams)
+
+            val dialog = android.app.Dialog(this).apply {
+                setContentView(root)
+                setCancelable(true)
+                window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+                window?.setLayout(
+                    android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                    android.view.WindowManager.LayoutParams.MATCH_PARENT
+                )
+                window?.setDimAmount(0f)
+            }
+            receiveOverlayDialog = dialog
+            dialog.setOnDismissListener {
+                if (receiveOverlayDialog === dialog) receiveOverlayDialog = null
+            }
+            dialog.show()
+            dialog.window?.setLayout(
+                android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                android.view.WindowManager.LayoutParams.MATCH_PARENT
+            )
+            card.alpha = 0f
+            card.scaleX = .72f
+            card.scaleY = .72f
+            card.translationY = dp(22).toFloat()
+            card.animate()
+                .alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                .setDuration(620)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.25f))
+                .start()
+            val dismiss = Runnable {
+                if (receiveOverlayDialog === dialog) dialog.dismiss()
+            }
+            receiveOverlayDismiss = dismiss
+            mainHandler.postDelayed(dismiss, 2300)
+        }
     }
 
     private fun readActivityEntries(): org.json.JSONArray {
@@ -1510,7 +1650,7 @@ class MainActivity : AppCompatActivity() {
                     if (transfer.id !in locallyUploadedTransferIds) {
                         lastArrivedTransferId = transfer.id
                         recordActivity("Received from PC", transfer)
-                        showIncomingFileBounce(transfer.fileName, "Ready to open or save")
+                        showIncomingFileBounce(transfer.fileName, "Ready to open or save", immersive = true)
                         transferStatus.text = "Received from your PC: ${transfer.fileName}"
                     }
                     refreshTransfers()
