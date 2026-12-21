@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "pnpm --dir . prepare:runtime && pnpm --dir . dev",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "pnpm --dir . prepare:runtime && pnpm --dir . build",
+    "beforeBuildCommand": "pnpm --dir . build",
     "frontendDist": "../dist"
   },
   "app": {
