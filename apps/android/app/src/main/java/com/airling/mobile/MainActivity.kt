@@ -1346,6 +1346,14 @@ class MainActivity : AppCompatActivity() {
                     // network worker. Defer the list refresh instead of dropping
                     // the event and leaving the transfer list stale.
                     if (transferBusy.get()) {
+                        // An active download/open operation must not hide a new
+                        // arrival from the activity log. During our own upload,
+                        // however, the server echoes that upload back to this
+                        // client, so do not mislabel it as received from the PC.
+                        if (!uploadInProgress) {
+                            lastArrivedTransferId = transfer.id
+                            recordActivity("Received from PC", transfer)
+                        }
                         transferRefreshPending.set(true)
                         return@post
                     }
