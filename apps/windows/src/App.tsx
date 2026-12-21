@@ -555,9 +555,13 @@ export default function App() {
   };
 
   const normalizedActivitySearch = activitySearch.trim().toLocaleLowerCase();
-  const filteredActivityEntries = activityEntries.filter((entry) =>
-    entry.fileName.toLocaleLowerCase().includes(normalizedActivitySearch),
-  );
+  const filteredActivityEntries = activityEntries.filter((entry) => {
+    const matchesSearch = entry.fileName.toLocaleLowerCase().includes(normalizedActivitySearch);
+    const matchesDirection = activityFilter === "all"
+      || (activityFilter === "received" && entry.action !== "sent_to_device")
+      || (activityFilter === "shared" && entry.action === "sent_to_device");
+    return matchesSearch && matchesDirection;
+  });
   const filteredHostTransfers = hostTransfers.filter((transfer) =>
     transfer.fileName.toLocaleLowerCase().includes(normalizedActivitySearch),
   );
@@ -1286,8 +1290,7 @@ export default function App() {
                 ))}
               </div>
             </div>
-            {activityFilter === "all" && (
-              <div className="history-section">
+            <div className="history-section">
                 <div className="history-section-heading">
                   <h3>Recent activity</h3>
                   <span>{filteredActivityEntries.length}</span>
@@ -1308,7 +1311,6 @@ export default function App() {
                   </ul>
                 )}
               </div>
-            )}
             {(activityFilter === "all" || activityFilter === "received") && (
               <div className="history-section">
                 <div className="history-section-heading"><h3>Received on this PC</h3><span>{filteredHostTransfers.length}</span></div>
