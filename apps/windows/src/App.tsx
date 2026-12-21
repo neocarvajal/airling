@@ -633,7 +633,7 @@ export default function App() {
                   <div className="host-qr-copy">
                     <span className="host-qr-kicker">SCAN TO CONNECT</span>
                     <strong>Open Airling on your phone</strong>
-                    <small>Scan this code from the Airling mobile app. It includes the temporary pairing code and the host's public TLS certificate.</small>
+                    <small>Scan once when connecting this phone for the first time. Airling securely saves the pairing and reconnects automatically after app or PC restarts. Scan again only after forgetting the pairing or reinstalling/resetting app data.</small>
                     <div className="host-code-row">
                       <div>
                         <small>BACKUP PAIRING CODE · 2 MINUTES</small>
