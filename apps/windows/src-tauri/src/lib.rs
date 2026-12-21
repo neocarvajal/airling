@@ -747,6 +747,13 @@ fn queue_host_file(path: String, state: State<'_, PendingHostFileState>) -> Resu
 }
 
 #[tauri::command]
+fn clear_pending_host_file(state: State<'_, PendingHostFileState>) -> Result<(), String> {
+    *state.0.lock()
+        .map_err(|_| "Could not access the pending transfer.".to_string())? = None;
+    Ok(())
+}
+
+#[tauri::command]
 fn select_host_file(state: State<'_, PendingHostFileState>) -> Result<Option<HostFileSelection>, String> {
     let Some(path) = rfd::FileDialog::new().pick_file() else {
         return Ok(None);
@@ -1254,6 +1261,7 @@ pub fn run() {
             cancel_active_transfer,
             select_host_file,
             queue_host_file,
+            clear_pending_host_file,
             launch_host_transfer,
             start_event_listener,
             stop_event_listener,
