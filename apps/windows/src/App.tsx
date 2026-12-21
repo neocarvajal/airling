@@ -45,8 +45,7 @@ interface HostFileSelection { fileName: string; size: number; }
 interface HostPairingInfo {
   code: string;
   expiresInSeconds: number;
-  certificatePem: string;
-  fingerprintSha256: string;
+  verificationCode: string;
   qrSvg: string;
 }
 
@@ -633,7 +632,7 @@ export default function App() {
                   <div className="host-qr-copy">
                     <span className="host-qr-kicker">SCAN TO CONNECT</span>
                     <strong>Open Airling on your phone</strong>
-                    <small>Scan once when connecting this phone for the first time. Airling securely saves the pairing and reconnects automatically after app or PC restarts. Scan again only after forgetting the pairing or reinstalling/resetting app data.</small>
+                    <small>Scan once to connect. Airling securely saves the pairing and reconnects automatically after app or PC restarts.</small>
                     <div className="host-code-row">
                       <div>
                         <small>BACKUP PAIRING CODE · 2 MINUTES</small>
@@ -643,17 +642,10 @@ export default function App() {
                     </div>
                   </div>
                 </div>
-                <details className="host-manual-pairing">
-                  <summary>Manual pairing and certificate details</summary>
-                  <div className="host-certificate-heading">
-                    <div>
-                      <strong>Public TLS certificate</strong>
-                      <small>Only needed by clients without QR pairing support. Never share the private key.</small>
-                    </div>
-                    <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.certificatePem, "Certificate")}>Copy certificate</button>
-                  </div>
-                  <small>SHA-256 · {hostPairingInfo.fingerprintSha256}</small>
-                </details>
+                <div className="host-verification-code">
+                  <small>MANUAL PAIRING · VERIFY THIS NUMBER ON BOTH DEVICES</small>
+                  <strong>{hostPairingInfo.verificationCode}</strong>
+                </div>
               </div>
             )}
           </div>
