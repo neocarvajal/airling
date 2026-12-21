@@ -91,7 +91,10 @@ fi
 for relative_path in "${UNTRACKED_FILES[@]}"; do
   destination="$BUILD_DIR/$relative_path"
   if [[ -e "$destination" ]]; then
-    echo "ERROR: Untracked source file already exists in build worktree: $relative_path"
+    if [[ -f "$destination" ]] && cmp -s "$REPO_ROOT/$relative_path" "$destination"; then
+      continue
+    fi
+    echo "ERROR: Untracked source file already exists with different content in build worktree: $relative_path"
     echo "Nothing was overwritten."
     exit 1
   fi
