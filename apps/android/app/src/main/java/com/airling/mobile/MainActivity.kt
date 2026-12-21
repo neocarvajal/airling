@@ -1817,6 +1817,7 @@ class MainActivity : AppCompatActivity() {
             bottomMargin = dp(22)
             gravity = Gravity.CENTER_HORIZONTAL
         })
+        gestureFileBadge = fileBadge
         panel.addView(status, LinearLayout.LayoutParams(-1, -2))
         panel.addView(progressTrack, LinearLayout.LayoutParams(-1, dp(5)).apply {
             bottomMargin = dp(16)
@@ -2256,9 +2257,6 @@ class MainActivity : AppCompatActivity() {
         MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
             .joinToString(":") { "%02X".format(it) }
 
-    private fun normalizeFingerprint(value: String): String =
-        value.replace(":", "").replace(" ", "").uppercase()
-
     private fun showStatus(message: String) {
         if (!::statusText.isInitialized) return
         statusText.text = message
@@ -2368,5 +2366,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val SERVICE_TYPE = "_airling._tcp."
+
+        private fun normalizeFingerprint(value: String): String =
+            value.replace(":", "").replace(" ", "").uppercase()
     }
 }
