@@ -52,6 +52,10 @@ internal class TransferClient(
             .build()
     }
 
+    fun beginUploadPreparation() {
+        cancellationRequested.set(false)
+    }
+
     fun cancelActiveTransfer(): Boolean {
         // Cancellation can be requested while an upload is still hashing the
         // selected document, before OkHttp has created its active Call.
@@ -128,8 +132,12 @@ internal class TransferClient(
         }
     }
 
-    fun upload(context: Context, uri: Uri, progress: (Long, Long) -> Unit): AirlingTransfer {
-        cancellationRequested.set(false)
+    fun upload(
+        context: Context,
+        uri: Uri,
+        preparationProgress: (Long, Long) -> Unit,
+        progress: (Long, Long) -> Unit
+    ): AirlingTransfer {
         val resolver = context.contentResolver
         val metadata = resolver.query(uri, null, null, null, null)?.use { cursor ->
             if (!cursor.moveToFirst()) throw IllegalStateException("Could not read the selected file.")
@@ -146,15 +154,21 @@ internal class TransferClient(
         require(size in 0..MAX_FILE_SIZE) { "Airling supports files up to 2 GB." }
 
         val digest = MessageDigest.getInstance("SHA-256")
+        var prepared = 0L
         resolver.openInputStream(uri)?.use { input ->
             val buffer = ByteArray(1024 * 1024)
+            preparationProgress(0L, size)
             while (true) {
                 if (cancellationRequested.get()) throw IOException("Transfer cancelled.")
                 val count = input.read(buffer)
                 if (count < 0) break
                 digest.update(buffer, 0, count)
+                prepared += count
+                preparationProgress(prepared.coerceAtMost(size), size)
             }
         } ?: throw IllegalStateException("Could not open the selected file.")
+        if (cancellationRequested.get()) throw IOException("Transfer cancelled.")
+        require(prepared == size) { "The selected file changed while it was being prepared." }
         val hash = digest.digest().joinToString("") { "%02x".format(it) }
 
         val body = object : RequestBody() {
