@@ -128,8 +128,21 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
+function decodeFileName(request) {
+  const encoded = request.headers["x-airling-file-name-utf8"];
+  if (typeof encoded === "string") {
+    if (!/^(?:[a-f\\d]{2}){1,1020}$/iu.test(encoded)) return null;
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(encoded, "hex"));
+    } catch {
+      return null;
+    }
+  }
+  return request.headers["x-airling-file-name"];
+}
+
 function safeFileName(value) {
-  if (typeof value !== "string" || value.length === 0 || value.length > 255) return null;
+  if (typeof value !== "string" || value.length === 0 || Buffer.byteLength(value, "utf8") > 255) return null;
   if (/[\\/\u0000-\u001f\u007f]/u.test(value) || value === "." || value === "..") return null;
   return value;
 }
@@ -328,7 +341,7 @@ function publishEvent(type, transfer) {
 }
 
 async function receiveTransfer(request, response) {
-  const fileName = safeFileName(request.headers["x-airling-file-name"]);
+  const fileName = safeFileName(decodeFileName(request));
   const expectedSize = parseSize(request.headers["x-airling-file-size"]);
   const expectedHash = request.headers["x-airling-sha256"];
 
