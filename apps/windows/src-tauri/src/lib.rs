@@ -269,7 +269,7 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
                 let mut addresses: Vec<String> = info
                     .get_addresses()
                     .iter()
-                    .filter(|address| match **address {
+                    .filter(|address| match address.to_ip_addr() {
                         IpAddr::V4(ip) => ip.is_private(),
                         IpAddr::V6(ip) => ip.is_unique_local(),
                     })
