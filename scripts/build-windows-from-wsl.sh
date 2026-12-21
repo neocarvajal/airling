@@ -17,11 +17,6 @@ if [[ "$(git -C "$REPO_ROOT" branch --show-current)" != "main" ]]; then
   echo "ERROR: Local release builds must run from main."
   exit 1
 fi
-if [[ -n "$(git -C "$REPO_ROOT" status --porcelain)" ]]; then
-  echo "ERROR: The source working tree must be clean before a versioned build."
-  echo "Commit or stash your own changes first. No files were changed."
-  exit 1
-fi
 if ! command -v powershell.exe >/dev/null 2>&1 || ! command -v wslpath >/dev/null 2>&1; then
   echo "ERROR: WSL PowerShell interop and wslpath are required."
   exit 1
@@ -30,8 +25,11 @@ fi
 PREVIOUS_VERSION="$(node -p "require('$REPO_ROOT/package.json').version")"
 BUILD_SUCCEEDED=0
 VERSION_BUMPED=0
+PATCH_FILE="$(mktemp)"
+cleanup_build_patch() { rm -f "$PATCH_FILE"; }
 restore_version_on_failure() {
   local status=$?
+  cleanup_build_patch
   if [[ "$BUILD_SUCCEEDED" -ne 1 && "$VERSION_BUMPED" -eq 1 ]]; then
     echo "Build failed; restoring only Airling version metadata to $PREVIOUS_VERSION."
     node "$REPO_ROOT/scripts/set-version.mjs" "$PREVIOUS_VERSION" || \
@@ -42,10 +40,13 @@ restore_version_on_failure() {
 }
 trap restore_version_on_failure EXIT
 
-bash "$REPO_ROOT/scripts/bump-version-before-build.sh"
 VERSION_BUMPED=1
+bash "$REPO_ROOT/scripts/bump-version-before-build.sh"
 NEXT_VERSION="$(node -p "require('$REPO_ROOT/package.json').version")"
 SOURCE_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+# Include staged and unstaged tracked edits in the isolated build source.
+git -C "$REPO_ROOT" diff --binary HEAD > "$PATCH_FILE"
+mapfile -t UNTRACKED_FILES < <(git -C "$REPO_ROOT" ls-files --others --exclude-standard | grep -v '^artifacts/' || true)
 
 echo "=== AIRLING WINDOWS BUILD FROM WSL ==="
 echo "Source commit: $SOURCE_COMMIT"
@@ -59,8 +60,13 @@ if [[ -e "$BUILD_DIR" ]]; then
     echo "Nothing was overwritten."
     exit 1
   fi
+
+  # A successful previous build leaves only its local version fields changed.
+  # Restore those fields to the worktree's own HEAD version before synchronizing.
+  BASE_VERSION="$(git -C "$BUILD_DIR" show HEAD:package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).version))")"
+  node "$BUILD_DIR/scripts/set-version.mjs" "$BASE_VERSION"
   if [[ -n "$(git -C "$BUILD_DIR" status --porcelain --untracked-files=no)" ]]; then
-    echo "ERROR: The dedicated Windows build worktree has tracked changes."
+    echo "ERROR: The dedicated Windows build worktree contains tracked changes beyond its generated version fields."
     echo "Review them manually; nothing was reset or cleaned."
     exit 1
   fi
@@ -71,16 +77,23 @@ else
   git -C "$REPO_ROOT" worktree add --detach "$BUILD_DIR" "$SOURCE_COMMIT"
 fi
 
-# The patch version is intentionally local and uncommitted. Copy only the
-# five version metadata files into the isolated build worktree.
-for relative_path in "${VERSION_FILES[@]}"; do
-  install -D "$REPO_ROOT/$relative_path" "$BUILD_DIR/$relative_path"
-done
-
-if [[ "$(git -C "$BUILD_DIR" rev-parse HEAD)" != "$SOURCE_COMMIT" ]]; then
-  echo "ERROR: Windows build worktree does not match the source commit."
-  exit 1
+if [[ -s "$PATCH_FILE" ]]; then
+  git -C "$BUILD_DIR" apply --check "$PATCH_FILE"
+  git -C "$BUILD_DIR" apply "$PATCH_FILE"
 fi
+
+# Bring across new, non-ignored source files without overwriting anything in
+# the dedicated worktree. Generated artifacts are deliberately excluded.
+for relative_path in "${UNTRACKED_FILES[@]}"; do
+  destination="$BUILD_DIR/$relative_path"
+  if [[ -e "$destination" ]]; then
+    echo "ERROR: Untracked source file already exists in build worktree: $relative_path"
+    echo "Nothing was overwritten."
+    exit 1
+  fi
+  mkdir -p "$(dirname "$destination")"
+  cp -p "$REPO_ROOT/$relative_path" "$destination"
+done
 
 mkdir -p "$OUTPUT_DIR"
 WIN_BUILD_DIR="$(wslpath -w "$BUILD_DIR")"
