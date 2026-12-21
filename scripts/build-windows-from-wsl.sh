@@ -77,13 +77,16 @@ if [[ -e "$BUILD_DIR" ]]; then
   # Restore those fields to the worktree's own HEAD version before synchronizing.
   BASE_VERSION="$(git -C "$BUILD_DIR" show HEAD:package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).version))")"
   node "$BUILD_DIR/scripts/set-version.mjs" "$BASE_VERSION"
-  if [[ -n "$(git -C "$BUILD_DIR" status --porcelain --untracked-files=no)" ]]; then
-    echo "ERROR: The dedicated Windows build worktree contains tracked changes beyond its generated version fields."
+  # NTFS mounted through WSL may report every file as executable when the
+  # shared repository config has core.filemode=true. Ignore mode-only noise
+  # for this dedicated Windows worktree without changing the source repo config.
+  if [[ -n "$(git -c core.filemode=false -C "$BUILD_DIR" status --porcelain --untracked-files=no)" ]]; then
+    echo "ERROR: The dedicated Windows build worktree contains tracked content changes beyond its generated version fields."
     echo "Review them manually; nothing was reset or cleaned."
     exit 1
   fi
   echo "=== UPDATING DEDICATED BUILD WORKTREE ==="
-  git -C "$BUILD_DIR" checkout --detach "$SOURCE_COMMIT"
+  git -c core.filemode=false -C "$BUILD_DIR" checkout --detach "$SOURCE_COMMIT"
 else
   echo "=== CREATING DEDICATED WINDOWS BUILD WORKTREE ==="
   git -C "$REPO_ROOT" worktree add --detach "$BUILD_DIR" "$SOURCE_COMMIT"
