@@ -1413,3 +1413,29 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
   .host-file-document, .host-file-stage { transition: none !important; }
   .host-file-stage.is-grabbed::before { animation: none !important; }
 }
+
+
+/* The drag target and the grabbed-file stage share the same paper-like silhouette. */
+.file-drop-document {
+  width: 88px;
+  height: 108px;
+  border-radius: 13px 20px 13px 13px;
+  background: linear-gradient(145deg, #263d63, #111a30 82%);
+  box-shadow: 0 18px 38px rgba(0,0,0,.38), 0 0 28px rgba(85,230,223,.22);
+}
+.file-drop-document::after {
+  content: "";
+  position: absolute;
+  left: 17px;
+  right: 13px;
+  top: 48px;
+  height: 28px;
+  background: repeating-linear-gradient(to bottom, rgba(200,251,255,.48) 0 2px, transparent 2px 9px);
+  opacity: .8;
+}
+.file-drop-document span {
+  position: relative;
+  z-index: 1;
+  color: #c8fbff;
+  font-size: 28px;
+}
