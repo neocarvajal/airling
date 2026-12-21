@@ -75,6 +75,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var scanButton: Button
     private lateinit var manualPairingCode: EditText
+    private lateinit var manualHostAddress: EditText
+    private lateinit var discoveredDevicesContainer: LinearLayout
     private lateinit var rootScrollView: ScrollView
     private lateinit var manualVerificationPanel: View
     private lateinit var manualVerificationCode: TextView
@@ -138,6 +140,8 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.statusText)
         scanButton = findViewById(R.id.scanButton)
         manualPairingCode = findViewById(R.id.manualPairingCode)
+        manualHostAddress = findViewById(R.id.manualHostAddress)
+        discoveredDevicesContainer = findViewById(R.id.discoveredDevicesContainer)
         rootScrollView = findViewById(R.id.rootScrollView)
         manualVerificationPanel = findViewById(R.id.manualVerificationPanel)
         manualVerificationCode = findViewById(R.id.manualVerificationCode)
@@ -183,6 +187,7 @@ class MainActivity : AppCompatActivity() {
         val options = BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         scanner = BarcodeScanning.getClient(options)
         manualPairButton.setOnClickListener { pairUsingManualCode() }
+        findViewById<Button>(R.id.discoverDevicesButton).setOnClickListener { discoverAvailableDevices() }
         manualPairingCode.setOnFocusChangeListener { view, hasFocus ->
             if (hasFocus) {
                 // The first focus callback can run before Android resizes the
@@ -484,13 +489,97 @@ class MainActivity : AppCompatActivity() {
                 fingerprint = ""
             )
             manualVerificationPanel.visibility = View.GONE
-            showStatus("Finding your Airling PC and preparing a secure identity check…")
-            startServiceDiscovery("Airling Windows")
+            val enteredHost = manualHostAddress.text.toString().trim()
+            if (enteredHost.isNotBlank()) {
+                require(enteredHost.matches(Regex("(?i)[a-z0-9.-]{1,253}"))) {
+                    "Enter a valid host name or local IP address."
+                }
+                showStatus("Checking the selected Airling host certificate…")
+                networkExecutor.execute {
+                    try {
+                        val certificate = retrieveHostCertificate(enteredHost, 4318)
+                        showManualVerification(enteredHost, pairingPayload!!, certificate)
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            scanBusy.set(false)
+                            showStatus(error.message ?: "Could not verify the selected Airling host.")
+                        }
+                    }
+                }
+            } else {
+                showStatus("Finding your Airling PC and preparing a secure identity check…")
+                startServiceDiscovery("Airling Windows")
+            }
         } catch (error: Exception) {
             showStatus(error.message ?: "Could not start manual pairing.")
         }
     }
 
+    private fun discoverAvailableDevices() {
+        discoveredDevicesContainer.removeAllViews()
+        showStatus("Searching for Airling devices on your local network…")
+        val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        discoveryMulticastLock = wifiManager.createMulticastLock("airling-device-list").apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+        val found = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) = Unit
+            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                if (!isAirlingService(serviceInfo)) return
+                try {
+                    nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+                        override fun onServiceResolved(resolved: NsdServiceInfo) {
+                            val address = resolved.host as? Inet4Address ?: return
+                            if (!address.isSiteLocalAddress || resolved.port != 4318) return
+                            val attrs = resolved.attributes
+                            val compatible = attrs["protocolVersion"]?.toString(Charsets.UTF_8) == "1" &&
+                                attrs["scheme"]?.toString(Charsets.UTF_8) == "https" &&
+                                attrs["httpPath"]?.toString(Charsets.UTF_8) == "/api/transfers"
+                            if (!compatible) return
+                            val host = address.hostAddress ?: return
+                            val identity = "${resolved.serviceName}|$host"
+                            if (!found.add(identity)) return
+                            runOnUiThread {
+                                val item = Button(this@MainActivity).apply {
+                                    text = "${resolved.serviceName}  ·  $host"
+                                    isAllCaps = false
+                                    setOnClickListener {
+                                        manualHostAddress.setText(host)
+                                        showStatus("Selected ${resolved.serviceName}. Enter the six-digit code shown on Windows.")
+                                    }
+                                }
+                                discoveredDevicesContainer.addView(item)
+                                showStatus("Found ${found.size} Airling device(s). Select one or enter its address manually.")
+                            }
+                        }
+                    })
+                } catch (_: Exception) { }
+            }
+            override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
+            override fun onDiscoveryStopped(serviceType: String) = Unit
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                runOnUiThread { showStatus("Device discovery failed. Check Wi-Fi and local network permissions.") }
+                stopServiceDiscovery()
+            }
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+        }
+        discoveryListener = listener
+        discoveryTimeout = Runnable {
+            stopServiceDiscovery()
+            if (found.isEmpty()) showStatus("No Airling devices found. You can still enter the PC address manually.")
+            else showStatus("Discovery finished. Select a device and enter its pairing code.")
+        }
+        mainHandler.postDelayed(discoveryTimeout!!, 8_000)
+        try {
+            nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (error: Exception) {
+            stopServiceDiscovery()
+            showStatus("Could not search for nearby devices: ${error.message}")
+        }
+    }
     private fun retrieveHostCertificate(host: String, port: Int): X509Certificate {
         val trustAll = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
