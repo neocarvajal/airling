@@ -704,6 +704,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun String.isValidIpv4Address(): Boolean {
+        val octets = split(".")
+        return octets.size == 4 && octets.all { part ->
+            part.isNotEmpty() && part.length <= 3 && part.all(Char::isDigit) &&
+                part.toIntOrNull()?.let { it in 0..255 } == true
+        }
+    }
+
     private fun handleScannedQr(raw: String) {
         try {
             val json = JSONObject(raw)
@@ -730,7 +738,7 @@ class MainActivity : AppCompatActivity() {
             val payload = PairingPayload(serviceName, port, code, expiresAt, null, normalizeFingerprint(fingerprint))
             pairingPayload = payload
             manualPairingCode.setText(code)
-            if (hostAddress.isNotBlank() && hostAddress.matches(Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))) {
+            if (hostAddress.isValidIpv4Address()) {
                 manualHostAddress.setText(hostAddress)
                 showStatus("QR verified. Connecting directly to $hostAddress…")
                 connectToHostAddress(hostAddress, payload)
