@@ -304,15 +304,16 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
                     scheme: scheme.to_string(),
                 };
 
-                if let Some(existing) = discovered.iter_mut().find(|existing: &&mut DiscoveredServer| {
-                    existing.service_name == server.service_name
-                }) {
+                if let Some(index) = discovered
+                    .iter()
+                    .position(|existing: &DiscoveredServer| existing.service_name == server.service_name)
+                {
                     for address in server.addresses {
-                        if !existing.addresses.contains(&address) {
-                            existing.addresses.push(address);
+                        if !discovered[index].addresses.contains(&address) {
+                            discovered[index].addresses.push(address);
                         }
                     }
-                    existing.addresses.sort_by_key(|address| {
+                    discovered[index].addresses.sort_by_key(|address| {
                         address.parse::<IpAddr>().map(|ip| if ip.is_ipv4() { 0 } else { 1 }).unwrap_or(2)
                     });
                 } else {
