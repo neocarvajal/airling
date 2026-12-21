@@ -1,30 +1,72 @@
 # Airling Local Server
 
-The local server provides streaming file transfer, one-time pairing, authenticated WebSocket events, persistent transfer metadata, and controllable mDNS advertisement. Normal desktop users do not run this service manually: the Windows app bundles and manages it.
+The Airling server is the local transfer and coordination service used by the Windows desktop host and Android client. It provides streaming file transfers, one-time pairing, persistent device authorization, HTTPS/WSS, authenticated live events, transfer metadata, and mDNS advertisement.
+
+For normal Windows users, the service is bundled with the desktop app and managed automatically. Running it separately is intended for development, diagnostics, and automated tests.
 
 ## Requirements
 
 - Node.js 22 or newer
+- pnpm 10 when using the repository workspace commands
 
 ## Standalone development
 
-The following commands are for developing or testing the server independently. They are not part of the normal desktop workflow; the Windows app starts and configures its bundled service automatically.
+Install workspace dependencies from the repository root:
+
+```sh
+pnpm install
+```
+
+Start the server:
 
 ```sh
 pnpm --filter @airling/server start
 ```
 
-The standalone server listens on `127.0.0.1:4318` by default. To expose it on a trusted local network, set `AIRLING_HOST=0.0.0.0`.
+By default, it listens on `127.0.0.1:4318`. To make it discoverable to other devices on the local network:
 
-## Transport encryption
+```sh
+AIRLING_HOST=0.0.0.0 pnpm --filter @airling/server start
+```
 
-When the server binds to a LAN interface (for example, `AIRLING_HOST=0.0.0.0`), Airling automatically creates and persists a self-signed TLS certificate and private key under `<AIRLING_STORAGE_DIR>/tls/`. The server then uses HTTPS/WSS and advertises `scheme=https` through mDNS. TLS 1.2 is the minimum. The certificate includes the host's active network IP addresses as IP SANs and is reused on restart.
+When binding to a LAN interface, automatic TLS provisioning is enabled by default. The server creates and reuses its self-signed certificate and private key under `<AIRLING_STORAGE_DIR>/tls/`. The startup output includes the certificate path and SHA-256 fingerprint.
 
-The startup log prints the certificate path and SHA-256 fingerprint. To display the public certificate for a trusted transfer, run `cat <AIRLING_STORAGE_DIR>/tls/server-cert.pem` on the host (never copy `server-key.pem`). For standalone development only, `pnpm --filter @airling/server pairing:start` creates a one-time code through the loopback-only pairing endpoint. In the desktop app, the host panel creates this code internally. In the Windows pairing screen, paste the PEM contents; Windows then trusts that exact certificate for the pairing request and still verifies the certificate's SAN against the discovered IP. Never send the private key. The self-signed certificate is not trusted merely because mDNS advertises the device.
+The standalone server's default storage directory is the operating-system temporary directory plus `airling-transfers`. The Windows desktop app overrides this with a persistent directory inside the Tauri application data folder, so received files, metadata, paired-session digests, and TLS material survive application restarts and updates.
 
-To disable automatic TLS provisioning for a LAN development server, set `AIRLING_TLS_AUTO=false`. To supply an existing certificate, set both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`.
+## Runtime configuration
 
-Example (paths are illustrative):
+| Variable | Default | Description |
+| --- | --- | --- |
+| `AIRLING_HOST` | `127.0.0.1` | Network interface/address to bind |
+| `AIRLING_PORT` | `4318` | HTTP(S) server port |
+| `AIRLING_STORAGE_DIR` | OS temp directory + `airling-transfers` | Persistent transfer, metadata, session and TLS storage |
+| `AIRLING_MAX_FILE_SIZE` | `2147483648` | Maximum upload size in bytes (2 GiB) |
+| `AIRLING_MDNS` | `true` on non-loopback bindings | Enable local service advertisement |
+| `AIRLING_DEVICE_NAME` | `Airling Device` | Name shown during local discovery |
+| `AIRLING_TLS_CERT` | unset | PEM certificate path for a supplied TLS certificate |
+| `AIRLING_TLS_KEY` | unset | PEM private key path matching the certificate |
+| `AIRLING_TLS_AUTO` | `true` on LAN bindings | Automatically provision persistent self-signed TLS; set `false` to disable |
+
+## HTTPS and certificate trust
+
+LAN bindings use HTTPS/WSS by default. The server automatically provisions a self-signed certificate and private key under:
+
+```text
+<AIRLING_STORAGE_DIR>/
+  tls/
+    server-cert.pem
+    server-key.pem
+```
+
+The certificate is reused across restarts and includes the host's active network IP addresses as IP Subject Alternative Names (SANs). TLS 1.2 is the minimum. The private key must remain on the host and must never be committed, copied to clients, or shared.
+
+For standalone diagnostics, the public certificate can be inspected with:
+
+```sh
+cat <AIRLING_STORAGE_DIR>/tls/server-cert.pem
+```
+
+To use an operator-supplied certificate, configure both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`:
 
 ```sh
 AIRLING_HOST=0.0.0.0 \
@@ -33,60 +75,98 @@ AIRLING_TLS_KEY=/secure/path/server-key.pem \
 pnpm --filter @airling/server start
 ```
 
-Use a certificate whose issuing CA is trusted by every client and whose Subject Alternative Name (SAN) matches the exact IP address or hostname clients use. For example, if discovery returns 192.168.1.20 and the client connects to that IP, the certificate needs an IP SAN for 192.168.1.20. A DNS SAN for a different hostname is not sufficient. A self-signed certificate is not automatically trusted. Do not disable certificate validation or use an insecure TLS mode. Windows pairing refuses plain HTTP. Protect the private key and never commit it to the repository.
+The certificate must be trusted by each client and its SAN must match the exact IP address or hostname used by the client. A DNS SAN for a different hostname does not validate an IP connection. Do not disable certificate validation or use an insecure TLS mode.
 
-Without both TLS variables, the server falls back to HTTP. HTTP is not encrypted and must only be used on a trusted test network.
+Set `AIRLING_TLS_AUTO=false` to disable automatic TLS provisioning for isolated development. Without a supplied certificate or automatic LAN TLS, the server may use HTTP; HTTP is unencrypted and must not be used for pairing or bearer-token traffic over an untrusted network. The Windows secure pairing flow requires HTTPS.
 
-## Configuration
+The Windows desktop host manages certificate provisioning and QR generation internally. The Android app scans the host QR, verifies the advertised certificate fingerprint against the QR payload, and pins the exact certificate while retaining normal hostname/IP SAN validation. The QR contains public certificate material only; it never contains the private key.
 
-| Variable | Default | Description |
+## Pairing and session lifecycle
+
+Pairing is designed to happen once per Android installation:
+
+1. The host calls `POST /api/pairing/start` through loopback. Remote clients cannot initiate pairing.
+2. The server creates a six-digit code valid for two minutes.
+3. The client submits the code to `POST /api/pairing/claim` over HTTPS.
+4. The server returns a random 256-bit bearer token. The code is single-use and claim attempts are rate-limited to five per source IP per minute.
+5. The server stores only the token's SHA-256 digest in `sessions.json`; it never stores the raw bearer token.
+6. Android encrypts the bearer token, pinned certificate, host identity and connection information using AES-GCM with a non-exportable Android Keystore key.
+
+The server-side token digest survives server restarts. Android restores the saved session on subsequent launches, first trying the last known host address and then rediscovering the same mDNS service if the address changes. A new QR is normally needed only after pairing is revoked, app data is cleared, or the app is reinstalled.
+
+A paired token can be revoked by sending `POST /api/pairing/revoke` with that token in the Authorization header. A revoked Android session is cleared when the app receives the unauthorized response and the user must pair again.
+
+The standalone pairing helper is available for server development:
+
+```sh
+pnpm --filter @airling/server pairing:start
+```
+
+It requests a one-time code through the loopback-only host endpoint. In normal desktop use, the Windows host panel creates the QR and code automatically; users do not need this CLI command.
+
+## HTTP and WebSocket API
+
+| Endpoint | Access | Purpose |
 | --- | --- | --- |
-| `AIRLING_HOST` | `127.0.0.1` | Interface to bind |
-| `AIRLING_PORT` | `4318` | Server port |
-| `AIRLING_STORAGE_DIR` | OS temporary directory + `airling-transfers` | Transfer storage |
-| `AIRLING_MAX_FILE_SIZE` | `2147483648` | Maximum file size in bytes |
-| `AIRLING_MDNS` | `true` | Enable mDNS on non-loopback bindings |
-| `AIRLING_DEVICE_NAME` | `Airling Device` | Visible device name |
-| `AIRLING_TLS_CERT` | unset | PEM certificate path |
-| `AIRLING_TLS_KEY` | unset | PEM private key path |
-| `AIRLING_TLS_AUTO` | `true` on LAN bindings | Automatically provision a persistent self-signed certificate; set `false` to disable |
+| `GET /health` | Local/server status | Health and protocol version |
+| `POST /api/pairing/start` | Loopback only | Create a short-lived pairing code |
+| `POST /api/pairing/claim` | Pairing code | Claim the one-time code and receive a bearer token |
+| `POST /api/pairing/revoke` | Authenticated | Revoke the calling bearer token |
+| `GET /api/transfers` | Authenticated | List available transfers and metadata |
+| `POST /api/transfers` | Authenticated | Stream an upload and validate size and SHA-256 |
+| `GET /api/transfers/:id` | Authenticated | Stream a stored transfer download |
+| `POST /api/host/discovery` | Loopback only | Enable/disable mDNS advertisement; accepts `{ "enabled": boolean }` |
+| `POST /api/host/shutdown` | Loopback only | Request graceful shutdown |
+| `/api/events` | Authenticated WebSocket | Remote client event stream |
+| `/api/host/events` | Loopback-only WebSocket | Local Windows host event stream |
 
-## Pairing
+Remote WebSocket clients must connect using `wss://` when TLS is enabled and offer the `airling` and `bearer.<token>` subprotocols. Bearer tokens must never be placed in URL query parameters.
 
-1. The host invokes `POST /api/pairing/start` locally (loopback only).
-2. The server returns a six-digit code valid for two minutes.
-3. The client sends it to `POST /api/pairing/claim`.
-4. The response contains a random bearer token.
+The server emits:
+- `connection.ready` after a successful authenticated WebSocket handshake.
+- `transfer.created` after an uploaded file has been stored and verified.
 
-Codes are single-use; claim attempts are limited to five per source IP per minute. Bearer tokens are random 256-bit credentials. The server persists only their SHA-256 digests in `sessions.json`, never the raw tokens, so paired devices remain authorized after a server restart. `POST /api/pairing/revoke` revokes the token supplied in the Authorization header.
+Events include `protocolVersion` and `occurredAt`; transfer events also include transfer metadata. The loopback-only host event stream allows the Windows desktop UI to animate an arrival when Android uploads directly to the PC. It is not exposed as a remote LAN endpoint.
 
-## API
+Upload requests include these headers:
 
-- `GET /health`: server status and protocol version.
-- `POST /api/pairing/start`: host-only pairing initiation.
-- `POST /api/host/discovery`: loopback-only mDNS visibility control; accepts `{ "enabled": boolean }`.
-- `POST /api/host/shutdown`: loopback-only graceful shutdown request.
-- `POST /api/pairing/claim`: one-time code claim; returns a bearer token whose digest is persisted.
-- `POST /api/pairing/revoke`: revoke the calling paired-device token.
-- `GET /api/transfers`: authenticated list of available transfers and their metadata.
-- `POST /api/transfers`: authenticated streaming upload with size and SHA-256 validation.
-- `GET /api/transfers/:id`: authenticated streaming download.
-- `/api/events`: authenticated WebSocket events; use `wss://` when TLS is enabled. The client must offer the `airling` and `bearer.<token>` WebSocket subprotocols; never put the bearer token in the URL.
+- `x-airling-file-name`
+- `x-airling-file-size`
+- `x-airling-sha256`
 
-The server emits `connection.ready` after a successful handshake and `transfer.created` after a file has been stored and verified. Both events include `protocolVersion` and `occurredAt`; transfer events also include transfer metadata.
+The server streams request and response bodies instead of buffering complete files. The default maximum accepted file size is 2 GiB. The server verifies the declared size and SHA-256 before announcing a transfer as available.
 
-Upload requests include `x-airling-file-name`, `x-airling-file-size`, and `x-airling-sha256` headers.
+## mDNS discovery
 
-## Discovery
+When enabled on a non-loopback interface, the server advertises `_airling._tcp.local`. The advertisement includes protocol version, transport scheme and API paths. The Windows desktop app can toggle visibility through the loopback-only host-control endpoint without restarting the server.
 
-The server advertises `_airling._tcp.local` on non-loopback bindings when discovery is enabled. The desktop app can toggle this advertisement through the loopback-only host-control endpoint without restarting the service. TXT metadata includes protocol version, transport scheme, and API paths. Discovery is not authentication; clients must still validate the server's TLS certificate and pair.
+mDNS is a discovery mechanism only. TXT records and service names are not trusted as proof of identity. Clients must validate the scanned/pinned TLS certificate and complete pairing before using authenticated endpoints.
 
-## Limitations
+## Storage
 
-- LAN hosts automatically provision and persist a self-signed certificate and private key. A user-facing certificate renewal and rotation workflow is not implemented yet.
-- The Windows pairing flow accepts the host's public PEM certificate as an explicit trust anchor; the certificate must be transferred through a trusted out-of-band channel.
-- The Windows authenticated WebSocket client compiles in CI, but its handshake and reconnect behavior still require validation against a live host. Android native discovery remains pending.
-- Token revocation is available through the API, but a user-facing paired-device management/revocation screen is not implemented yet.
-- No storage quota or transfer expiry policy.
+The storage directory contains transfer files and server-managed metadata, including:
 
-Run server tests with `pnpm --filter @airling/server test`.
+- Transfer metadata in `transfers.json`.
+- SHA-256 digests for paired bearer tokens in `sessions.json`.
+- TLS certificate and private key in `tls/` when automatic provisioning is enabled.
+- Transfer payloads in the transfer storage area.
+
+The Windows desktop app places this directory under its persistent Tauri application data directory. The embedded service log is maintained by the Windows host as `server.log` in that application data directory. Do not delete the storage directory while the app is running. Removing it deletes local transfer data and server-side pairing records and causes TLS material to be provisioned again.
+
+## Development and tests
+
+Run the server test suite:
+
+```sh
+pnpm --filter @airling/server test
+```
+
+The tests cover server-side behavior such as transfer validation, persistent paired-token authorization across server restarts, and token revocation. GitHub Actions also runs the server tests as part of repository CI.
+
+## Current limitations
+
+- Self-signed certificate renewal and rotation do not yet have a dedicated user-facing workflow.
+- Token revocation is available through the API, but a user-facing paired-device management screen is not implemented.
+- Storage quotas and transfer expiry/cleanup policies are not implemented.
+- Android live event delivery requires the transfer screen/activity to be active; background delivery after the app is fully stopped is a future milestone.
+- LAN behavior still needs broad real-device validation across Windows firewall profiles, Wi-Fi access points, sleep/resume and multiple devices.
