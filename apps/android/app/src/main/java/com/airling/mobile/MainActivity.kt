@@ -570,7 +570,7 @@ class MainActivity : AppCompatActivity() {
         val queuedServices = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val pendingServices = java.util.ArrayDeque<NsdServiceInfo>()
         var resolutionInProgress = false
-        lateinit var resolveNext: () -> Unit
+        var resolveNext: (() -> Unit)? = null
         resolveNext = {
             if (!resolutionInProgress && pendingServices.isNotEmpty()) {
                 val candidate = pendingServices.removeFirst()
@@ -581,7 +581,7 @@ class MainActivity : AppCompatActivity() {
                     nsdManager.resolveService(candidate, object : NsdManager.ResolveListener {
                         override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                             resolutionInProgress = false
-                            resolveNext()
+                            resolveNext?.invoke()
                         }
                         override fun onServiceResolved(resolved: NsdServiceInfo) {
                             try {
@@ -610,13 +610,13 @@ class MainActivity : AppCompatActivity() {
                                 }
                             } finally {
                                 resolutionInProgress = false
-                                resolveNext()
+                                resolveNext?.invoke()
                             }
                         }
                     })
                 } catch (_: Exception) {
                     resolutionInProgress = false
-                    resolveNext()
+                    resolveNext?.invoke()
                 }
             }
         }
@@ -629,7 +629,7 @@ class MainActivity : AppCompatActivity() {
                 val serviceKey = serviceInfo.serviceName.lowercase()
                 if (!queuedServices.add(serviceKey)) return
                 pendingServices.addLast(serviceInfo)
-                resolveNext()
+                resolveNext?.invoke()
             }            override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
