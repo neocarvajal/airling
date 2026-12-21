@@ -1028,13 +1028,13 @@ class MainActivity : AppCompatActivity() {
                         setDataAndType(contentUri, mimeType)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    if (intent.resolveActivity(packageManager) == null) {
-                        transferStatus.text = "No app can open this file type. Use Save to this phone to choose another app or location."
-                        showIncomingFileBounce(transfer.fileName, "Ready to save")
-                    } else {
+                    try {
                         startActivity(intent)
                         transferStatus.text = "Opened ${transfer.fileName}. A private preview copy is kept temporarily by Airling."
                         showIncomingFileBounce(transfer.fileName, "Ready to view ✓")
+                    } catch (_: ActivityNotFoundException) {
+                        transferStatus.text = "No app can open this file type. Use Save to this phone to choose another app or location."
+                        showIncomingFileBounce(transfer.fileName, "Ready to save")
                     }
                 }
             } catch (error: Exception) {
