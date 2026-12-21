@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="22dp" android:background="#101820">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="airling" android:textColor="#A8F0D0" android:textSize="18sp" android:textStyle="bold" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="28dp" android:text="Connect nearby."
+        android:textColor="#EDF5F0" android:textSize="28sp" android:textStyle="bold" />
+    <TextView android:id="@+id/statusText" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:layout_marginBottom="18dp"
+        android:text="Scan the pairing QR displayed by your Airling host."
+        android:textColor="#91A39A" android:textSize="14sp" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:background="#17231F">
+        <androidx.camera.view.PreviewView android:id="@+id/cameraPreview"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            app:scaleType="fitCenter" />
+        <View android:layout_width="230dp" android:layout_height="230dp"
+            android:layout_gravity="center" android:background="@drawable/scan_frame" />
+    </FrameLayout>
+    <TextView android:id="@+id/securityText" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="16dp"
+        android:text="Airling verifies the QR certificate fingerprint and TLS identity before pairing."
+        android:textColor="#82968C" android:textSize="12sp" />
+    <Button android:id="@+id/scanButton" android:layout_width="match_parent"
+        android:layout_height="54dp" android:layout_marginTop="16dp"
+        android:backgroundTint="#A8F0D0" android:text="Start QR scanner"
+        android:textAllCaps="false" android:textColor="#101820" android:textStyle="bold" />
+</LinearLayout>

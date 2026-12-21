@@ -1,0 +1,24 @@
+# Android Client
+
+The Android client is a native Kotlin application. The first milestone implements secure QR pairing with the Windows host.
+
+## Pairing flow
+
+1. Scan the pairing QR displayed by the Windows host.
+2. Validate the payload type, protocol version, expiry, certificate encoding, and SHA-256 fingerprint.
+3. Discover the matching Airling service through Android Network Service Discovery.
+4. Validate the service TXT metadata, service name, and port against the scanned payload.
+5. Claim the one-time code over HTTPS using the scanned certificate as an explicit trust anchor.
+6. Keep the returned bearer token in memory only.
+
+The OkHttp default hostname verifier remains enabled. The custom trust manager pins the exact certificate and checks its validity period; TLS hostname verification separately checks the certificate SAN against the discovered IPv4 address. mDNS is discovery only and is never treated as authentication.
+
+The QR contains only public pairing material and a short-lived code. It never contains the host private key.
+
+## Development
+
+Open this directory in Android Studio or build it with Gradle 8.11.1 and JDK 17:
+
+    gradle --no-daemon assembleDebug
+
+The initial Android milestone covers QR scanning, mDNS discovery, certificate pinning, and the pairing claim. Authenticated transfer listing, streaming uploads/downloads, and WebSocket events are subsequent milestones.

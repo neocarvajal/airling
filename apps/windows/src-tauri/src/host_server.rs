@@ -12,7 +12,6 @@ use std::{
 };
 use qrcodegen::{QrCode, QrCodeEcc};
 use tauri::{AppHandle, Emitter, Manager, State};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct EmbeddedServerState {
     child: Mutex<Option<Child>>,
@@ -91,6 +90,7 @@ fn pairing_qr_svg(payload: &str) -> Result<String, String> {
 struct PairingStartResponse {
     code: String,
     expires_in_seconds: u64,
+    expires_at_unix_ms: u64,
 }
 
 #[tauri::command]
@@ -119,6 +119,7 @@ pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, Stri
         || !pairing.code.bytes().all(|byte| byte.is_ascii_digit())
         || pairing.expires_in_seconds == 0
         || pairing.expires_in_seconds > 120
+        || pairing.expires_at_unix_ms == 0
     {
         return Err("The local Airling server returned invalid pairing-code details.".into());
     }
@@ -137,11 +138,7 @@ pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, Stri
         .collect::<Vec<_>>()
         .join(":");
 
-    let expires_at_unix_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|_| "The system clock is not valid for secure pairing.".to_string())?
-        .as_millis()
-        .saturating_add(u128::from(pairing.expires_in_seconds) * 1_000);
+    let expires_at_unix_ms = u128::from(pairing.expires_at_unix_ms);
 
     let qr_payload = PairingQrPayload {
         kind: "airling.pairing",

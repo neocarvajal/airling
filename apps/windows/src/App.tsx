@@ -484,10 +484,12 @@ export default function App() {
             <div className="host-pairing-intro">
               <div>
                 <strong>Pair a new device</strong>
-                <small>Generate a temporary code to connect another Airling device securely.</small>
+                <small>{hostServerStatus.discoverable
+                  ? "Generate a temporary QR to connect another Airling device securely."
+                  : "Enable local network visibility before creating a pairing QR."}</small>
               </div>
-              <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || updatingHostSettings}>
-                {creatingHostPairing ? "Generating…" : hostPairingInfo ? "New code" : "Generate code"}
+              <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || updatingHostSettings || !hostServerStatus.discoverable}>
+                {creatingHostPairing ? "Generating…" : !hostServerStatus.discoverable ? "Enable visibility to pair" : hostPairingInfo ? "New QR" : "Generate QR"}
               </button>
             </div>
             {hostPairingInfo && (

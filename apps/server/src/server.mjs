@@ -206,10 +206,13 @@ function isLoopbackAddress(address = "") {
 
 function startPairing(response) {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  pairingCodes.set(createHash("sha256").update(code).digest("hex"), Date.now() + pairingCodeTtlMs);
+  const expiresAtUnixMs = Date.now() + pairingCodeTtlMs;
+  pairingCodes.clear();
+  pairingCodes.set(createHash("sha256").update(code).digest("hex"), expiresAtUnixMs);
   sendJson(response, 201, {
     code,
-    expiresInSeconds: pairingCodeTtlMs / 1000
+    expiresInSeconds: pairingCodeTtlMs / 1000,
+    expiresAtUnixMs
   });
 }
 

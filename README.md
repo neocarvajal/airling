@@ -126,7 +126,7 @@ For a custom certificate, configure both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY
 ## Validation and known limitations
 
 - The server test suite, Windows frontend build, and native Windows Rust tests passed in [GitHub Actions run #16](https://github.com/neocarvajal/airling/actions/runs/50696400869). This validates the automated checks, not a live Windows-to-host or Windows-to-Android transfer.
-- The Windows host runtime, in-app sharing/discovery switches, live service indicators, and local secure QR generation are implemented. Android QR scanning and the full mobile pairing flow remain in progress.
+- The Windows host runtime, in-app sharing/discovery switches, live service indicators, and local secure QR generation are implemented. The Android client now scans the QR, discovers the matching mDNS service, pins the scanned certificate, and claims the pairing code. Authenticated transfers and live events on Android remain in progress.
 - Live Windows-to-host transfer validation is not yet complete.
 - Android discovery, pairing, and transfer support are not implemented yet.
 - Gesture recognition, synchronized animations, and haptic feedback are planned.

@@ -171,3 +171,35 @@ test("the host can request a graceful local server shutdown", async (t) => {
   clearTimeout(timeout);
   assert.notEqual(running.child.exitCode, null);
 });
+
+
+test("a new pairing code invalidates the previous code", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-pairing-rotation-"));
+  const port = 47000 + Math.floor(Math.random() * 1000);
+  const running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const firstResponse = await fetch(`${running.baseUrl}/api/pairing/start`, { method: "POST" });
+  const first = await firstResponse.json();
+  assert.equal(firstResponse.status, 201);
+  assert.equal(typeof first.expiresAtUnixMs, "number");
+  assert.ok(first.expiresAtUnixMs > Date.now());
+
+  const secondResponse = await fetch(`${running.baseUrl}/api/pairing/start`, { method: "POST" });
+  const second = await secondResponse.json();
+  assert.equal(secondResponse.status, 201);
+
+  const claim = async (code) => fetch(`${running.baseUrl}/api/pairing/claim`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code })
+  });
+  assert.equal((await claim(first.code)).status, 401);
+  assert.equal((await claim(second.code)).status, 200);
+});
