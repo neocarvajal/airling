@@ -594,7 +594,7 @@ class MainActivity : AppCompatActivity() {
         try {
             nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         } catch (error: Exception) {
-            discoveryListener = null
+            stopServiceDiscovery()
             scanBusy.set(false)
             showStatus("Could not search for nearby Airling devices: ${error.message}")
         }
