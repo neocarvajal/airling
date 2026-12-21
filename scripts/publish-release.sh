@@ -72,7 +72,7 @@ for (const path of jsonPaths) {
   if (data.version !== expected) throw new Error(`${path} has version ${data.version}; expected ${expected}`);
 }
 const gradle = fs.readFileSync("apps/android/app/build.gradle.kts", "utf8");
-const androidVersion = gradle.match(/versionName\\s*=\\s*"([^"]+)"/)?.[1];
+const androidVersion = gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1];
 if (androidVersion !== expected) {
   throw new Error(`Android versionName is ${androidVersion ?? "missing"}; expected ${expected}`);
 }
