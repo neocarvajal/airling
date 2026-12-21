@@ -10,12 +10,12 @@ if ([string]::IsNullOrWhiteSpace($thumbprint)) {
     exit 0
 }
 
-$certificate = Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My -ErrorAction SilentlyContinue |
+$certificate = Get-ChildItem Cert:\CurrentUser\My -ErrorAction SilentlyContinue |
     Where-Object { $_.Thumbprint -eq $thumbprint } |
     Select-Object -First 1
 
 if (-not $certificate) {
-    throw "Signing certificate $thumbprint was not found in the Windows certificate store (CurrentUser\My or LocalMachine\My)."
+    throw "Signing certificate $thumbprint was not found in the Windows certificate store CurrentUser\My."
 }
 if (-not $certificate.HasPrivateKey) {
     throw "Signing certificate $thumbprint does not have an accessible private key."
