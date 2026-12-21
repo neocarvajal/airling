@@ -38,19 +38,37 @@
                 android:textSize="16sp" android:textStyle="bold" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="4dp" android:layout_marginBottom="10dp"
-                android:text="Enter the 6-digit backup code and paste the public certificate from Windows → Manual pairing and certificate details."
+                android:text="Enter the 6-digit backup code shown on Windows. Airling will verify a matching security number before connecting."
                 android:textColor="#91A39A" android:textSize="12sp" />
             <EditText android:id="@+id/manualPairingCode" android:layout_width="match_parent"
                 android:layout_height="52dp" android:hint="6-digit pairing code"
                 android:inputType="number" android:maxLength="6" android:singleLine="true"
                 android:textColor="#EDF5F0" android:textColorHint="#82968C"
                 android:backgroundTint="#80D5AC" />
-            <EditText android:id="@+id/manualCertificate" android:layout_width="match_parent"
-                android:layout_height="112dp" android:layout_marginTop="8dp"
-                android:gravity="top|start" android:hint="Paste public TLS certificate (-----BEGIN CERTIFICATE----- …)"
-                android:inputType="textMultiLine|textNoSuggestions" android:minLines="3"
-                android:textColor="#EDF5F0" android:textColorHint="#82968C"
-                android:backgroundTint="#80D5AC" />
+            <LinearLayout android:id="@+id/manualVerificationPanel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical"
+                android:visibility="gone" android:layout_marginTop="12dp" android:padding="12dp"
+                android:background="#101820">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Security check" android:textColor="#EDF5F0"
+                    android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Make sure this number matches the one shown in Airling on Windows."
+                    android:textColor="#91A39A" android:textSize="12sp" />
+                <TextView android:id="@+id/manualVerificationCode" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                    android:text="000000" android:textColor="#A8F0D0" android:textSize="28sp"
+                    android:fontFamily="monospace" android:textStyle="bold" android:letterSpacing="0.18" />
+                <Button android:id="@+id/confirmManualPairButton" android:layout_width="match_parent"
+                    android:layout_height="48dp" android:layout_marginTop="8dp"
+                    android:backgroundTint="#A8F0D0" android:text="Numbers match — connect"
+                    android:textAllCaps="false" android:textColor="#101820" />
+                <Button android:id="@+id/cancelManualPairButton" android:layout_width="match_parent"
+                    android:layout_height="44dp" android:text="Cancel"
+                    android:textAllCaps="false" android:textColor="#EDF5F0"
+                    android:backgroundTint="#294239" />
+            </LinearLayout>
             <Button android:id="@+id/manualPairButton" android:layout_width="match_parent"
                 android:layout_height="50dp" android:layout_marginTop="8dp"
                 android:backgroundTint="#294239" android:text="Pair with code"
