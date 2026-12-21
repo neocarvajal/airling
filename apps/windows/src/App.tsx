@@ -22,7 +22,7 @@ let eventConnectionSequence = 0;
 let hostEventConnectionSequence = 0;
 
 interface ServerEvent {
-  type: "connection.ready" | "transfer.created";
+  type: "connection.ready" | "transfer.created" | "pairing.completed";
   protocolVersion: string;
   occurredAt: string;
   transfer?: TransferMetadata;
@@ -72,6 +72,33 @@ interface HostServerStatus {
   discoverable: boolean;
 }
 
+
+function playPairingSuccessSound() {
+  try {
+    const audio = new window.AudioContext();
+    const now = audio.currentTime;
+    const notes = [
+      { frequency: 660, start: 0 },
+      { frequency: 880, start: 0.13 },
+    ];
+    for (const note of notes) {
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(note.frequency, now + note.start);
+      gain.gain.setValueAtTime(0.0001, now + note.start);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + note.start + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + 0.19);
+      oscillator.connect(gain);
+      gain.connect(audio.destination);
+      oscillator.start(now + note.start);
+      oscillator.stop(now + note.start + 0.2);
+    }
+    window.setTimeout(() => { void audio.close().catch(() => {}); }, 500);
+  } catch {
+    // Audio is a non-blocking enhancement; pairing must succeed without it.
+  }
+}
 
 function mergeTransferLists(
   current: TransferMetadata[],
@@ -135,6 +162,7 @@ export default function App() {
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
   const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", enabled: true, discoverable: true });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
+  const [hostPairingClosing, setHostPairingClosing] = useState(false);
   const [hostIncomingTransfer, setHostIncomingTransfer] = useState<TransferMetadata | null>(null);
   const [hostTransfers, setHostTransfers] = useState<TransferMetadata[]>([]);
   const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
@@ -269,7 +297,18 @@ export default function App() {
     let unlisten: UnlistenFn | undefined;
     const connectionId = `host-${++hostEventConnectionSequence}`;
     void listen<ServerEvent>("airling-host-transfer", ({ payload }) => {
-      if (payload.protocolVersion !== "1" || payload.type !== "transfer.created" || !payload.transfer) return;
+      if (payload.protocolVersion !== "1") return;
+      if (payload.type === "pairing.completed") {
+        setHostPairingClosing(true);
+        setNotice("Device paired successfully. The QR code has been closed.");
+        playPairingSuccessSound();
+        window.setTimeout(() => {
+          setHostPairingInfo(null);
+          setHostPairingClosing(false);
+        }, 650);
+        return;
+      }
+      if (payload.type !== "transfer.created" || !payload.transfer) return;
       setHostIncomingTransfer(payload.transfer);
       void refreshHostTransfers();
       void recordActivity("received_on_pc", payload.transfer.fileName, payload.transfer.size, payload.transfer.id);
@@ -408,6 +447,7 @@ export default function App() {
     setNotice("");
     try {
       const info = await invoke<HostPairingInfo>("create_host_pairing");
+      setHostPairingClosing(false);
       setHostPairingInfo(info);
       setNotice("A new one-time pairing code is ready. It expires in two minutes.");
     } catch (cause) {
@@ -928,13 +968,11 @@ export default function App() {
             {scanning ? "Searching…" : "Find other PCs"}
           </Button>
         </div>
-        {(error || notice) && (
-          <div className="hero-feedback" aria-live="polite">
-            {error && <p className="error" role="alert">{error}</p>}
-            {!error && notice && <p className="notice" role="status">{notice}</p>}
-          </div>
-        )}
       </section>
+      <div className="app-feedback-slot" aria-live="polite">
+        {error && <p className="error" role="alert">{error}</p>}
+        {!error && notice && <p className="notice" role="status">{notice}</p>}
+      </div>
 
       <section className="host-control-card">
         <div className="host-control-heading">
@@ -1095,7 +1133,7 @@ export default function App() {
               </button>
             </div>
             {hostPairingInfo && (
-              <div className="host-pairing-details">
+              <div className={"host-pairing-details" + (hostPairingClosing ? " is-closing" : "")}>
                 <div className="host-qr-layout">
                   <div className="host-qr-frame">
                     <img
