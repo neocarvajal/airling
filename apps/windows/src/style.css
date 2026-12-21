@@ -1567,6 +1567,9 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
   color: white;
   background: linear-gradient(150deg, color-mix(in srgb, var(--file-accent) 48%, #263550), #111b30 78%);
   box-shadow: 0 20px 48px #0007, 0 0 42px var(--file-accent-glow);
+  transform-origin: 50% 50%;
+  transition: transform 70ms linear, box-shadow 100ms ease;
+  will-change: transform;
 }
 .air-grab-file-visual::before {
   content: "";
