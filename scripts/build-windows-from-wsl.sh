@@ -136,7 +136,7 @@ fi
 old_installers=()
 for installer in "${all_installers[@]}"; do
   base="$(basename "$installer")"
-  if [[ "$base" =~ ^Airling_([0-9]+\\.[0-9]+\\.[0-9]+)(_|.).+\\.(exe|msi)$ ]]; then
+  if [[ "$base" =~ ^Airling_([0-9]+\.[0-9]+\.[0-9]+)(_|\.).+\.(exe|msi)$ ]]; then
     version="${BASH_REMATCH[1]}"
     if [[ "$version" != "$NEXT_VERSION" ]]; then
       old_installers+=("$installer")
@@ -146,7 +146,7 @@ done
 
 if (( ${#old_installers[@]} > 0 )); then
   echo "=== REMOVING OLDER WINDOWS INSTALLERS ==="
-  printf 'Removing: %s\\n' "${old_installers[@]##*/}"
+  printf 'Removing: %s\n' "${old_installers[@]##*/}"
   rm -- "${old_installers[@]}"
 fi
 
