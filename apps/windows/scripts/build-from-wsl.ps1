@@ -32,10 +32,17 @@ Write-Host "Using pnpm: $($pnpmCommand.Source)"
 Push-Location $RepositoryRoot
 try {
     Write-Host ""
-    Write-Host "=== BUILDING WINDOWS INSTALLERS (USING EXISTING DEPENDENCIES) ==="
-    & $pnpmCommand.Source --filter @airling/windows build:installer
+    Write-Host "=== PREPARING BUNDLED WINDOWS RUNTIME ==="
+    & $pnpmCommand.Source --filter @airling/windows prepare:runtime
     if ($LASTEXITCODE -ne 0) {
-        throw "Windows installer build failed with exit code $LASTEXITCODE."
+        throw "Windows runtime preparation failed with exit code $LASTEXITCODE."
+    }
+
+    Write-Host ""
+    Write-Host "=== BUILDING WINDOWS INSTALLERS WITH TAURI ==="
+    & $pnpmCommand.Source --filter @airling/windows exec tauri build
+    if ($LASTEXITCODE -ne 0) {
+        throw "Tauri Windows build failed with exit code $LASTEXITCODE."
     }
 
     $bundleRoot = Join-Path $RepositoryRoot "apps\windows\src-tauri\target\release\bundle"
