@@ -163,7 +163,7 @@ async function loadSessions() {
     const records = JSON.parse(await readFile(sessionsPath, "utf8"));
     if (!Array.isArray(records)) throw new Error("Invalid session registry.");
     for (const digest of records) {
-      if (typeof digest === "string" && /^[a-f\\d]{64}$/iu.test(digest)) sessions.add(digest);
+      if (typeof digest === "string" && /^[a-f0-9]{64}$/iu.test(digest)) sessions.add(digest);
     }
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
