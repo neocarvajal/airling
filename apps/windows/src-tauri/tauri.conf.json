@@ -50,7 +50,8 @@
         "uninstallerIcon": "icons/icon.ico",
         "startMenuFolder": "Airling",
         "compression": "lzma"
-      }
+      },
+      "signCommand": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ../../../scripts/sign-windows.ps1 %1"
     }
   }
 }
