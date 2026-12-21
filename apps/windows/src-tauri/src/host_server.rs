@@ -14,7 +14,15 @@ use tauri::{AppHandle, Emitter, Manager, State};
 pub struct EmbeddedServerState {
     child: Mutex<Option<Child>>,
     last_error: Mutex<Option<String>>,
+    sharing_enabled: Mutex<bool>,
     discoverable: Mutex<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HostPreferences {
+    sharing_enabled: bool,
+    discoverable: bool,
 }
 
 impl Default for EmbeddedServerState {
@@ -22,6 +30,7 @@ impl Default for EmbeddedServerState {
         Self {
             child: Mutex::new(None),
             last_error: Mutex::new(None),
+            sharing_enabled: Mutex::new(true),
             discoverable: Mutex::new(true),
         }
     }
@@ -100,7 +109,45 @@ pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, Stri
 pub struct EmbeddedServerStatus {
     pub status: String,
     pub message: Option<String>,
+    pub enabled: bool,
     pub discoverable: bool,
+}
+
+
+fn preferences_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let directory = app.path().app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    Ok(directory.join("host-settings.json"))
+}
+
+fn persist_host_preferences(app: &AppHandle, sharing_enabled: bool, discoverable: bool) -> Result<(), String> {
+    let path = preferences_path(app)?;
+    let directory = path.parent().ok_or_else(|| "Could not locate the host settings directory.".to_string())?;
+    fs::create_dir_all(directory).map_err(|error| format!("Could not create host settings directory: {error}"))?;
+    let temporary_path = path.with_extension("json.tmp");
+    let content = serde_json::to_vec_pretty(&HostPreferences { sharing_enabled, discoverable })
+        .map_err(|error| format!("Could not serialize host settings: {error}"))?;
+    fs::write(&temporary_path, content).map_err(|error| format!("Could not write host settings: {error}"))?;
+    fs::rename(&temporary_path, &path).map_err(|error| format!("Could not save host settings: {error}"))
+}
+
+pub fn load_host_preferences(app: &AppHandle) -> Result<(), String> {
+    let path = preferences_path(app)?;
+    let preferences = match fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice::<HostPreferences>(&bytes).unwrap_or(HostPreferences {
+            sharing_enabled: true,
+            discoverable: true,
+        }),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => HostPreferences {
+            sharing_enabled: true,
+            discoverable: true,
+        },
+        Err(error) => return Err(format!("Could not read Airling host settings: {error}")),
+    };
+    let state = app.state::<EmbeddedServerState>();
+    *state.sharing_enabled.lock().map_err(|_| "Could not access host settings.".to_string())? = preferences.sharing_enabled;
+    *state.discoverable.lock().map_err(|_| "Could not access host settings.".to_string())? = preferences.discoverable;
+    Ok(())
 }
 
 fn runtime_directory(app: &AppHandle) -> Result<PathBuf, String> {
@@ -124,6 +171,7 @@ fn emit_status(app: &AppHandle, status: &str, message: Option<String>) {
         EmbeddedServerStatus {
             status: status.to_string(),
             message,
+            enabled: app.state::<EmbeddedServerState>().sharing_enabled.lock().map(|value| *value).unwrap_or(false),
             discoverable: app.state::<EmbeddedServerState>().discoverable.lock().map(|value| *value).unwrap_or(false),
         },
     );
@@ -131,6 +179,10 @@ fn emit_status(app: &AppHandle, status: &str, message: Option<String>) {
 
 pub fn start_embedded_server(app: &AppHandle) -> Result<(), String> {
     let state = app.state::<EmbeddedServerState>();
+    if !state.sharing_enabled.lock().map(|value| *value).unwrap_or(false) {
+        emit_status(app, "stopped", None);
+        return Ok(());
+    }
     let mut child_slot = state
         .child
         .lock()
@@ -307,6 +359,7 @@ pub fn get_host_server_status(
     EmbeddedServerStatus {
         status: status.to_string(),
         message,
+        enabled: state.sharing_enabled.lock().map(|value| *value).unwrap_or(false),
         discoverable: state.discoverable.lock().map(|value| *value).unwrap_or(false),
     }
 }
@@ -357,10 +410,14 @@ async fn stop_embedded_server_gracefully(app: &AppHandle) -> Result<(), String> 
 
 #[tauri::command]
 pub async fn set_host_server_enabled(app: AppHandle, enabled: bool) -> Result<EmbeddedServerStatus, String> {
+    let state = app.state::<EmbeddedServerState>();
+    let discoverable = state.discoverable.lock().map_err(|_| "Could not access host settings.".to_string()).map(|value| *value)?;
+    persist_host_preferences(&app, enabled, discoverable)?;
+    *state.sharing_enabled.lock().map_err(|_| "Could not access host settings.".to_string())? = enabled;
+
     if enabled {
         start_embedded_server(&app)?;
     } else {
-        let state = app.state::<EmbeddedServerState>();
         let is_running = state.child.lock().map_err(|_| "Could not access the embedded server state.".to_string())?
             .as_mut().map(|child| child.try_wait().map(|status| status.is_none()).unwrap_or(false))
             .unwrap_or(false);
@@ -389,6 +446,8 @@ pub async fn set_host_discoverable(app: AppHandle, enabled: bool) -> Result<Embe
             return Err(format!("Could not update local network visibility (HTTP {}).", response.status()));
         }
     }
+    let sharing_enabled = state.sharing_enabled.lock().map_err(|_| "Could not access the host settings.".to_string()).map(|value| *value)?;
+    persist_host_preferences(&app, sharing_enabled, enabled)?;
     *state.discoverable.lock().map_err(|_| "Could not access the host settings.".to_string())? = enabled;
     let status = get_host_server_status(state);
     emit_status(&app, &status.status, status.message.clone());
