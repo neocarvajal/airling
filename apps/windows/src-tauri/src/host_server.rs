@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, OpenOptions},
+    io::Write,
     path::PathBuf,
     process::{Child, Command, Stdio},
     net::TcpStream,
@@ -124,11 +125,16 @@ fn persist_host_preferences(app: &AppHandle, sharing_enabled: bool, discoverable
     let path = preferences_path(app)?;
     let directory = path.parent().ok_or_else(|| "Could not locate the host settings directory.".to_string())?;
     fs::create_dir_all(directory).map_err(|error| format!("Could not create host settings directory: {error}"))?;
-    let temporary_path = path.with_extension("json.tmp");
     let content = serde_json::to_vec_pretty(&HostPreferences { sharing_enabled, discoverable })
         .map_err(|error| format!("Could not serialize host settings: {error}"))?;
-    fs::write(&temporary_path, content).map_err(|error| format!("Could not write host settings: {error}"))?;
-    fs::rename(&temporary_path, &path).map_err(|error| format!("Could not save host settings: {error}"))
+    let mut file = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .open(&path)
+        .map_err(|error| format!("Could not open host settings: {error}"))?;
+    file.write_all(&content).map_err(|error| format!("Could not write host settings: {error}"))?;
+    file.sync_all().map_err(|error| format!("Could not save host settings: {error}"))
 }
 
 pub fn load_host_preferences(app: &AppHandle) -> Result<(), String> {
