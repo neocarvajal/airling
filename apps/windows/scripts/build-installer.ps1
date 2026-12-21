@@ -2,7 +2,8 @@ $ErrorActionPreference = "Stop"
 
 $windowsRoot = Split-Path -Parent $PSScriptRoot
 $vcvarsRelativePath = "VC\Auxiliary\Build\vcvars64.bat"
-$vswherePath = Join-Path $env:ProgramFiles(x86) "Microsoft Visual Studio\Installer\vswhere.exe"
+$programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
+$vswherePath = Join-Path $programFilesX86 "Microsoft Visual Studio\Installer\vswhere.exe"
 
 Push-Location $windowsRoot
 try {
@@ -28,7 +29,7 @@ try {
     }
 
     if (-not $vcvarsPath) {
-        $fallback = Join-Path $env:ProgramFiles(x86) "Microsoft Visual Studio\2022\BuildTools\$vcvarsRelativePath"
+        $fallback = Join-Path $programFilesX86 "Microsoft Visual Studio\2022\BuildTools\$vcvarsRelativePath"
         if (Test-Path $fallback) {
             $vcvarsPath = $fallback
         }
