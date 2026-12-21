@@ -184,7 +184,7 @@ async function loadTransfers() {
   // A forced shutdown can leave an incomplete upload behind. Only remove
   // UUID-named staging files; committed transfer blobs are never touched.
   for (const entry of await readdir(storageDirectory, { withFileTypes: true })) {
-    if (entry.isFile() && /^[0-9a-f-]{36}\\.part$/iu.test(entry.name)) {
+    if (entry.isFile() && /^[0-9a-f-]{36}\.part$/iu.test(entry.name)) {
       await rm(join(storageDirectory, entry.name), { force: true });
     }
   }
