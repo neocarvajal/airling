@@ -38,6 +38,7 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.net.Inet4Address
 import java.security.MessageDigest
+import java.security.cert.CertificateFactory
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
@@ -144,7 +145,39 @@ class MainActivity : AppCompatActivity() {
             showStatus("Point the camera at the QR displayed by your Airling host.")
             ensureCameraPermission()
         }
-        ensureCameraPermission()
+        restorePairedSession()
+    }
+
+    private fun restorePairedSession() {
+        networkExecutor.execute {
+            try {
+                val stored = SecureSessionStore.load(this)
+                if (stored == null) {
+                    runOnUiThread { ensureCameraPermission() }
+                    return@execute
+                }
+                val certificate = CertificateFactory.getInstance("X.509")
+                    .generateCertificate(ByteArrayInputStream(stored.certificateDer)) as X509Certificate
+                certificate.checkValidity()
+                transferClient = TransferClient(stored.host, stored.port, certificate, stored.token)
+                sessionToken = stored.token
+                runOnUiThread {
+                    showStatus("Reconnected securely to ${stored.serviceName}. No QR scan is needed.")
+                    scanButton.text = "Pair another device"
+                    scannerContainer.visibility = View.GONE
+                    transferPanel.visibility = View.VISIBLE
+                    scanBusy.set(true)
+                    refreshTransfers()
+                    if (receivingEnabled) startEventStream()
+                }
+            } catch (_: Exception) {
+                SecureSessionStore.clear(this)
+                runOnUiThread {
+                    showStatus("The saved session could not be restored. Pair this device again.")
+                    ensureCameraPermission()
+                }
+            }
+        }
     }
 
     private fun ensureCameraPermission() {
@@ -312,11 +345,14 @@ class MainActivity : AppCompatActivity() {
                     require(responseJson.optString("tokenType") == "Bearer" && token.isNotBlank()) {
                         "The host returned an invalid session token."
                     }
+                    SecureSessionStore.save(this@MainActivity, StoredAirlingSession(
+                        host, payload.port, payload.serviceName, payload.certificate.encoded, token
+                    ))
                     sessionToken = token
                     transferClient = TransferClient(host, payload.port, payload.certificate, token)
                 }
                 runOnUiThread {
-                    showStatus("Securely paired with ${payload.serviceName}. Your session token stays in memory.")
+                    showStatus("Securely paired with ${payload.serviceName}. This device will reconnect without another QR scan.")
                     scanButton.text = "Pair another device"
                     scannerContainer.visibility = View.GONE
                     transferPanel.visibility = View.VISIBLE
