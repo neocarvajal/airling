@@ -1291,6 +1291,7 @@ class MainActivity : AppCompatActivity() {
         transferStatus.text = "Downloading ${transfer.fileName} for preview…"
         networkExecutor.execute {
             val temporary = java.io.File(cacheDir, "airling-${transfer.id}.part")
+            var previewFile: java.io.File? = null
             try {
                 val progressSample = TransferRateSample()
                 client.download(transfer, temporary) { received, total ->
@@ -1305,7 +1306,7 @@ class MainActivity : AppCompatActivity() {
                 val extension = transfer.fileName.substringAfterLast('.', "")
                     .lowercase().filter { it.isLetterOrDigit() }.take(10)
                 val previewName = if (extension.isNotEmpty()) "${transfer.id}.$extension" else transfer.id
-                val previewFile = java.io.File(previewDirectory, previewName)
+                previewFile = java.io.File(previewDirectory, previewName)
                 temporary.copyTo(previewFile, overwrite = true)
                 temporary.delete()
                 val contentUri = FileProvider.getUriForFile(
@@ -1333,6 +1334,7 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (error: Exception) {
                 temporary.delete()
+                previewFile?.delete()
                 hideTransferProgress()
                 runOnUiThread {
                     transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete preview was removed." else error.message ?: "Could not open the received file."
