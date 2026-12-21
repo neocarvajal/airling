@@ -1099,13 +1099,24 @@ class MainActivity : AppCompatActivity() {
         receiveAnimationPanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
     }
 
-    private fun recordActivity(action: String, transfer: AirlingTransfer) {
+    private fun readActivityEntries(): org.json.JSONArray {
         val preferences = getSharedPreferences("airling_activity", Context.MODE_PRIVATE)
-        val entries = try {
-            org.json.JSONArray(preferences.getString("entries", "[]") ?: "[]")
+        val raw = preferences.getString("entries", "[]") ?: "[]"
+        return try {
+            org.json.JSONArray(raw)
         } catch (_: Exception) {
+            val editor = preferences.edit().putString("entries", "[]")
+            if (!preferences.contains("entries_corrupt_backup")) {
+                editor.putString("entries_corrupt_backup", raw)
+            }
+            editor.apply()
             org.json.JSONArray()
         }
+    }
+
+    private fun recordActivity(action: String, transfer: AirlingTransfer) {
+        val preferences = getSharedPreferences("airling_activity", Context.MODE_PRIVATE)
+        val entries = readActivityEntries()
         if (action == "Received from PC") {
             for (index in 0 until entries.length()) {
                 if (entries.optJSONObject(index)?.optString("transferId") == transfer.id &&
@@ -1128,12 +1139,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showActivityHistory() {
-        val entries = try {
-            org.json.JSONArray(getSharedPreferences("airling_activity", Context.MODE_PRIVATE)
-                .getString("entries", "[]") ?: "[]")
-        } catch (_: Exception) {
-            org.json.JSONArray()
-        }
+        val entries = readActivityEntries()
         val historyItems = (0 until entries.length()).mapNotNull { index ->
             val entry = entries.optJSONObject(index) ?: return@mapNotNull null
             val name = entry.optString("fileName", "File")
