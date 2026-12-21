@@ -1,3 +1,4 @@
+mod host_server;
 use futures_util::{SinkExt, StreamExt};
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 use native_tls::{Certificate as TlsCertificate, TlsConnector as NativeTlsConnector};
@@ -689,8 +690,15 @@ fn stop_event_listener(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(WebSocketTaskState::default())
+        .manage(host_server::EmbeddedServerState::default())
+        .setup(|app| {
+            // The desktop client remains usable if the embedded host cannot start;
+            // the host status event and server log expose the failure.
+            let _ = host_server::start_embedded_server(app.handle());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             discover_airling_servers,
             claim_pairing,
@@ -698,10 +706,17 @@ pub fn run() {
             download_transfer,
             upload_transfer,
             start_event_listener,
-            stop_event_listener
+            stop_event_listener,
+            host_server::get_host_server_status
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to run Airling desktop application");
+        .build(tauri::generate_context!())
+        .expect("failed to build Airling desktop application");
+
+    app.run(|app_handle, event| {
+        if matches!(event, tauri::RunEvent::Exit) {
+            host_server::stop_embedded_server(&app_handle);
+        }
+    });
 }
 
 #[cfg(test)]
