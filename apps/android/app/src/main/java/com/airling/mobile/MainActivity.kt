@@ -103,6 +103,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var transferPanel: View
     private lateinit var transferList: LinearLayout
     private lateinit var transferStatus: TextView
+    private lateinit var receiveAnimationPanel: View
+    private lateinit var receiveAnimationIcon: TextView
+    private lateinit var receiveAnimationLabel: TextView
     private lateinit var gestureLaunchView: GestureLaunchView
     private lateinit var receiveSwitch: Switch
     private var pendingUploadUri: Uri? = null
@@ -161,6 +164,9 @@ class MainActivity : AppCompatActivity() {
         transferPanel = findViewById(R.id.transferPanel)
         transferList = findViewById(R.id.transferList)
         transferStatus = findViewById(R.id.transferStatus)
+        receiveAnimationPanel = findViewById(R.id.receiveAnimationPanel)
+        receiveAnimationIcon = findViewById(R.id.receiveAnimationIcon)
+        receiveAnimationLabel = findViewById(R.id.receiveAnimationLabel)
         receiveSwitch = findViewById(R.id.receiveSwitch)
         receivingEnabled = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
             .getBoolean("receiving_enabled", true)
@@ -921,20 +927,69 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun fileTypeIcon(fileName: String): String {
+        return when (fileName.substringAfterLast('.', "").lowercase()) {
+            "pdf" -> "📕"
+            "doc", "docx", "odt", "rtf" -> "📘"
+            "xls", "xlsx", "csv" -> "📗"
+            "ppt", "pptx" -> "📙"
+            "zip", "rar", "7z", "tar", "gz" -> "🗜️"
+            "png", "jpg", "jpeg", "gif", "webp", "svg", "heic" -> "🖼️"
+            "mp4", "mov", "mkv", "avi", "webm" -> "🎬"
+            "mp3", "wav", "flac", "m4a", "ogg" -> "🎵"
+            "js", "ts", "tsx", "jsx", "py", "rs", "java", "kt", "json", "html", "css" -> "💻"
+            else -> "📄"
+        }
+    }
+
+    private fun showIncomingFileBounce(fileName: String, message: String) {
+        receiveAnimationIcon.text = fileTypeIcon(fileName)
+        receiveAnimationLabel.text = "$fileName · $message"
+        receiveAnimationPanel.visibility = View.VISIBLE
+        receiveAnimationPanel.alpha = 1f
+        receiveAnimationIcon.animate().cancel()
+        receiveAnimationIcon.scaleX = 0.55f
+        receiveAnimationIcon.scaleY = 0.55f
+        receiveAnimationIcon.rotation = -9f
+        receiveAnimationIcon.animate()
+            .scaleX(1.16f).scaleY(1.16f).rotation(5f)
+            .setDuration(260)
+            .setInterpolator(android.view.animation.OvershootInterpolator(2.2f))
+            .withEndAction {
+                receiveAnimationIcon.animate()
+                    .scaleX(1f).scaleY(1f).rotation(0f)
+                    .setDuration(150)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.5f))
+                    .start()
+            }
+            .start()
+        receiveAnimationPanel.alpha = 0f
+        receiveAnimationPanel.translationY = 10f
+        receiveAnimationPanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
+    }
+
     private fun saveDownloadedFile(uri: Uri, transfer: AirlingTransfer) {
         val client = transferClient ?: return
+        showIncomingFileBounce(transfer.fileName, "Starting secure download…")
         transferStatus.text = "Downloading ${transfer.fileName}…"
         networkExecutor.execute {
             val temporary = java.io.File(cacheDir, "airling-${transfer.id}.part")
             try {
                 client.download(transfer, temporary) { received, total ->
-                    runOnUiThread { transferStatus.text = "Receiving ${formatBytes(received)} / ${formatBytes(total)}" }
+                    runOnUiThread {
+                        val progress = if (total > 0) (received * 100 / total).toInt() else 0
+                        receiveAnimationLabel.text = "${transfer.fileName} · $progress% received"
+                        transferStatus.text = "Receiving ${formatBytes(received)} / ${formatBytes(total)}"
+                    }
                 }
                 contentResolver.openOutputStream(uri, "w")?.use { output ->
                     temporary.inputStream().use { input -> input.copyTo(output) }
                 } ?: throw IllegalStateException("Could not write to the selected destination.")
                 temporary.delete()
-                runOnUiThread { transferStatus.text = "Saved and verified ${transfer.fileName}." }
+                runOnUiThread {
+                    showIncomingFileBounce(transfer.fileName, "Received and verified ✓")
+                    transferStatus.text = "Saved and verified ${transfer.fileName}."
+                }
             } catch (error: Exception) {
                 temporary.delete()
                 runOnUiThread { transferStatus.text = error.message ?: "Download failed." }
@@ -984,6 +1039,7 @@ class MainActivity : AppCompatActivity() {
                 mainHandler.post {
                     if (!eventsActive || uploadInProgress) return@post
                     lastArrivedTransferId = transfer.id
+                    showIncomingFileBounce(transfer.fileName, "Ready to save on this phone")
                     transferStatus.text = "Received from your PC: ${transfer.fileName}"
                     refreshTransfers()
                 }
