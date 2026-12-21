@@ -50,7 +50,7 @@ class GestureLaunchView @JvmOverloads constructor(
         paint.textAlign = Paint.Align.CENTER
         paint.textSize = 13f
         paint.alpha = 255
-        canvas.drawText(if (launched) "SENT TO YOUR PC" else "SWIPE UP TO SEND", centerX, height - 13f, paint)
+        canvas.drawText(if (launched) "SENT TO YOUR PC" else "SWIPE UP OR TAP TO SEND", centerX, height - 13f, paint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -80,12 +80,13 @@ class GestureLaunchView @JvmOverloads constructor(
                 val minimumDistance = 36f * resources.displayMetrics.density
                 val deliberateSwipe = upwardDistance >= height * .18f
                 val quickSwipe = upwardDistance >= minimumDistance && upwardVelocity >= 500f
-                if (deliberateSwipe || quickSwipe) launch()
-                else {
+                if (deliberateSwipe || quickSwipe) {
+                    launch()
+                } else {
                     dragY = 0f
                     invalidate()
+                    performClick()
                 }
-                performClick()
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
