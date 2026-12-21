@@ -73,6 +73,26 @@ struct ActivityEntry {
 #[derive(Default)]
 struct ActivityStore(Mutex<()>);
 
+fn read_activity_entries(path: &PathBuf) -> Result<Vec<ActivityEntry>, String> {
+    match fs::read_to_string(path) {
+        Ok(content) => match serde_json::from_str(&content) {
+            Ok(entries) => Ok(entries),
+            Err(_) => {
+                let timestamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_err(|_| "The system clock is invalid.".to_string())?
+                    .as_millis();
+                let backup = path.with_file_name(format!("activity.corrupt-{timestamp}.json"));
+                fs::rename(path, backup)
+                    .map_err(|_| "The damaged activity history could not be preserved.".to_string())?;
+                Ok(Vec::new())
+            }
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(_) => Err("Could not read the Airling activity history.".into()),
+    }
+}
+
 #[tauri::command]
 fn list_activity(app: AppHandle, state: State<'_, ActivityStore>) -> Result<Vec<ActivityEntry>, String> {
     let _guard = state.0.lock()
@@ -80,12 +100,7 @@ fn list_activity(app: AppHandle, state: State<'_, ActivityStore>) -> Result<Vec<
     let app_data = app.path().app_data_dir()
         .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
     let path = app_data.join("activity.json");
-    match fs::read_to_string(path) {
-        Ok(content) => serde_json::from_str(&content)
-            .map_err(|_| "The Airling activity history is invalid.".to_string()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(_) => Err("Could not read the Airling activity history.".into()),
-    }
+    read_activity_entries(&path)
 }
 
 #[tauri::command]
@@ -118,12 +133,7 @@ fn record_activity(
     fs::create_dir_all(&app_data)
         .map_err(|_| "Could not prepare the Airling activity history.".to_string())?;
     let path = app_data.join("activity.json");
-    let mut entries: Vec<ActivityEntry> = match fs::read_to_string(&path) {
-        Ok(content) => serde_json::from_str(&content)
-            .map_err(|_| "The Airling activity history is invalid.".to_string())?,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-        Err(_) => return Err("Could not read the Airling activity history.".into()),
-    };
+    let mut entries = read_activity_entries(&path)?;
     if action == "received_on_pc" && transfer_id.as_ref().is_some_and(|id| {
         entries.iter().any(|entry| entry.action == action && entry.transfer_id.as_ref() == Some(id))
     }) {
