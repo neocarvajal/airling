@@ -18,6 +18,8 @@ fi
 # Preserve all unrelated working-tree changes. Only the version fields
 # in the five metadata files below are updated by set-version.mjs.
 
+node "$ROOT_DIR/scripts/validate-version.mjs"
+
 CURRENT_VERSION="$(node -p "require('./package.json').version")"
 if [[ ! "$CURRENT_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   echo "ERROR: Current version '$CURRENT_VERSION' is not a stable MAJOR.MINOR.PATCH version."
