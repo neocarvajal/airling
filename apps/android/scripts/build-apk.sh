@@ -3,9 +3,6 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
-# A release build always gets a new patch version committed on main first.
-bash "$ROOT_DIR/scripts/bump-version-before-build.sh"
-
 ANDROID_DIR="$ROOT_DIR/apps/android"
 APK_PATH="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 GRADLE_VERSION="8.11.1"
@@ -60,6 +57,22 @@ else
     exit 1
 fi
 
+# Bump only after environment checks pass; roll back the bump if Gradle fails.
+PREVIOUS_COMMIT="$(git -C "$ROOT_DIR" rev-parse HEAD)"
+bash "$ROOT_DIR/scripts/bump-version-before-build.sh"
+RELEASE_COMMIT="$(git -C "$ROOT_DIR" rev-parse HEAD)"
+BUILD_SUCCEEDED=0
+rollback_version_on_failure() {
+    local status=$?
+    if [[ "$BUILD_SUCCEEDED" -ne 1 && "$(git -C "$ROOT_DIR" rev-parse HEAD)" == "$RELEASE_COMMIT" ]]; then
+        echo "Build failed; rolling back the unshipped version bump."
+        git -C "$ROOT_DIR" reset --hard "$PREVIOUS_COMMIT"
+    fi
+    trap - EXIT
+    exit "$status"
+}
+trap rollback_version_on_failure EXIT
+
 echo "=== AIRLING ANDROID BUILD ==="
 echo "Java: $(java -version 2>&1 | head -n 1)"
 echo "Gradle: $("$GRADLE_BIN" --version | awk '/^Gradle / { print $2; exit }')"
@@ -77,3 +90,4 @@ echo ""
 echo "=== APK GENERATED ==="
 ls -lh "$APK_PATH"
 echo "Path: $APK_PATH"
+BUILD_SUCCEEDED=1
