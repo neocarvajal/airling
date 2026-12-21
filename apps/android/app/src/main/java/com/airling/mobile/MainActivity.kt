@@ -1045,6 +1045,7 @@ class MainActivity : AppCompatActivity() {
             transferProgressBar.progress = percent
             transferProgressDetails.text = "$direction · $rate · $eta"
             val completed = if (total > 0) (transferred * 100 / total).coerceIn(0, 100) else 0
+            transferStatus.text = "$direction · $completed% · ${formatBytes(transferred)} / ${formatBytes(total)}"
             receiveAnimationLabel.text = "$fileName · $completed%"
         }
     }
@@ -1163,8 +1164,7 @@ class MainActivity : AppCompatActivity() {
                 val progressSample = TransferRateSample()
                 client.download(transfer, temporary) { received, total ->
                     updateTransferProgress(transfer.fileName, "Preparing preview", received, total, progressSample)
-                    val percent = if (total > 0) (received * 100 / total).toInt() else 0
-                    mainHandler.post { transferStatus.text = "Preparing preview · $percent% · ${formatBytes(received)} / ${formatBytes(total)}" }
+                    // UI updates are throttled by updateTransferProgress.
                 }
                 hideTransferProgress()
                 val previewDirectory = java.io.File(cacheDir, "previews")
@@ -1219,8 +1219,7 @@ class MainActivity : AppCompatActivity() {
                 val progressSample = TransferRateSample()
                 client.download(transfer, temporary) { received, total ->
                     updateTransferProgress(transfer.fileName, "Receiving", received, total, progressSample)
-                    val percent = if (total > 0) (received * 100 / total).toInt() else 0
-                    mainHandler.post { transferStatus.text = "Receiving $percent% · ${formatBytes(received)} / ${formatBytes(total)}" }
+                    // UI updates are throttled by updateTransferProgress.
                 }
                 hideTransferProgress()
                 contentResolver.openOutputStream(uri, "w")?.use { output ->
@@ -1253,8 +1252,7 @@ class MainActivity : AppCompatActivity() {
                 val progressSample = TransferRateSample()
                 val uploaded = client.upload(this, uri) { sent, total ->
                     updateTransferProgress("Selected file", "Sending", sent, total, progressSample)
-                    val percent = if (total > 0) (sent * 100 / total).toInt() else 0
-                    mainHandler.post { transferStatus.text = "Sending $percent% · ${formatBytes(sent)} / ${formatBytes(total)}" }
+                    // UI updates are throttled by updateTransferProgress.
                 }
                 hideTransferProgress()
                 runOnUiThread {
