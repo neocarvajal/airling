@@ -109,6 +109,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var transferStatus: TextView
     private lateinit var transferProgressBar: android.widget.ProgressBar
     private lateinit var transferProgressDetails: TextView
+    private lateinit var cancelTransferButton: Button
     private lateinit var receiveAnimationPanel: View
     private lateinit var receiveAnimationIcon: TextView
     private lateinit var receiveAnimationLabel: TextView
@@ -172,6 +173,12 @@ class MainActivity : AppCompatActivity() {
         transferStatus = findViewById(R.id.transferStatus)
         transferProgressBar = findViewById(R.id.transferProgressBar)
         transferProgressDetails = findViewById(R.id.transferProgressDetails)
+        cancelTransferButton = findViewById(R.id.cancelTransferButton)
+        cancelTransferButton.setOnClickListener {
+            val cancelled = transferClient?.cancelActiveTransfer() == true
+            cancelTransferButton.isEnabled = false
+            transferStatus.text = if (cancelled) "Cancelling transfer…" else "No active network transfer to cancel."
+        }
         receiveAnimationPanel = findViewById(R.id.receiveAnimationPanel)
         receiveAnimationIcon = findViewById(R.id.receiveAnimationIcon)
         receiveAnimationLabel = findViewById(R.id.receiveAnimationLabel)
@@ -1042,6 +1049,8 @@ class MainActivity : AppCompatActivity() {
         mainHandler.post {
             transferProgressBar.visibility = View.VISIBLE
             transferProgressDetails.visibility = View.VISIBLE
+            cancelTransferButton.visibility = View.VISIBLE
+            cancelTransferButton.isEnabled = true
             transferProgressBar.progress = percent
             transferProgressDetails.text = "$direction · $rate · $eta"
             val completed = if (total > 0) (transferred * 100 / total).coerceIn(0, 100) else 0
@@ -1054,6 +1063,8 @@ class MainActivity : AppCompatActivity() {
         mainHandler.post {
             transferProgressBar.visibility = View.GONE
             transferProgressDetails.visibility = View.GONE
+            cancelTransferButton.visibility = View.GONE
+            cancelTransferButton.isEnabled = true
         }
     }
 
@@ -1203,7 +1214,7 @@ class MainActivity : AppCompatActivity() {
                 temporary.delete()
                 hideTransferProgress()
                 runOnUiThread {
-                    transferStatus.text = error.message ?: "Could not open the received file."
+                    transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete preview was removed." else error.message ?: "Could not open the received file."
                     showIncomingFileBounce(transfer.fileName, "Preview unavailable")
                 }
             }
@@ -1234,7 +1245,7 @@ class MainActivity : AppCompatActivity() {
             } catch (error: Exception) {
                 temporary.delete()
                 hideTransferProgress()
-                runOnUiThread { transferStatus.text = error.message ?: "Download failed." }
+                runOnUiThread { transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete download was removed." else error.message ?: "Download failed." }
             }
         }
     }
@@ -1265,7 +1276,7 @@ class MainActivity : AppCompatActivity() {
                 hideTransferProgress()
                 runOnUiThread {
                     uploadInProgress = false
-                    transferStatus.text = error.message ?: "Upload failed."
+                    transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete upload was discarded." else error.message ?: "Upload failed."
                 }
             }
         }
