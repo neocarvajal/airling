@@ -70,6 +70,50 @@ test("startup removes abandoned partial upload files", async (t) => {
   assert.equal(await readFile(committedPath, "utf8"), committedContent);
 });
 
+test("concurrent uploads persist every completed transfer", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-concurrent-upload-"));
+  const port = 49500 + Math.floor(Math.random() * 400);
+  const running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const token = await pair(running.baseUrl);
+  const payloads = ["first concurrent file", "second concurrent file", "third concurrent file"];
+  const results = await Promise.all(payloads.map(async (value, index) => {
+    const payload = Buffer.from(value);
+    const digest = createHash("sha256").update(payload).digest("hex");
+    const response = await fetch(`${running.baseUrl}/api/transfers`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/octet-stream",
+        "content-length": String(payload.length),
+        "x-airling-file-name": `concurrent-${index}.txt`,
+        "x-airling-file-size": String(payload.length),
+        "x-airling-sha256": digest
+      },
+      body: payload
+    });
+    assert.equal(response.status, 201);
+    return (await response.json()).transfer;
+  }));
+
+  const listing = await fetch(`${running.baseUrl}/api/transfers`, {
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(listing.status, 200);
+  const transfers = (await listing.json()).transfers;
+  assert.equal(transfers.length, payloads.length);
+  assert.deepEqual(new Set(transfers.map((item) => item.id)), new Set(results.map((item) => item.id)));
+  const persisted = JSON.parse(await readFile(join(storageDirectory, "transfers.json"), "utf8"));
+  assert.equal(persisted.length, payloads.length);
+});
+
 test("pairing protects transfers and transfer metadata survives restart", async (t) => {
   const storageDirectory = await mkdtemp(join(tmpdir(), "airling-test-"));
   const port = 44000 + Math.floor(Math.random() * 1000);
