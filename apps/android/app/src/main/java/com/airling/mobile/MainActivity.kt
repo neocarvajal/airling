@@ -1810,6 +1810,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        receiveOverlayDismiss?.let(mainHandler::removeCallbacks)
+        receiveOverlayDismiss = null
+        receiveOverlayDialog?.dismiss()
+        receiveOverlayDialog = null
         stopScannerAnimation()
         stopServiceDiscovery()
         stopEventStream()
