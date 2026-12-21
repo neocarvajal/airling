@@ -536,7 +536,7 @@ async fn upload_transfer(
     server: DiscoveredServer,
     token: String,
     certificate_pem: String,
-) -> Result<String, String> {
+) -> Result<Option<TransferMetadata>, String> {
     if token.is_empty() || token.len() > 128 {
         return Err("The paired session is not valid. Pair this device again.".into());
     }
@@ -548,7 +548,7 @@ async fn upload_transfer(
         return Err("The host certificate is too large.".into());
     }
     let Some(path) = rfd::FileDialog::new().pick_file() else {
-        return Ok("Upload cancelled.".into());
+        return Ok(None);
     };
     let file_name = path.file_name()
         .and_then(|name| name.to_str())
@@ -631,7 +631,7 @@ async fn upload_transfer(
     {
         return Err("The host accepted the request but its response did not confirm the uploaded file.".into());
     }
-    Ok(format!("Uploaded and verified {}.", file_name))
+    Ok(Some(result.transfer))
 }
 
 
