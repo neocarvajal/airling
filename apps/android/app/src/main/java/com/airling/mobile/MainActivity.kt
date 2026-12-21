@@ -121,6 +121,8 @@ class MainActivity : AppCompatActivity() {
     private var eventsSocket: WebSocket? = null
     private var eventsRetryRunnable: Runnable? = null
     private var eventsActive = false
+    private var eventsGeneration = 0
+    private var eventsRetryAttempt = 0
     private var uploadInProgress = false
     private val transferBusy = AtomicBoolean(false)
     private val transferRefreshPending = AtomicBoolean(false)
@@ -1401,16 +1403,18 @@ class MainActivity : AppCompatActivity() {
         stopEventStream()
         if (!receivingEnabled) return
         eventsActive = true
+        eventsRetryAttempt = 0
         connectEventStream()
     }
 
     private fun connectEventStream() {
         if (!eventsActive) return
         val client = transferClient ?: return
+        val generation = ++eventsGeneration
         eventsSocket = client.listenEvents(
             onTransferCreated = { transfer ->
                 mainHandler.post {
-                    if (!eventsActive) return@post
+                    if (!eventsActive || generation != eventsGeneration) return@post
                     // An event can arrive while another transfer owns the single
                     // network worker. Defer the list refresh instead of dropping
                     // the event and leaving the transfer list stale.
@@ -1435,13 +1439,33 @@ class MainActivity : AppCompatActivity() {
                     refreshTransfers()
                 }
             },
+            onConnected = {
+                mainHandler.post {
+                    if (!eventsActive || generation != eventsGeneration) return@post
+                    eventsRetryAttempt = 0
+                    if (!transferBusy.get() &&
+                        (transferStatus.text.toString().contains("reconnect", true) ||
+                            transferStatus.text.toString().contains("connection interrupted", true))
+                    ) {
+                        transferStatus.text = "Ready to receive. Listening for incoming files…"
+                    }
+                }
+            },
             onDisconnected = {
                 mainHandler.post {
-                    if (!eventsActive) return@post
+                    if (!eventsActive || generation != eventsGeneration) return@post
                     eventsSocket = null
                     eventsRetryRunnable?.let(mainHandler::removeCallbacks)
-                    eventsRetryRunnable = Runnable { connectEventStream() }
-                    mainHandler.postDelayed(eventsRetryRunnable!!, 2500)
+                    if (!transferBusy.get()) {
+                        transferStatus.text = "Connection interrupted. Reconnecting to your PC…"
+                    }
+                    val exponent = eventsRetryAttempt.coerceAtMost(4)
+                    val delayMs = minOf(2500L * (1L shl exponent), 30_000L)
+                    eventsRetryAttempt = (eventsRetryAttempt + 1).coerceAtMost(5)
+                    eventsRetryRunnable = Runnable {
+                        if (eventsActive && generation == eventsGeneration) connectEventStream()
+                    }
+                    mainHandler.postDelayed(eventsRetryRunnable!!, delayMs)
                 }
             }
         )
@@ -1449,6 +1473,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopEventStream() {
         eventsActive = false
+        eventsGeneration += 1
+        eventsRetryAttempt = 0
         eventsRetryRunnable?.let(mainHandler::removeCallbacks)
         eventsRetryRunnable = null
         eventsSocket?.close(1000, "Activity stopped")
