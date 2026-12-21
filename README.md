@@ -25,7 +25,7 @@ The project combines a lightweight transfer service, native device discovery, se
 | Local server | Streaming upload/download, transfer metadata, SHA-256 verification, pairing, bearer-token authorization |
 | LAN discovery | mDNS advertisement by the server and native discovery in the Windows client |
 | Transport security | HTTPS/WSS on LAN bindings, persistent self-signed certificate provisioning, optional operator-supplied TLS certificate |
-| Windows desktop | Tauri 2 + React UI, device selection, certificate-backed pairing, authenticated transfer listing |
+| Windows desktop | Tauri 2 + React UI, device selection, certificate-backed pairing, authenticated transfer listing, embedded Node.js host runtime integration in progress |
 | Windows transfers | Native file dialogs, streaming upload/download, live byte-level progress, size and SHA-256 verification |
 | Live events | Authenticated WebSocket client, reconnect handling, live transfer-list updates |
 | Android client | Planned |
@@ -35,7 +35,7 @@ The Windows client keeps its pairing token in application memory; it is not pers
 
 ## How it works
 
-1. The host runs the Airling local server.
+1. The host runs the Airling local server. The Windows desktop app is being integrated to manage a bundled server runtime automatically; the standalone Node.js server remains available for development and other hosts.
 2. The server advertises its service on the LAN through mDNS.
 3. The host starts a short-lived pairing session and shares the pairing code and public TLS certificate with the client through a trusted channel.
 4. The Windows client discovers the host, validates the supplied certificate, and claims the one-time code over HTTPS.
@@ -45,7 +45,7 @@ mDNS is used for discovery only; it does not establish trust or authenticate a d
 
 ## Architecture
 
-- **Windows app:** Tauri 2, React, TypeScript, and a Rust native layer for mDNS, TLS, file I/O, and WebSocket connectivity.
+- **Windows app:** Tauri 2, React, TypeScript, and a Rust native layer for mDNS, TLS, file I/O, WebSocket connectivity, and lifecycle management of the bundled local server.
 - **Local server:** Node.js HTTP(S), streaming transfer endpoints, pairing and authorization, persistent metadata, WebSocket events, and mDNS advertisement.
 - **Shared protocol:** versioned protocol definitions used across project components.
 - **Android app:** planned native client and device interaction layer.
@@ -138,6 +138,7 @@ For a custom certificate, configure both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY
 ## Validation and known limitations
 
 - The server test suite, Windows frontend build, and native Windows Rust tests passed in [GitHub Actions run #16](https://github.com/neocarvajal/airling/actions/runs/50696400869). This validates the automated checks, not a live Windows-to-host or Windows-to-Android transfer.
+- The embedded Windows host runtime and process lifecycle are being integrated; the in-app pairing-code and certificate-sharing workflow still needs to be completed and validated.
 - Live Windows-to-host transfer validation is not yet complete.
 - Android discovery, pairing, and transfer support are not implemented yet.
 - Gesture recognition, synchronized animations, and haptic feedback are planned.
