@@ -40,10 +40,13 @@ try {
     }
 
     # Rust installed with rustup normally exposes cargo.exe through this directory.
-    $cargoDirectories = @(
-        (Join-Path $env:USERPROFILE ".cargo\bin"),
-        (Join-Path $env:CARGO_HOME "bin")
-    ) | Where-Object { $_ -and (Test-Path (Join-Path $_ "cargo.exe")) }
+    $cargoDirectories = @((Join-Path $env:USERPROFILE ".cargo\bin"))
+    if ($env:CARGO_HOME) {
+        $cargoDirectories += Join-Path $env:CARGO_HOME "bin"
+    }
+    $cargoDirectories = $cargoDirectories | Where-Object {
+        Test-Path (Join-Path $_ "cargo.exe")
+    }
 
     foreach ($directory in $cargoDirectories) {
         if (($env:PATH -split ';') -notcontains $directory) {
