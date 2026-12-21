@@ -1022,7 +1022,7 @@ export default function App() {
             <>
             <div className="paired-state"><span className="paired-dot" /> Paired · secure session active <span className={`connection-state ${connectionStatus}`}>{connectionStatus}</span></div>
 <div className="transfer-heading">
-  <h3>Available transfers</h3>
+  <h3>Send to a paired device</h3>
   <div className="transfer-actions">
     <button className="select-device" onClick={uploadTransfer} disabled={uploading || downloadingTransferId.length > 0}>
       {uploading ? "Uploading…" : "Send a file"}
