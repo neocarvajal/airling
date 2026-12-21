@@ -100,6 +100,33 @@ function playPairingSuccessSound() {
   }
 }
 
+function playFileReceivedSound() {
+  try {
+    const audio = new window.AudioContext();
+    const now = audio.currentTime;
+    const notes = [
+      { frequency: 740, start: 0 },
+      { frequency: 988, start: 0.12 },
+    ];
+    for (const note of notes) {
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(note.frequency, now + note.start);
+      gain.gain.setValueAtTime(0.0001, now + note.start);
+      gain.gain.exponentialRampToValueAtTime(0.1, now + note.start + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + 0.2);
+      oscillator.connect(gain);
+      gain.connect(audio.destination);
+      oscillator.start(now + note.start);
+      oscillator.stop(now + note.start + 0.21);
+    }
+    window.setTimeout(() => { void audio.close().catch(() => {}); }, 500);
+  } catch {
+    // Receiving must continue even if the platform blocks audio playback.
+  }
+}
+
 function mergeTransferLists(
   current: TransferMetadata[],
   incoming: TransferMetadata[],
@@ -319,6 +346,7 @@ export default function App() {
         return;
       }
       if (payload.type !== "transfer.created" || !payload.transfer) return;
+      playFileReceivedSound();
       setHostIncomingTransfer(payload.transfer);
       setClosingIncomingTransferId("");
       void refreshHostTransfers();
