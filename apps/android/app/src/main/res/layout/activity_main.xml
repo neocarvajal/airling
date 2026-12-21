@@ -13,7 +13,7 @@
         android:layout_marginBottom="18dp"
         android:text="Scan the pairing QR displayed by your Airling host."
         android:textColor="#91A39A" android:textSize="14sp" />
-    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
+    <FrameLayout android:id="@+id/scannerContainer" android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:background="#17231F">
         <androidx.camera.view.PreviewView android:id="@+id/cameraPreview"
             android:layout_width="match_parent" android:layout_height="match_parent"
