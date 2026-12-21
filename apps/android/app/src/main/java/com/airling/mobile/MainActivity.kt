@@ -1446,12 +1446,12 @@ class MainActivity : AppCompatActivity() {
             val time = java.text.DateFormat.getDateTimeInstance(
                 java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
             ).format(java.util.Date(entry.optLong("occurredAt", 0)))
-            "$name\\n$size · $time"
+            "$name\n$size · $time"
         }
         val content = if (sentItems.isEmpty()) {
             "Files you send from this phone to your PC will appear here after the transfer is verified."
         } else {
-            sentItems.joinToString("\\n\\n")
+            sentItems.joinToString("\n\n")
         }
         AlertDialog.Builder(this)
             .setTitle("Sent files · ${sentItems.size}")
