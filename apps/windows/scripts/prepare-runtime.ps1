@@ -19,7 +19,16 @@ New-Item -ItemType Directory -Path $resourcesRoot -Force | Out-Null
 try {
     Write-Host "Downloading the pinned Node.js $nodeVersion Windows runtime..."
     Invoke-WebRequest -Uri $archiveUrl -OutFile $archivePath
-    $actualHash = (Get-FileHash -Path $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    $archiveStream = [System.IO.File]::OpenRead($archivePath)
+    try {
+        $hashBytes = $sha256.ComputeHash($archiveStream)
+        $actualHash = [System.BitConverter]::ToString($hashBytes).Replace("-", "").ToLowerInvariant()
+    }
+    finally {
+        $archiveStream.Dispose()
+        $sha256.Dispose()
+    }
     if ($actualHash -ne $archiveSha256) {
         throw "Node.js archive checksum mismatch. Expected $archiveSha256, received $actualHash."
     }
