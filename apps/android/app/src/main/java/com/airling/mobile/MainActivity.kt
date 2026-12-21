@@ -118,14 +118,7 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) {
             pendingUploadUri = uri
             gestureLaunchView.visibility = View.VISIBLE
-            transferStatus.text = "File ready. Swipe upward on the panel below to send it to your PC."
-            gestureLaunchView.post {
-                rootScrollView.requestChildRectangleOnScreen(
-                    gestureLaunchView,
-                    android.graphics.Rect(0, 0, gestureLaunchView.width, gestureLaunchView.height),
-                    true
-                )
-            }
+            transferStatus.text = "Ready to send. Swipe the file upward to launch it to your PC."
         }
     }
     private val downloadPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -941,11 +934,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun uploadSelectedFile(uri: Uri) {
-        val client = transferClient
-        if (client == null) {
-            transferStatus.text = "Not connected to your PC. Pair Airling again before sending."
-            return
-        }
+        val client = transferClient ?: return
         uploadInProgress = true
         transferStatus.text = "Preparing upload…"
         networkExecutor.execute {

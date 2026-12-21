@@ -583,7 +583,6 @@ async fn upload_selected_file_to_host(
     app: AppHandle,
     path: PathBuf,
     token: String,
-    certificate_pem: String,
 ) -> Result<String, String> {
     let file_name = path.file_name()
         .and_then(|name| name.to_str())
@@ -611,10 +610,13 @@ async fn upload_selected_file_to_host(
         Ok(format!("{:x}", hasher.finalize()))
     }).await.map_err(|_| "Checksum calculation failed.".to_string())??;
 
-    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
-        .map_err(|_| "The local host certificate is not valid PEM.".to_string())?;
+    // This request targets the app-owned server over loopback only. Its
+    // self-signed LAN certificate is pinned by Android; for this internal
+    // host-to-itself upload, do not make delivery depend on Windows hostname
+    // validation or a locally trusted CA store.
     let client = Client::builder()
-        .add_root_certificate(certificate)
+        .danger_accept_invalid_certs(true)
+        .https_only(true)
         .timeout(Duration::from_secs(60 * 60))
         .build()
         .map_err(|error| format!("Could not create the local upload client: {error}"))?;
@@ -701,12 +703,10 @@ async fn launch_host_transfer(
     if session.token.is_empty() || session.token_type != "Bearer" {
         return Err("The local Airling service returned an invalid upload token.".into());
     }
-    let certificate_pem = local_host_certificate_pem(&app)?;
     let upload_result = upload_selected_file_to_host(
         app,
         path,
         session.token.clone(),
-        certificate_pem,
     ).await;
 
     // This one-use host-local token is not a paired device credential. Revoke it

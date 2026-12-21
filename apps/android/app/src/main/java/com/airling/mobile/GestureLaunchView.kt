@@ -77,10 +77,7 @@ class GestureLaunchView @JvmOverloads constructor(
                 val upwardDistance = downY - event.y
                 velocityTracker?.recycle()
                 velocityTracker = null
-                val minimumDistance = 36f * resources.displayMetrics.density
-                val deliberateSwipe = upwardDistance >= height * .18f
-                val quickSwipe = upwardDistance >= minimumDistance && upwardVelocity >= 500f
-                if (deliberateSwipe || quickSwipe) launch()
+                if (upwardDistance > height * .18f && upwardVelocity > 650f) launch()
                 else {
                     dragY = 0f
                     invalidate()
