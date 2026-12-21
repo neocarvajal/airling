@@ -61,6 +61,7 @@ async function setMdnsEnabled(enabled) {
   }
 }
 const metadataPath = join(storageDirectory, "transfers.json");
+const sessionsPath = join(storageDirectory, "sessions.json");
 
 async function provisionTlsCertificate() {
   if (tlsCertPath || tlsKeyPath || process.env.AIRLING_TLS_AUTO === "false") return;
@@ -139,15 +140,34 @@ function parseSize(value) {
   return Number.isSafeInteger(size) ? size : null;
 }
 
+function tokenDigest(token) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
 function isAuthorized(request) {
   const header = request.headers.authorization ?? "";
   if (!header.startsWith("Bearer ")) return false;
   const token = header.slice(7);
-  return [...sessions].some((session) => {
-    const a = Buffer.from(session);
-    const b = Buffer.from(token);
-    return a.length === b.length && timingSafeEqual(a, b);
-  });
+  if (!/^[A-Za-z0-9_-]{40,64}$/u.test(token)) return false;
+  return sessions.has(tokenDigest(token));
+}
+
+async function persistSessions() {
+  const temporaryPath = sessionsPath + ".tmp";
+  await writeFile(temporaryPath, JSON.stringify([...sessions]), { mode: 0o600 });
+  await rename(temporaryPath, sessionsPath);
+}
+
+async function loadSessions() {
+  try {
+    const records = JSON.parse(await readFile(sessionsPath, "utf8"));
+    if (!Array.isArray(records)) throw new Error("Invalid session registry.");
+    for (const digest of records) {
+      if (typeof digest === "string" && /^[a-f\\d]{64}$/iu.test(digest)) sessions.add(digest);
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
 }
 
 async function persistTransfers() {
@@ -242,7 +262,14 @@ async function claimPairing(request, response) {
   }
   pairingCodes.delete(digest);
   const token = randomBytes(32).toString("base64url");
-  sessions.add(token);
+  const digest = tokenDigest(token);
+  sessions.add(digest);
+  try {
+    await persistSessions();
+  } catch (error) {
+    sessions.delete(digest);
+    throw error;
+  }
   sendJson(response, 200, { token, tokenType: "Bearer" });
 }
 
@@ -388,6 +415,19 @@ const requestHandler = async (request, response) => {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/api/pairing/revoke") {
+      if (!isAuthorized(request)) {
+        sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "A valid paired-device token is required." } });
+        request.resume();
+        return;
+      }
+      const token = request.headers.authorization.slice(7);
+      sessions.delete(tokenDigest(token));
+      await persistSessions();
+      sendJson(response, 200, { revoked: true });
+      return;
+    }
+
     if (url.pathname.startsWith("/api/transfers") && !isAuthorized(request)) {
       sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "A valid paired-device token is required." } });
       request.resume();
@@ -468,10 +508,7 @@ server.on("upgrade", (request, socket, head) => {
   const protocols = (request.headers["sec-websocket-protocol"] ?? "").split(",").map((value) => value.trim());
   const tokenProtocol = protocols.find((value) => value.startsWith("bearer."));
   const token = tokenProtocol?.slice(7) ?? "";
-  const authorized = [...sessions].some((session) => {
-    const a = Buffer.from(session); const b = Buffer.from(token);
-    return a.length === b.length && timingSafeEqual(a, b);
-  });
+  const authorized = /^[A-Za-z0-9_-]{40,64}$/u.test(token) && sessions.has(tokenDigest(token));
   if (!authorized || !protocols.includes("airling")) {
     socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
     socket.destroy();
@@ -488,6 +525,7 @@ webSocketServer.on("connection", (socket) => {
 });
 
 await loadTransfers();
+await loadSessions();
 server.listen(port, host, () => {
   process.stdout.write(`Airling server listening on ${transportScheme}://${host}:${port}\n`);
   if (bonjour && mdnsEnabled) publishMdnsService();
