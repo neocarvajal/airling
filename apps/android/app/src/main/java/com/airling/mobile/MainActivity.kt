@@ -11,6 +11,7 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Bundle
 import android.util.Base64
 import android.widget.Button
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Switch
 import android.widget.LinearLayout
@@ -55,6 +56,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var statusText: TextView
     private lateinit var scanButton: Button
+    private lateinit var manualPairingCode: EditText
+    private lateinit var manualCertificate: EditText
+    private lateinit var manualPairButton: Button
+    private lateinit var manualPairingPanel: View
     private lateinit var cameraExecutor: ExecutorService
     private lateinit var networkExecutor: ExecutorService
     private lateinit var scanner: BarcodeScanner
@@ -105,6 +110,10 @@ class MainActivity : AppCompatActivity() {
         previewView = findViewById(R.id.cameraPreview)
         statusText = findViewById(R.id.statusText)
         scanButton = findViewById(R.id.scanButton)
+        manualPairingCode = findViewById(R.id.manualPairingCode)
+        manualCertificate = findViewById(R.id.manualCertificate)
+        manualPairButton = findViewById(R.id.manualPairButton)
+        manualPairingPanel = findViewById(R.id.manualPairingPanel)
         scannerContainer = findViewById(R.id.scannerContainer)
         transferPanel = findViewById(R.id.transferPanel)
         transferList = findViewById(R.id.transferList)
@@ -141,6 +150,7 @@ class MainActivity : AppCompatActivity() {
         networkExecutor = Executors.newSingleThreadExecutor()
         val options = BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         scanner = BarcodeScanning.getClient(options)
+        manualPairButton.setOnClickListener { pairUsingManualCode() }
         scanButton.setOnClickListener {
             stopEventStream()
             pairingPayload = null
@@ -148,6 +158,7 @@ class MainActivity : AppCompatActivity() {
             transferClient = null
             transferPanel.visibility = View.GONE
             scannerContainer.visibility = View.VISIBLE
+            manualPairingPanel.visibility = View.VISIBLE
             scanBusy.set(false)
             showStatus("Point the camera at the QR displayed by your Airling host.")
             ensureCameraPermission()
@@ -213,6 +224,7 @@ class MainActivity : AppCompatActivity() {
                     })
                     scanButton.text = "Pair another device"
                     scannerContainer.visibility = View.GONE
+                    manualPairingPanel.visibility = View.GONE
                     transferPanel.visibility = View.VISIBLE
                     scanBusy.set(true)
                     refreshTransfers()
@@ -308,6 +320,36 @@ class MainActivity : AppCompatActivity() {
             }
             .addOnFailureListener { /* Blurry frames are expected while moving the camera. */ }
             .addOnCompleteListener { imageProxy.close() }
+    }
+
+    private fun pairUsingManualCode() {
+        try {
+            val code = manualPairingCode.text.toString().trim()
+            val certificatePem = manualCertificate.text.toString().trim()
+            require(code.matches(Regex("[0-9]{6}"))) { "Enter the 6-digit backup pairing code." }
+            require(certificatePem.isNotBlank()) {
+                "Paste the public TLS certificate copied from Windows → Manual pairing and certificate details."
+            }
+            val certificate = parseCertificate(certificatePem)
+            certificate.checkValidity()
+            val fingerprint = sha256Fingerprint(certificate)
+            pairingPayload = PairingPayload(
+                serviceName = "Airling Windows",
+                port = 4318,
+                code = code,
+                expiresAtUnixMs = System.currentTimeMillis() + 120_000,
+                certificate = certificate,
+                fingerprint = fingerprint
+            )
+            if (!scanBusy.compareAndSet(false, true)) {
+                showStatus("Pairing is already in progress.")
+                return
+            }
+            showStatus("Code and certificate accepted. Finding your Airling PC on the local network…")
+            startServiceDiscovery("Airling Windows")
+        } catch (error: Exception) {
+            showStatus(error.message ?: "Could not start manual pairing.")
+        }
     }
 
     private fun handleScannedQr(raw: String) {
