@@ -374,3 +374,7 @@ footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; le
   .host-send-heading { align-items: flex-start; flex-direction: column; }
   .host-swipe-file { width: 58%; }
 }
+
+.host-verification-code { display: grid; gap: 6px; margin-top: 14px; padding: 12px 14px; border: 1px solid #35483f; border-radius: 10px; background: #17231f; }
+.host-verification-code small { color: #91a39a; font-size: 10px; letter-spacing: .08em; }
+.host-verification-code strong { color: #a8f0d0; font: 700 24px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .22em; }
