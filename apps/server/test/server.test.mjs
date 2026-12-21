@@ -187,7 +187,7 @@ test("pairing protects transfers and transfer metadata survives restart", async 
     authorization: `Bearer ${token}`,
     "content-type": "application/octet-stream",
     "content-length": String(payload.length),
-    "x-airling-file-name": "sample.txt",
+    "x-airling-file-name-utf8": Buffer.from("Informe mensual 2026.pdf", "utf8").toString("hex"),
     "x-airling-file-size": String(payload.length),
     "x-airling-sha256": digest
   };
@@ -195,7 +195,7 @@ test("pairing protects transfers and transfer metadata survives restart", async 
   assert.equal(upload.status, 201);
   const result = await upload.json();
   assert.equal(result.transfer.sha256, digest);
-  assert.equal(result.transfer.fileName, "sample.txt");
+  assert.equal(result.transfer.fileName, "Informe mensual 2026.pdf");
   const createdEvent = await createdEventPromise;
   assert.equal(createdEvent.transfer.id, result.transfer.id);
   const hostCreatedEvent = await hostTransferEvent;
