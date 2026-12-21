@@ -679,3 +679,66 @@ footer { padding-top: 12px; }
 .host-inbox-file { flex: 1; }
 .host-inbox-file strong { overflow: hidden; color: #e8f5ed; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .text-action { border: 0; color: #a8f0d0; background: transparent; font: inherit; font-size: 10px; cursor: pointer; }
+
+
+/* The selected file follows the tracked palm; pickup and delivery use a soft spring. */
+.host-camera-preview { position: relative; overflow: hidden; }
+.host-floating-file {
+  position: absolute;
+  z-index: 3;
+  top: 48%;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 66px;
+  transform: translate(-50%, -50%) scale(.86);
+  opacity: .72;
+  pointer-events: none;
+  transition: left 90ms linear, opacity 150ms ease, filter 150ms ease;
+}
+.host-floating-file > span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 48px;
+  border: 1px solid rgba(168, 240, 208, .7);
+  border-radius: 10px 10px 13px 13px;
+  color: #eafff2;
+  background: rgba(18, 39, 29, .94);
+  box-shadow: 0 7px 20px rgba(0, 0, 0, .35), 0 0 18px rgba(128, 220, 169, .18);
+  font-size: 23px;
+}
+.host-floating-file small {
+  display: block;
+  max-width: 76px;
+  overflow: hidden;
+  padding: 2px 5px;
+  border-radius: 5px;
+  color: #e8f5ed;
+  background: rgba(10, 22, 16, .88);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.host-floating-file.is-grabbed {
+  opacity: 1;
+  filter: drop-shadow(0 5px 12px rgba(112, 214, 161, .25));
+  animation: airling-file-pickup 420ms cubic-bezier(.2, 1.5, .45, 1) both;
+}
+.host-floating-file.is-sending { animation: airling-file-delivery 520ms cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes airling-file-pickup {
+  0% { transform: translate(-50%, -50%) scale(.55) translateY(14px); }
+  65% { transform: translate(-50%, -50%) scale(1.16) translateY(-5px); }
+  100% { transform: translate(-50%, -50%) scale(1) translateY(0); }
+}
+@keyframes airling-file-delivery {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  45% { transform: translate(-50%, -50%) scale(1.2) translateY(-7px); }
+  100% { transform: translate(-50%, -50%) scale(.3) translateY(-16px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-floating-file, .host-floating-file.is-grabbed, .host-floating-file.is-sending {
+    animation: none;
+    transition: none;
+  }
+}
