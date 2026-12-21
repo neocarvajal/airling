@@ -453,7 +453,7 @@ export default function App() {
           <div className="host-switch-row">
             <div className="host-switch-copy">
               <strong>Visible on local network</strong>
-              <small>Let nearby Airling devices find this PC automatically. You can still pair manually when hidden.</small>
+              <small>Let nearby Airling devices find this PC automatically. Paired devices can still connect when discovery is off.</small>
             </div>
             <button
               type="button"
