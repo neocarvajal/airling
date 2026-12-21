@@ -6,6 +6,9 @@ import android.provider.OpenableColumns
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import okhttp3.RequestBody
 import okio.BufferedSink
 import org.json.JSONObject
@@ -41,6 +44,46 @@ internal class TransferClient(
         http = OkHttpClient.Builder()
             .sslSocketFactory(sslContext.socketFactory, trustManager)
             .build()
+    }
+
+    fun listenEvents(
+        onTransferCreated: (AirlingTransfer) -> Unit,
+        onDisconnected: (String?) -> Unit
+    ): WebSocket {
+        val request = Request.Builder()
+            .url("wss://$host:$port/api/events")
+            .header("Sec-WebSocket-Protocol", "airling, bearer.$token")
+            .build()
+        return http.newWebSocket(request, object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                try {
+                    val event = JSONObject(text)
+                    if (event.optString("protocolVersion") != "1" ||
+                        event.optString("type") != "transfer.created"
+                    ) return
+                    val item = event.optJSONObject("transfer") ?: return
+                    onTransferCreated(
+                        AirlingTransfer(
+                            item.getString("id"),
+                            item.getString("fileName"),
+                            item.getLong("size"),
+                            item.getString("sha256"),
+                            item.getString("createdAt")
+                        )
+                    )
+                } catch (_: Exception) {
+                    // Ignore malformed or unsupported event payloads.
+                }
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                onDisconnected(reason.takeIf { it.isNotBlank() })
+            }
+
+            override fun onFailure(webSocket: WebSocket, error: Throwable, response: Response?) {
+                onDisconnected(error.message)
+            }
+        })
     }
 
     fun listTransfers(): List<AirlingTransfer> {
