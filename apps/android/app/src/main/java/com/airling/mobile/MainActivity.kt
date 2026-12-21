@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.util.Base64
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Switch
 import android.widget.LinearLayout
 import android.view.View
 import okhttp3.WebSocket
@@ -67,6 +68,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var transferList: LinearLayout
     private lateinit var transferStatus: TextView
     private lateinit var gestureLaunchView: GestureLaunchView
+    private lateinit var receiveSwitch: Switch
     private var pendingUploadUri: Uri? = null
     private var pendingDownload: AirlingTransfer? = null
     private var eventsSocket: WebSocket? = null
@@ -74,6 +76,7 @@ class MainActivity : AppCompatActivity() {
     private var eventsActive = false
     private var uploadInProgress = false
     private var lastArrivedTransferId: String? = null
+    private var receivingEnabled = true
 
     private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -103,6 +106,7 @@ class MainActivity : AppCompatActivity() {
         transferPanel = findViewById(R.id.transferPanel)
         transferList = findViewById(R.id.transferList)
         transferStatus = findViewById(R.id.transferStatus)
+        receiveSwitch = findViewById(R.id.receiveSwitch)
         gestureLaunchView = findViewById(R.id.gestureLaunchView)
         gestureLaunchView.visibility = View.GONE
         gestureLaunchView.onLaunch = {
@@ -114,6 +118,16 @@ class MainActivity : AppCompatActivity() {
         transferPanel.visibility = View.GONE
         findViewById<Button>(R.id.uploadButton).setOnClickListener { uploadPicker.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
+        receiveSwitch.setOnCheckedChangeListener { _, enabled ->
+            receivingEnabled = enabled
+            if (enabled && transferClient != null) {
+                startEventStream()
+                transferStatus.text = "Ready to receive. Listening for incoming files…"
+            } else {
+                stopEventStream()
+                if (transferClient != null) transferStatus.text = "Receiving detection paused. You can still refresh and download files."
+            }
+        }
         nsdManager = getSystemService(Context.NSD_SERVICE) as NsdManager
         cameraExecutor = Executors.newSingleThreadExecutor()
         networkExecutor = Executors.newSingleThreadExecutor()
@@ -307,8 +321,9 @@ class MainActivity : AppCompatActivity() {
                     scannerContainer.visibility = View.GONE
                     transferPanel.visibility = View.VISIBLE
                     scanBusy.set(true)
+                    receiveSwitch.isChecked = true
                     refreshTransfers()
-                    startEventStream()
+                    if (receivingEnabled) startEventStream()
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -432,6 +447,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startEventStream() {
         stopEventStream()
+        if (!receivingEnabled) return
         eventsActive = true
         connectEventStream()
     }
