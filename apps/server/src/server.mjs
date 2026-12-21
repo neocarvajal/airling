@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rename, rm, stat, readFile, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, stat, readFile, readdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { tmpdir, networkInterfaces } from "node:os";
@@ -181,6 +181,13 @@ async function persistTransfers() {
 
 async function loadTransfers() {
   await mkdir(storageDirectory, { recursive: true });
+  // A forced shutdown can leave an incomplete upload behind. Only remove
+  // UUID-named staging files; committed transfer blobs are never touched.
+  for (const entry of await readdir(storageDirectory, { withFileTypes: true })) {
+    if (entry.isFile() && /^[0-9a-f-]{36}\\.part$/iu.test(entry.name)) {
+      await rm(join(storageDirectory, entry.name), { force: true });
+    }
+  }
   try {
     const records = JSON.parse(await readFile(metadataPath, "utf8"));
     if (!Array.isArray(records)) throw new Error("Invalid transfer index.");
