@@ -532,3 +532,30 @@ footer { padding-top: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .connection-state::before { animation: none !important; }
 }
+
+
+/* Catch & Drop: live hand tracking plus a corner-to-corner send gesture. */
+.host-gesture-row { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 14px; }
+.host-camera-preview { position: relative; overflow: hidden; height: 92px; border: 1px solid #527763; border-radius: 9px; background: #0b1511; }
+.host-camera-preview video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.host-camera-live { position: absolute; left: 6px; bottom: 5px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 5px; border-radius: 4px; color: #d9f8e7; background: #10241bcc; font-size: 8px; font-weight: 800; letter-spacing: .1em; }
+.host-camera-live i { width: 5px; height: 5px; border-radius: 50%; background: #70d6a1; box-shadow: 0 0 8px #70d6a1; }
+.host-gesture-copy { display: grid; gap: 5px; min-width: 0; }
+.host-gesture-copy strong { color: #dceee4; font-size: 12px; }
+.host-gesture-copy small { color: #91b5a2; font-size: 9px; line-height: 1.45; }
+.host-gesture-meter { height: 4px; overflow: hidden; border-radius: 4px; background: #2b4035; }
+.host-gesture-meter span { display: block; height: 100%; border-radius: inherit; background: #a8f0d0; transition: width .08s linear; }
+.host-swipe-target { min-height: 176px; }
+.host-swipe-file { position: absolute; left: 12px; bottom: 28px; width: min(58%, 280px); transition: transform .08s linear; }
+.host-swipe-arrow { display: none; }
+.host-swipe-corner { position: absolute; z-index: 1; color: #91b5a2; font-size: 8px; font-weight: 800; letter-spacing: .12em; }
+.host-swipe-start { left: 12px; bottom: 10px; }
+.host-swipe-end { top: 10px; right: 12px; }
+.host-swipe-diagonal { position: absolute; top: 28px; right: 24%; color: #a8f0d0; font-size: 38px; opacity: .75; transform: rotate(0deg); }
+.host-swipe-hint { bottom: 5px; }
+.send-now { display: none; }
+@media (max-width: 520px) {
+  .host-gesture-row { grid-template-columns: 104px minmax(0, 1fr); gap: 10px; }
+  .host-camera-preview { height: 82px; }
+  .host-swipe-file { width: 62%; }
+}

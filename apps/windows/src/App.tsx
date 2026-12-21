@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
@@ -94,8 +94,11 @@ export default function App() {
   const [hostIncomingTransfer, setHostIncomingTransfer] = useState<TransferMetadata | null>(null);
   const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
   const [launchingHostTransfer, setLaunchingHostTransfer] = useState(false);
-  const [swipeStartX, setSwipeStartX] = useState<number | null>(null);
+  const [swipeStart, setSwipeStart] = useState<{ x: number; y: number } | null>(null);
   const [swipeDistance, setSwipeDistance] = useState(0);
+  const [gestureStatus, setGestureStatus] = useState("Waiting for camera…");
+  const [gestureProgress, setGestureProgress] = useState(0);
+  const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const [creatingHostPairing, setCreatingHostPairing] = useState(false);
   const [updatingHostSettings, setUpdatingHostSettings] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -402,8 +405,10 @@ export default function App() {
       const selected = await invoke<HostFileSelection | null>("select_host_file");
       if (selected) {
         setPendingHostFile(selected);
+        setSwipeStart(null);
         setSwipeDistance(0);
-        setNotice("File selected. Swipe it toward the Android device to send.");
+        setGestureProgress(0);
+        setNotice("File selected. Air gesture is ready: make a fist, move diagonally toward Android, then open your hand.");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -429,6 +434,129 @@ export default function App() {
       setTransferProgress(null);
     }
   }
+
+
+  // Catch & Drop is a core send interaction: selecting a file starts the camera
+  // and local hand tracking automatically. The camera is released on send/cancel.
+  useEffect(() => {
+    if (!pendingHostFile || launchingHostTransfer || !isTauri()) return;
+    let cancelled = false;
+    let animationFrame = 0;
+    let stream: MediaStream | null = null;
+    let landmarker: import("@mediapipe/tasks-vision").HandLandmarker | null = null;
+    let lastVideoTime = -1;
+    let phase: "search" | "holding" | "throw" = "search";
+    let origin: { x: number; y: number } | null = null;
+    let sent = false;
+
+    async function startHandTracking() {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("This Windows device does not expose camera access to Airling.");
+        }
+        setGestureStatus("Requesting camera permission…");
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+        });
+        if (cancelled) { stream.getTracks().forEach((track) => track.stop()); return; }
+        const video = cameraVideoRef.current;
+        if (!video) throw new Error("Camera preview is not available.");
+        video.srcObject = stream;
+        await video.play();
+
+        setGestureStatus("Loading hand recognition…");
+        const vision = await import("@mediapipe/tasks-vision");
+        const fileset = await vision.FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm",
+        );
+        landmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "GPU",
+          },
+          runningMode: "VIDEO",
+          numHands: 1,
+        });
+        if (cancelled) return;
+        setGestureStatus("Show your hand to Airling");
+
+        const detect = () => {
+          if (cancelled || !landmarker || !video || video.readyState < 2) return;
+          if (video.currentTime !== lastVideoTime) {
+            lastVideoTime = video.currentTime;
+            const result = landmarker.detectForVideo(video, performance.now());
+            const hand = result.landmarks?.[0];
+            if (hand?.length) {
+              const wrist = hand[0];
+              const middleBase = hand[9];
+              const palm = Math.max(0.001, Math.hypot(middleBase.x - wrist.x, middleBase.y - wrist.y));
+              const tips = [8, 12, 16, 20];
+              const averageTipDistance = tips.reduce((sum, index) => {
+                return sum + Math.hypot(hand[index].x - wrist.x, hand[index].y - wrist.y) / palm;
+              }, 0) / tips.length;
+              const closed = averageTipDistance < 1.55;
+              const open = averageTipDistance > 1.9;
+              const point = { x: 1 - wrist.x, y: wrist.y };
+
+              if (phase === "search" && closed) {
+                phase = "holding";
+                origin = point;
+                setGestureProgress(0);
+                setGestureStatus("File caught — move diagonally toward Android");
+              } else if (phase === "holding" && origin) {
+                const dx = point.x - origin.x;
+                const dy = origin.y - point.y;
+                const progress = Math.max(0, Math.min(1, Math.min(dx / 0.28, dy / 0.24)));
+                setGestureProgress(progress);
+                if (dx > 0.28 && dy > 0.24) {
+                  phase = "throw";
+                  setGestureStatus("Release your hand to send");
+                }
+              } else if (phase === "throw" && open && !sent) {
+                sent = true;
+                setGestureStatus("Sending to Android…");
+                setLaunchingHostTransfer(true);
+                setTransferProgress(null);
+                setError("");
+                setNotice("");
+                void invoke<string>("launch_host_transfer")
+                  .then(async (message) => {
+                    setNotice(message);
+                    setPendingHostFile(null);
+                    setGestureProgress(0);
+                    await refreshTransfers();
+                  })
+                  .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)))
+                  .finally(() => {
+                    setLaunchingHostTransfer(false);
+                    setTransferProgress(null);
+                  });
+              }
+            } else if (phase === "search") {
+              setGestureStatus("Show your hand to Airling");
+            }
+          }
+          if (!cancelled) animationFrame = requestAnimationFrame(detect);
+        };
+        animationFrame = requestAnimationFrame(detect);
+      } catch (cause) {
+        if (!cancelled) {
+          setGestureStatus("Air gesture unavailable");
+          setError("Air gesture could not start: " + (cause instanceof Error ? cause.message : String(cause)) + " Use the diagonal swipe area to send.");
+        }
+      }
+    }
+
+    void startHandTracking();
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(animationFrame);
+      landmarker?.close();
+      stream?.getTracks().forEach((track) => track.stop());
+      if (cameraVideoRef.current) cameraVideoRef.current.srcObject = null;
+    };
+  }, [pendingHostFile, launchingHostTransfer]);
 
   async function uploadTransfer() {
     if (!selectedServer || !sessionToken || !isTauri()) return;
@@ -542,37 +670,61 @@ export default function App() {
             </button>
           </div>
           {pendingHostFile && (
-            <div
-              className={"host-swipe-target " + (swipeDistance > 0 ? "dragging" : "") + (launchingHostTransfer ? " sending" : "")}
-              role="group"
-              aria-label="Swipe selected file toward Android to send"
-              onPointerDown={(event) => {
-                if (launchingHostTransfer) return;
-                setSwipeStartX(event.clientX);
-                setSwipeDistance(0);
-                event.currentTarget.setPointerCapture(event.pointerId);
-              }}
-              onPointerMove={(event) => {
-                if (swipeStartX !== null) setSwipeDistance(Math.max(0, Math.min(180, event.clientX - swipeStartX)));
-              }}
-              onPointerUp={(event) => {
-                if (swipeStartX !== null && event.clientX - swipeStartX >= 100) void launchHostTransfer();
-                setSwipeStartX(null);
-                setSwipeDistance(0);
-              }}
-              onPointerCancel={() => { setSwipeStartX(null); setSwipeDistance(0); }}
-            >
-              <div className="host-swipe-file" style={{ transform: "translateX(" + swipeDistance + "px)" }}>
-                <span className="host-swipe-file-icon">↗</span>
-                <span><strong>{pendingHostFile.fileName}</strong><small>{(pendingHostFile.size / 1024 / 1024).toFixed(2)} MB</small></span>
+            <>
+              <div className="host-gesture-row">
+                <div className="host-camera-preview">
+                  <video ref={cameraVideoRef} autoPlay muted playsInline />
+                  <span className="host-camera-live"><i /> CAMERA</span>
+                </div>
+                <div className="host-gesture-copy">
+                  <strong>Catch &amp; Drop</strong>
+                  <small>{gestureStatus}</small>
+                  <div className="host-gesture-meter"><span style={{ width: (gestureProgress * 100) + "%" }} /></div>
+                  <small>Close your fist to grab · move ↗ · open your hand to send</small>
+                </div>
               </div>
-              <div className="host-swipe-arrow">⟶</div>
-              <div className="host-swipe-phone"><span>▯</span><small>ANDROID</small></div>
-              <small className="host-swipe-hint">{launchingHostTransfer ? "Sending and verifying…" : "Swipe right to send"}</small>
-            </div>
-          )}
-          {pendingHostFile && !launchingHostTransfer && (
-            <button className="send-now" onClick={launchHostTransfer}>Send now instead</button>
+              <div
+                className={"host-swipe-target " + (swipeDistance > 0 ? "dragging" : "") + (launchingHostTransfer ? " sending" : "")}
+                role="group"
+                aria-label="Swipe selected file diagonally from the lower-left corner to the upper-right corner to send"
+                onPointerDown={(event) => {
+                  if (launchingHostTransfer) return;
+                  const bounds = event.currentTarget.getBoundingClientRect();
+                  const x = event.clientX - bounds.left;
+                  const y = event.clientY - bounds.top;
+                  if (x > bounds.width * 0.48 || y < bounds.height * 0.42) return;
+                  setSwipeStart({ x: event.clientX, y: event.clientY });
+                  setSwipeDistance(0);
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={(event) => {
+                  if (swipeStart !== null) {
+                    const dx = event.clientX - swipeStart.x;
+                    const dy = event.clientY - swipeStart.y;
+                    setSwipeDistance(Math.min(260, Math.hypot(dx, dy)));
+                  }
+                }}
+                onPointerUp={(event) => {
+                  if (swipeStart !== null) {
+                    const dx = event.clientX - swipeStart.x;
+                    const dy = event.clientY - swipeStart.y;
+                    if (dx >= 100 && dy <= -55) void launchHostTransfer();
+                  }
+                  setSwipeStart(null);
+                  setSwipeDistance(0);
+                }}
+                onPointerCancel={() => { setSwipeStart(null); setSwipeDistance(0); }}
+              >
+                <div className="host-swipe-corner host-swipe-start">START</div>
+                <div className="host-swipe-corner host-swipe-end">ANDROID</div>
+                <div className="host-swipe-diagonal">↗</div>
+                <div className="host-swipe-file" style={{ transform: swipeStart ? "translate(" + Math.min(150, Math.max(0, swipeDistance * 0.72)) + "px, -" + Math.min(75, swipeDistance * 0.36) + "px)" : "translate(0, 0)" }}>
+                  <span className="host-swipe-file-icon">↗</span>
+                  <span><strong>{pendingHostFile.fileName}</strong><small>{(pendingHostFile.size / 1024 / 1024).toFixed(2)} MB</small></span>
+                </div>
+                <small className="host-swipe-hint">{launchingHostTransfer ? "Sending and verifying…" : "Swipe from bottom-left to top-right to send"}</small>
+              </div>
+            </>
           )}
         </section>
         )}
