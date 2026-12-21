@@ -2,6 +2,7 @@ package com.airling.mobile
 
 import android.Manifest
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.content.pm.PackageManager
@@ -11,6 +12,8 @@ import android.os.Bundle
 import android.util.Base64
 import android.widget.Button
 import android.widget.TextView
+import android.widget.LinearLayout
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
@@ -57,6 +60,18 @@ class MainActivity : AppCompatActivity() {
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     private var pairingPayload: PairingPayload? = null
     private var sessionToken: String? = null
+    private var transferClient: TransferClient? = null
+    private lateinit var transferPanel: View
+    private lateinit var transferList: LinearLayout
+    private lateinit var transferStatus: TextView
+    private var pendingDownload: AirlingTransfer? = null
+
+    private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) uploadSelectedFile(uri) }
+    private val downloadPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val transfer = pendingDownload
+        pendingDownload = null
+        if (uri != null && transfer != null) saveDownloadedFile(uri, transfer)
+    }
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startCamera()
@@ -69,6 +84,12 @@ class MainActivity : AppCompatActivity() {
         previewView = findViewById(R.id.cameraPreview)
         statusText = findViewById(R.id.statusText)
         scanButton = findViewById(R.id.scanButton)
+        transferPanel = findViewById(R.id.transferPanel)
+        transferList = findViewById(R.id.transferList)
+        transferStatus = findViewById(R.id.transferStatus)
+        transferPanel.visibility = View.GONE
+        findViewById<Button>(R.id.uploadButton).setOnClickListener { uploadPicker.launch(arrayOf("*/*")) }
+        findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
         nsdManager = getSystemService(Context.NSD_SERVICE) as NsdManager
         cameraExecutor = Executors.newSingleThreadExecutor()
         networkExecutor = Executors.newSingleThreadExecutor()
@@ -77,6 +98,9 @@ class MainActivity : AppCompatActivity() {
         scanButton.setOnClickListener {
             pairingPayload = null
             sessionToken = null
+            transferClient = null
+            transferPanel.visibility = View.GONE
+            previewView.visibility = View.VISIBLE
             scanBusy.set(false)
             showStatus("Point the camera at the QR displayed by your Airling host.")
             ensureCameraPermission()
@@ -250,11 +274,15 @@ class MainActivity : AppCompatActivity() {
                         "The host returned an invalid session token."
                     }
                     sessionToken = token
+                    transferClient = TransferClient(host, payload.port, payload.certificate, token)
                 }
                 runOnUiThread {
                     showStatus("Securely paired with ${payload.serviceName}. Your session token stays in memory.")
                     scanButton.text = "Pair another device"
+                    previewView.visibility = View.GONE
+                    transferPanel.visibility = View.VISIBLE
                     scanBusy.set(true)
+                    refreshTransfers()
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -263,6 +291,97 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+
+    private fun refreshTransfers() {
+        val client = transferClient ?: return
+        transferStatus.text = "Refreshing transfers…"
+        networkExecutor.execute {
+            try {
+                val items = client.listTransfers()
+                runOnUiThread {
+                    transferList.removeAllViews()
+                    if (items.isEmpty()) {
+                        transferStatus.text = "No files shared yet. Send a file to get started."
+                    } else {
+                        transferStatus.text = "${items.size} shared files"
+                        items.forEach { transfer ->
+                            val row = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(0, 16, 0, 16)
+                            }
+                            val title = TextView(this).apply {
+                                text = transfer.fileName
+                                textSize = 16f
+                                setTextColor(android.graphics.Color.rgb(237, 245, 240))
+                            }
+                            val detail = TextView(this).apply {
+                                text = "${formatBytes(transfer.size)} · ${transfer.createdAt}"
+                                textSize = 12f
+                                setTextColor(android.graphics.Color.rgb(145, 163, 154))
+                            }
+                            val download = Button(this).apply {
+                                text = "Save to this phone"
+                                setOnClickListener { pendingDownload = transfer; downloadPicker.launch(transfer.fileName) }
+                            }
+                            row.addView(title)
+                            row.addView(detail)
+                            row.addView(download)
+                            transferList.addView(row)
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread { transferStatus.text = error.message ?: "Could not load transfers." }
+            }
+        }
+    }
+
+    private fun saveDownloadedFile(uri: Uri, transfer: AirlingTransfer) {
+        val client = transferClient ?: return
+        transferStatus.text = "Downloading ${transfer.fileName}…"
+        networkExecutor.execute {
+            val temporary = java.io.File(cacheDir, "airling-${transfer.id}.part")
+            try {
+                client.download(transfer, temporary) { received, total ->
+                    runOnUiThread { transferStatus.text = "Receiving ${formatBytes(received)} / ${formatBytes(total)}" }
+                }
+                contentResolver.openOutputStream(uri, "w")?.use { output ->
+                    temporary.inputStream().use { input -> input.copyTo(output) }
+                } ?: throw IllegalStateException("Could not write to the selected destination.")
+                temporary.delete()
+                runOnUiThread { transferStatus.text = "Saved and verified ${transfer.fileName}." }
+            } catch (error: Exception) {
+                temporary.delete()
+                runOnUiThread { transferStatus.text = error.message ?: "Download failed." }
+            }
+        }
+    }
+
+    private fun uploadSelectedFile(uri: Uri) {
+        val client = transferClient ?: return
+        transferStatus.text = "Preparing upload…"
+        networkExecutor.execute {
+            try {
+                val uploaded = client.upload(this, uri) { sent, total ->
+                    runOnUiThread { transferStatus.text = "Sending ${formatBytes(sent)} / ${formatBytes(total)}" }
+                }
+                runOnUiThread {
+                    transferStatus.text = "Uploaded and verified ${uploaded.fileName}."
+                    refreshTransfers()
+                }
+            } catch (error: Exception) {
+                runOnUiThread { transferStatus.text = error.message ?: "Upload failed." }
+            }
+        }
+    }
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> "%.1f KB".format(bytes / 1024.0)
+        bytes < 1024L * 1024L * 1024L -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+        else -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
     }
 
     private fun parseCertificate(pem: String): X509Certificate {
@@ -302,6 +421,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         stopServiceDiscovery()
+        transferClient = null
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
         if (::networkExecutor.isInitialized) networkExecutor.shutdown()
         if (::scanner.isInitialized) scanner.close()
