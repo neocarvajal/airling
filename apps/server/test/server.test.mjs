@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -38,6 +38,22 @@ async function pair(baseUrl) {
   assert.equal(claim.status, 200);
   return (await claim.json()).token;
 }
+
+test("startup removes abandoned partial upload files", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-stale-upload-"));
+  const stalePath = join(storageDirectory, "123e4567-e89b-12d3-a456-426614174000.part");
+  await writeFile(stalePath, Buffer.alloc(1024));
+  const port = 49000 + Math.floor(Math.random() * 500);
+  const running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+  await assert.rejects(readFile(stalePath), { code: "ENOENT" });
+});
 
 test("pairing protects transfers and transfer metadata survives restart", async (t) => {
   const storageDirectory = await mkdtemp(join(tmpdir(), "airling-test-"));
