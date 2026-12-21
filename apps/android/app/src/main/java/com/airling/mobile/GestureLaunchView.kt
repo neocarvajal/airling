@@ -14,8 +14,9 @@ import kotlin.math.abs
 
 class GestureLaunchView @JvmOverloads constructor(
     context: Context,
-    attrs: AttributeSet? = null
-) : View(context, attrs) {
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : View(context, attrs, defStyleAttr) {
     var onLaunch: (() -> Unit)? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var downY = 0f
