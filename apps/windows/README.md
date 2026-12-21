@@ -77,3 +77,16 @@ TLS transport is configured on the server with `AIRLING_TLS_CERT` and `AIRLING_T
 ## Validation
 
 The server test suite, Windows frontend build, native Windows Rust tests, and embedded runtime preparation are validated by the current CI workflow when its latest run succeeds. Real Windows-to-host and Windows-to-Android transfers still require manual device testing. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous.
+
+## Windows installer experience
+
+The Windows NSIS installer is configured for a straightforward first-run experience:
+
+- Uses the Airling application icon for the installer, installed app, and uninstaller.
+- Installs for the current Windows user by default, so it does not request administrator access for a normal installation.
+- Uses the operating system language automatically, with English and Spanish translations available.
+- Creates the Airling Start Menu folder.
+- Uses LZMA compression to keep the installer smaller.
+- Downloads the Microsoft Edge WebView2 bootstrapper when the required runtime is missing; existing installations are reused.
+
+The installer keeps the standard Windows setup flow familiar: welcome, installation, and completion. The app and its embedded transfer server are installed together; users do not need to install Node.js or configure the server separately.
