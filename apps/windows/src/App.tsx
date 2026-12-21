@@ -130,6 +130,14 @@ export default function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  useEffect(() => {
+    if (!historyOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setHistoryOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [historyOpen]);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -1108,7 +1116,13 @@ export default function App() {
         </section>
       )}
       {historyOpen && (
-        <div className="history-overlay" role="dialog" aria-modal="true" aria-labelledby="history-title">
+        <div
+          className="history-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="history-title"
+          onClick={(event) => { if (event.target === event.currentTarget) setHistoryOpen(false); }}
+        >
           <section className="history-window">
             <header className="history-window-header">
               <div><p className="eyebrow">AIRLING FILES</p><h2 id="history-title">Files &amp; activity</h2><small>Search and manage files currently available through your paired devices.</small></div>
