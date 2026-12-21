@@ -107,7 +107,7 @@ shopt -s nullglob
 WINDOWS_CANDIDATES=("$WINDOWS_DIR"/*.exe "$WINDOWS_DIR"/*.msi)
 shopt -u nullglob
 for asset in "${WINDOWS_CANDIDATES[@]}"; do
-  if [[ "$(basename "$asset")" == *"_\${VERSION}_"* ]]; then
+  if [[ "$(basename "$asset")" == *"_${VERSION}_"* ]]; then
     ASSETS+=("$asset")
   else
     echo "Skipping installer from another version: $(basename "$asset")"
