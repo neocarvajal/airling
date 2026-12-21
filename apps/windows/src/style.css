@@ -5,8 +5,8 @@
 .hero-actions .scan { flex: 0 0 auto; white-space: nowrap; }
 .hero-feedback { grid-column: 1 / -1; min-width: 0; }
 .hero-feedback .error, .hero-feedback .notice { margin: 0; overflow-wrap: anywhere; }
-.app-feedback-slot { min-height: 0; margin: -34px 0 24px; padding: 0; }
-.app-feedback-slot:empty { display: none; }
+.app-feedback-slot { min-height: 42px; margin: 0 0 12px; padding: 0; }
+.app-feedback-slot:empty { visibility: hidden; }
 .app-feedback-slot .error, .app-feedback-slot .notice { margin: 0; padding: 10px 13px; border: 1px solid #2c4166; border-radius: 9px; background: #141d33; overflow-wrap: anywhere; }
 .app-feedback-slot .notice { color: #75eee3; }
 .app-feedback-slot .error { color: #ff9b9b; border-color: #71404b; background: #281923; }
