@@ -76,7 +76,7 @@ function mergeTransferLists(
   );
 }
 
-export default function fileTypeIcon(fileName: string): string {
+function fileTypeIcon(fileName: string): string {
   const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
   if (["pdf"].includes(extension)) return "📕";
   if (["doc", "docx", "odt", "rtf"].includes(extension)) return "📘";
@@ -90,7 +90,7 @@ export default function fileTypeIcon(fileName: string): string {
   return "📄";
 }
 
-function App() {
+export default function App() {
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
   const [pairingCode, setPairingCode] = useState("");
