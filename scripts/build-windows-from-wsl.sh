@@ -3,6 +3,9 @@ set -Eeuo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 REPO_ROOT="$(cd "$REPO_ROOT" && pwd)"
+
+# A release build always gets a new patch version committed on main first.
+bash "$REPO_ROOT/scripts/bump-version-before-build.sh"
 CURRENT_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 BUILD_DIR="/mnt/c/Users/neoca/airling-build"
 OUTPUT_DIR="$REPO_ROOT/artifacts/windows"
