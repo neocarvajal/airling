@@ -978,7 +978,11 @@ export default function App() {
                   <progress max={transferProgress.totalBytes || 1} value={Math.min(transferProgress.transferredBytes, transferProgress.totalBytes)} />
                   <div className="transfer-progress-meta">
                     <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB / {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
-                    <small>{transferProgress.speedBytesPerSecond > 0 ? `${(transferProgress.speedBytesPerSecond / 1024 / 1024).toFixed(1)} MB/s` : "Calculating speed…"}</small>
+                    <small>{transferProgress.transferredBytes >= transferProgress.totalBytes && transferProgress.totalBytes > 0
+                      ? "Verifying integrity…"
+                      : transferProgress.speedBytesPerSecond > 0
+                        ? `${(transferProgress.speedBytesPerSecond / 1024 / 1024).toFixed(1)} MB/s · ${transferProgress.etaSeconds === null ? "Calculating time…" : transferProgress.etaSeconds >= 3600 ? `${Math.floor(transferProgress.etaSeconds / 3600)}h ${Math.ceil((transferProgress.etaSeconds % 3600) / 60)}m left` : transferProgress.etaSeconds >= 60 ? `${Math.floor(transferProgress.etaSeconds / 60)}m ${Math.ceil(transferProgress.etaSeconds % 60)}s left` : `${Math.ceil(transferProgress.etaSeconds)}s left`}`
+                        : "Calculating speed…"}</small>
                   </div>
                   {transferProgress.transferredBytes < transferProgress.totalBytes && (
                     <button className="select-device transfer-cancel" type="button" onClick={cancelActiveTransfer}>Cancel transfer</button>
