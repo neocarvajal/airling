@@ -1439,3 +1439,28 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
   color: #c8fbff;
   font-size: 28px;
 }
+
+
+.host-file-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: stretch;
+  margin-top: 10px;
+}
+.host-file-actions .host-send-now { margin-top: 0; }
+.host-file-actions .host-cancel-selection {
+  min-width: 112px;
+  border: 1px solid rgba(172, 190, 218, .2);
+  color: #d5deef;
+  background: rgba(125, 145, 177, .1);
+}
+.host-file-actions .host-cancel-selection:hover:not(:disabled) {
+  border-color: rgba(240, 126, 140, .5);
+  color: #ffe2e6;
+  background: rgba(240, 126, 140, .12);
+}
+@media (max-width: 520px) {
+  .host-file-actions { grid-template-columns: 1fr; }
+  .host-file-actions .host-cancel-selection { width: 100%; }
+}
