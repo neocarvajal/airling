@@ -30,6 +30,23 @@
         <TextView android:id="@+id/transferStatus" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:text="Loading transfers…"
             android:textColor="#91A39A" android:textSize="13sp" android:layout_marginBottom="12dp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical"
+            android:padding="12dp" android:layout_marginBottom="10dp"
+            android:background="#1B2A24">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Available to receive" android:textColor="#EDF5F0"
+                    android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Keep Airling listening for files from your PC"
+                    android:textColor="#91A39A" android:textSize="11sp" />
+            </LinearLayout>
+            <Switch android:id="@+id/receiveSwitch" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:checked="true"
+                android:contentDescription="Available to receive files" />
+        </LinearLayout>
         <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
             android:layout_weight="1" android:fillViewport="true">
             <LinearLayout android:id="@+id/transferList" android:layout_width="match_parent"
