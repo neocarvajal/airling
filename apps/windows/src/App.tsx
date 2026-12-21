@@ -472,6 +472,7 @@ export default function App() {
   async function downloadTransfer(transfer: TransferMetadata) {
     if (!selectedServer || !sessionToken || !isTauri()) return;
     setDownloadingTransferId(transfer.id);
+    transferSampleRef.current = null;
     setTransferProgress(null);
     setError("");
     setNotice("");
@@ -490,7 +491,8 @@ export default function App() {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setDownloadingTransferId("");
-      setTransferProgress(null);
+      transferSampleRef.current = null;
+    setTransferProgress(null);
     }
   }
 
@@ -605,6 +607,7 @@ export default function App() {
   async function launchHostTransfer() {
     if (!pendingHostFile || launchingHostTransfer || !isTauri()) return;
     setLaunchingHostTransfer(true);
+    transferSampleRef.current = null;
     setTransferProgress(null);
     setError("");
     setNotice("");
@@ -619,7 +622,8 @@ export default function App() {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setLaunchingHostTransfer(false);
-      setTransferProgress(null);
+      transferSampleRef.current = null;
+    setTransferProgress(null);
     }
   }
 
@@ -742,7 +746,8 @@ export default function App() {
                   sent = true;
                   setGestureStatus("Sending to Android…");
                   setLaunchingHostTransfer(true);
-                  setTransferProgress(null);
+                  transferSampleRef.current = null;
+    setTransferProgress(null);
                   setError("");
                   setNotice("");
                   void invoke<string>("launch_host_transfer")
@@ -755,7 +760,8 @@ export default function App() {
                     .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)))
                     .finally(() => {
                       setLaunchingHostTransfer(false);
-                      setTransferProgress(null);
+                      transferSampleRef.current = null;
+    setTransferProgress(null);
                     });
                 }
               }
@@ -796,6 +802,7 @@ export default function App() {
   async function uploadTransfer() {
     if (!selectedServer || !sessionToken || !isTauri()) return;
     setUploading(true);
+    transferSampleRef.current = null;
     setTransferProgress(null);
     setError("");
     setNotice("");
@@ -816,7 +823,8 @@ export default function App() {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setUploading(false);
-      setTransferProgress(null);
+      transferSampleRef.current = null;
+    setTransferProgress(null);
     }
   }
   async function claimPairing() {
