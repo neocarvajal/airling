@@ -1667,3 +1667,16 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   .air-grab-modal, .air-grab-modal-card { animation: none; }
 }
+
+.air-grab-modal.is-closing { animation: air-grab-backdrop-out 360ms ease-in both; }
+.air-grab-modal.is-closing .air-grab-modal-card {
+  animation: air-grab-card-out 360ms cubic-bezier(.55,0,.8,.35) both;
+}
+@keyframes air-grab-backdrop-out { to { opacity: 0; } }
+@keyframes air-grab-card-out {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-34px) scale(.62); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .air-grab-modal.is-closing, .air-grab-modal.is-closing .air-grab-modal-card { animation: none; }
+}
