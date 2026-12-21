@@ -1117,7 +1117,7 @@ class MainActivity : AppCompatActivity() {
                 mainHandler.post {
                     if (!eventsActive || uploadInProgress) return@post
                     lastArrivedTransferId = transfer.id
-                    showIncomingFileBounce(transfer.fileName, "Ready to save on this phone")
+                    showIncomingFileBounce(transfer.fileName, "Ready to open or save")
                     transferStatus.text = "Received from your PC: ${transfer.fileName}"
                     refreshTransfers()
                 }
