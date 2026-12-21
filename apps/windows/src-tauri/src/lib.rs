@@ -560,6 +560,24 @@ struct HostFileSelection {
 }
 
 #[tauri::command]
+fn queue_host_file(path: String, state: State<'_, PendingHostFileState>) -> Result<HostFileSelection, String> {
+    let path = PathBuf::from(path);
+    let metadata = std::fs::metadata(&path)
+        .map_err(|_| "Airling could not read the dropped file.".to_string())?;
+    if !metadata.is_file() || metadata.len() > 2 * 1024 * 1024 * 1024 {
+        return Err("Drop a regular file no larger than 2 GiB.".into());
+    }
+    let file_name = path.file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty() && name.len() <= 255 && name.is_ascii() && !name.chars().any(char::is_control))
+        .ok_or_else(|| "The dropped file name is not supported. Use an ASCII file name.".to_string())?
+        .to_string();
+    let selection = HostFileSelection { file_name, size: metadata.len() };
+    *state.0.lock().map_err(|_| "Could not access the pending transfer.".to_string())? = Some(path);
+    Ok(selection)
+}
+
+#[tauri::command]
 fn select_host_file(state: State<'_, PendingHostFileState>) -> Result<Option<HostFileSelection>, String> {
     let Some(path) = rfd::FileDialog::new().pick_file() else {
         return Ok(None);
@@ -1029,6 +1047,7 @@ pub fn run() {
             download_transfer,
             upload_transfer,
             select_host_file,
+            queue_host_file,
             launch_host_transfer,
             start_event_listener,
             stop_event_listener,
