@@ -610,7 +610,7 @@ async fn upload_transfer(
         }
         chunk
     });
-    let response = client
+    let request = client
         .post(format!("{base_url}/api/transfers"))
         .bearer_auth(token)
         .header("content-type", "application/octet-stream")
@@ -619,9 +619,11 @@ async fn upload_transfer(
         .header("x-airling-file-size", expected_size)
         .header("x-airling-sha256", &expected_hash)
         .body(reqwest::Body::wrap_stream(stream))
-        .send()
-        .await
-        .map_err(|error| if cancellation.is_cancelled() { "Transfer cancelled.".to_string() } else { format!("The upload was interrupted or the Airling host is unreachable: {error}") })?;
+        .send();
+    let response = tokio::select! {
+        _ = cancellation.cancelled() => return Err("Transfer cancelled.".into()),
+        result = request => result.map_err(|error| if cancellation.is_cancelled() { "Transfer cancelled.".to_string() } else { format!("The upload was interrupted or the Airling host is unreachable: {error}") })?,
+    };
     if !response.status().is_success() {
         return Err(match response.status().as_u16() {
             401 => "The session expired. Pair this device again.".into(),
@@ -813,7 +815,7 @@ async fn upload_selected_file_to_host(
         }
         chunk
     });
-    let response = client
+    let request = client
         .post("https://127.0.0.1:4318/api/transfers")
         .bearer_auth(token)
         .header("content-type", "application/octet-stream")
@@ -822,9 +824,11 @@ async fn upload_selected_file_to_host(
         .header("x-airling-file-size", expected_size)
         .header("x-airling-sha256", &expected_hash)
         .body(reqwest::Body::wrap_stream(stream))
-        .send()
-        .await
-        .map_err(|error| if cancellation.is_cancelled() { "Transfer cancelled.".to_string() } else { format!("The local Airling host could not store the selected file: {error}") })?;
+        .send();
+    let response = tokio::select! {
+        _ = cancellation.cancelled() => return Err("Transfer cancelled.".into()),
+        result = request => result.map_err(|error| if cancellation.is_cancelled() { "Transfer cancelled.".to_string() } else { format!("The local Airling host could not store the selected file: {error}") })?,
+    };
     if !response.status().is_success() {
         return Err(match response.status().as_u16() {
             401 => "The local upload session expired. Try again.".into(),
