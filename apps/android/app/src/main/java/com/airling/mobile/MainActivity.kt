@@ -164,19 +164,49 @@ class MainActivity : AppCompatActivity() {
                 certificate.checkValidity()
                 var activeHost = stored.host
                 var client = TransferClient(activeHost, stored.port, certificate, stored.token)
+                var reachable = false
                 try {
                     client.listTransfers()
-                } catch (_: Exception) {
-                    activeHost = discoverPairedHost(stored.serviceName, stored.port)
-                        ?: throw IllegalStateException("The paired Airling host was not found on the local network.")
-                    client = TransferClient(activeHost, stored.port, certificate, stored.token)
-                    client.listTransfers()
-                    SecureSessionStore.save(this, stored.copy(host = activeHost))
+                    reachable = true
+                } catch (error: Exception) {
+                    if (error.message?.contains("session expired", ignoreCase = true) == true) {
+                        SecureSessionStore.clear(this)
+                        runOnUiThread {
+                            showStatus("This pairing was revoked or expired. Scan the host QR to pair again.")
+                            ensureCameraPermission()
+                        }
+                        return@execute
+                    }
+                    val discoveredHost = try {
+                        discoverPairedHost(stored.serviceName, stored.port)
+                    } catch (_: Exception) { null }
+                    if (discoveredHost != null) {
+                        activeHost = discoveredHost
+                        client = TransferClient(activeHost, stored.port, certificate, stored.token)
+                        try {
+                            client.listTransfers()
+                            reachable = true
+                        } catch (retryError: Exception) {
+                            if (retryError.message?.contains("session expired", ignoreCase = true) == true) {
+                                SecureSessionStore.clear(this)
+                                runOnUiThread {
+                                    showStatus("This pairing was revoked or expired. Scan the host QR to pair again.")
+                                    ensureCameraPermission()
+                                }
+                                return@execute
+                            }
+                        }
+                        if (activeHost != stored.host) SecureSessionStore.save(this, stored.copy(host = activeHost))
+                    }
                 }
                 transferClient = client
                 sessionToken = stored.token
                 runOnUiThread {
-                    showStatus("Reconnected securely to ${stored.serviceName}. No QR scan is needed.")
+                    showStatus(if (reachable) {
+                        "Reconnected securely to ${stored.serviceName}. No QR scan is needed."
+                    } else {
+                        "Your pairing is saved. The host is offline; Airling will reconnect when it is available."
+                    })
                     scanButton.text = "Pair another device"
                     scannerContainer.visibility = View.GONE
                     transferPanel.visibility = View.VISIBLE
@@ -187,13 +217,12 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
                 SecureSessionStore.clear(this)
                 runOnUiThread {
-                    showStatus("The saved session could not be restored. Pair this device again.")
+                    showStatus("The saved pairing could not be read. Scan the host QR to pair again.")
                     ensureCameraPermission()
                 }
             }
         }
     }
-
     private fun discoverPairedHost(serviceName: String, expectedPort: Int): String? {
         val result = AtomicReference<String?>(null)
         val completed = CountDownLatch(1)
