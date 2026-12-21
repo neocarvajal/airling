@@ -158,8 +158,9 @@ internal class TransferClient(
             name to size
         } ?: throw IllegalStateException("Could not read the selected file details.")
         val fileName = metadata.first?.takeIf { it.isNotBlank() } ?: "shared-file"
-        require(fileName.length <= 255 && !fileName.contains('/') && !fileName.contains('\\') &&
-            fileName.none { it.code !in 32..126 }) { "The selected file name is not supported." }
+        require(fileName.toByteArray(Charsets.UTF_8).size <= 255 &&
+            !fileName.contains('/') && !fileName.contains('\\') &&
+            fileName.none { it.isISOControl() }) { "The selected file name is not supported." }
         val size = metadata.second ?: throw IllegalStateException("The selected file does not report a known size.")
         require(size in 0..MAX_FILE_SIZE) { "Airling supports files up to 2 GB." }
         if (cancellationRequested.get()) throw IOException("Transfer cancelled.")
@@ -204,7 +205,7 @@ internal class TransferClient(
         val request = Request.Builder()
             .url(baseUrl() + "/api/transfers")
             .header("Authorization", "Bearer $token")
-            .header("X-Airling-File-Name", fileName)
+            .header("X-Airling-File-Name-Utf8", fileName.toByteArray(Charsets.UTF_8).joinToString("") { "%02x".format(it) })
             .header("X-Airling-File-Size", size.toString())
             .header("X-Airling-SHA256", hash)
             .post(body)
