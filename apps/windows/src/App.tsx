@@ -947,28 +947,52 @@ export default function App() {
       )}
       <header className="topbar">
         <div className="wordmark"><span className="mark">A</span> airling</div>
-        <div className="topbar-actions">
-          <button className="history-link" onClick={openTransferCenter}>Files &amp; activity <span>{hostTransfers.length + transfers.length}</span></button>
-          <Badge className={`status host-${hostServerStatus.status}`} color={hostServerStatus.status === "running" ? "jade" : hostServerStatus.status === "error" ? "red" : "gray"} variant="soft" title={hostServerStatus.message ?? "Airling local sharing status"}>
-            {hostServerStatus.status === "running" ? "Sharing ready" : hostServerStatus.status === "starting" ? "Starting Airling" : hostServerStatus.status === "stopped" ? "Sharing paused" : "Host needs attention"}
-          </Badge>
-        </div>
       </header>
-
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">YOUR LOCAL FILE SPACE</p>
-          <h1>Send files.<br /><em>Simply.</em></h1>
-          <p className="intro">
-            Your devices, connected privately on the same network.
-          </p>
+      <section className="quick-settings" aria-label="Sharing controls">
+        <div className="host-switch-list">
+          <div className="host-switch-row">
+            <div className="host-switch-copy">
+              <strong>Share files from this PC</strong>
+              <small>Allow paired devices to send files here and access shared transfers.</small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hostServerStatus.enabled}
+              aria-label="Share files from this PC"
+              className={"toggle-switch " + (hostServerStatus.enabled ? "on" : "")}
+              onClick={() => updateHostSharing(!hostServerStatus.enabled)}
+              disabled={updatingHostSettings || hostServerStatus.status === "starting"}
+            ><span /></button>
+          </div>
+          <div className="host-switch-row">
+            <div className="host-switch-copy">
+              <strong>Visible on local network</strong>
+              <small>Let nearby Airling devices find this PC automatically. Paired devices can still connect when discovery is off.</small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hostServerStatus.discoverable}
+              aria-label="Visible on local network"
+              className={"toggle-switch " + (hostServerStatus.discoverable ? "on" : "")}
+              onClick={() => updateHostDiscoverability(!hostServerStatus.discoverable)}
+              disabled={updatingHostSettings || hostServerStatus.status !== "running"}
+            ><span /></button>
+          </div>
         </div>
-        <div className="hero-actions">
-          <Button className="scan" color="jade" variant="solid" size="3" onClick={discover} disabled={scanning || pairing}>
-            {scanning ? "Searching…" : "Find other PCs"}
-          </Button>
+        <div className="host-service-footer">
+          <span className={"service-light " + (hostServerStatus.status === "running" ? "active" : "")} />
+          <span>{hostServerStatus.status === "running"
+            ? (hostServerStatus.discoverable ? "Secure sharing active · Discoverable" : "Secure sharing active · Hidden from discovery")
+            : hostServerStatus.status === "starting" ? "Preparing secure sharing…" : hostServerStatus.status === "stopped" ? "Sharing is paused" : "The sharing service needs attention"}</span>
+          {hostServerStatus.status === "error" && (
+            <button className="select-device" onClick={() => updateHostSharing(true)} disabled={updatingHostSettings}>Retry</button>
+          )}
         </div>
+        {hostServerStatus.message && <p className="error" role="alert">{hostServerStatus.message}</p>}
       </section>
+
       <div className="app-feedback-slot" aria-live="polite">
         {error && <p className="error" role="alert">{error}</p>}
         {!error && notice && <p className="notice" role="status">{notice}</p>}
@@ -1070,52 +1094,7 @@ export default function App() {
           )}
         </section>
         )}
-        <details className="compact-settings">
-          <summary>Sharing and visibility settings</summary>
-        <div className="host-switch-list">
-          <div className="host-switch-row">
-            <div className="host-switch-copy">
-              <strong>Share files from this PC</strong>
-              <small>Allow paired devices to send files here and access shared transfers.</small>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={hostServerStatus.enabled}
-              aria-label="Share files from this PC"
-              className={"toggle-switch " + (hostServerStatus.enabled ? "on" : "")}
-              onClick={() => updateHostSharing(!hostServerStatus.enabled)}
-              disabled={updatingHostSettings || hostServerStatus.status === "starting"}
-            ><span /></button>
-          </div>
-          <div className="host-switch-row">
-            <div className="host-switch-copy">
-              <strong>Visible on local network</strong>
-              <small>Let nearby Airling devices find this PC automatically. Paired devices can still connect when discovery is off.</small>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={hostServerStatus.discoverable}
-              aria-label="Visible on local network"
-              className={"toggle-switch " + (hostServerStatus.discoverable ? "on" : "")}
-              onClick={() => updateHostDiscoverability(!hostServerStatus.discoverable)}
-              disabled={updatingHostSettings || hostServerStatus.status !== "running"}
-            ><span /></button>
-          </div>
-        </div>
 
-        <div className="host-service-footer">
-          <span className={"service-light " + (hostServerStatus.status === "running" ? "active" : "")} />
-          <span>{hostServerStatus.status === "running"
-            ? (hostServerStatus.discoverable ? "Secure sharing active · Discoverable" : "Secure sharing active · Hidden from discovery")
-            : hostServerStatus.status === "starting" ? "Preparing secure sharing…" : hostServerStatus.status === "stopped" ? "Sharing is paused" : "The sharing service needs attention"}</span>
-          {hostServerStatus.status === "error" && (
-            <button className="select-device" onClick={() => updateHostSharing(true)} disabled={updatingHostSettings}>Retry</button>
-          )}
-        </div>
-        {hostServerStatus.message && <p className="error" role="alert">{hostServerStatus.message}</p>}
-        </details>
 
         {hostServerStatus.status === "running" && (
           <details className="compact-pairing">
@@ -1167,14 +1146,16 @@ export default function App() {
       </section>
 
       <section className="devices" aria-live="polite">
-        <div className="section-heading">
-          <h2>Other Airling hosts</h2>
-          <span>{servers.length}</span>
+        <div className="section-heading devices-heading">
+          <div><h2>Devices</h2><span>{servers.length}</span></div>
+          <Button className="scan" color="jade" variant="solid" size="2" onClick={discover} disabled={scanning || pairing}>
+            {scanning ? "Searching…" : "Find Devices"}
+          </Button>
         </div>
         {servers.length === 0 ? (
           <div className="empty">
             <div className="radar"><span /><span /><span /></div>
-            <p>{scanning ? "Looking for other Airling PCs…" : "No devices found yet"}</p>
+            <p>{scanning ? "Searching for Airling devices…" : "No devices found yet"}</p>
             <small>This search finds other Airling hosts. Pair your phone by scanning the QR code in the panel above.</small>
           </div>
         ) : (
