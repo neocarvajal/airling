@@ -329,7 +329,7 @@ async fn stop_embedded_server_gracefully(app: &AppHandle) -> Result<(), String> 
     let _ = local_host_control_request("/api/host/shutdown", None).await?;
     let state = app.state::<EmbeddedServerState>();
     for _ in 0..200 {
-        thread::sleep(Duration::from_millis(100));
+        tokio::time::sleep(Duration::from_millis(100)).await;
         let mut child_slot = state.child.lock().map_err(|_| "Could not access the embedded server state.".to_string())?;
         if let Some(child) = child_slot.as_mut() {
             match child.try_wait() {
