@@ -475,6 +475,18 @@ class MainActivity : AppCompatActivity() {
         if (::scanLine.isInitialized) scanLine.visibility = View.GONE
     }
 
+    private fun stopPairingCamera() {
+        if (!::previewView.isInitialized) return
+        val providerFuture = ProcessCameraProvider.getInstance(this)
+        providerFuture.addListener({
+            try {
+                providerFuture.get().unbindAll()
+            } catch (_: Exception) {
+                // Pairing continues over the network even if camera shutdown fails.
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
     private fun vibrateForQrRead() {
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
@@ -657,13 +669,22 @@ class MainActivity : AppCompatActivity() {
             showStatus("Could not search for nearby devices: ${error.message}")
         }
     }
-    private fun connectToHostAddress(host: String, payload: PairingPayload) {
+    private fun connectToHostAddress(
+        host: String,
+        payload: PairingPayload,
+        fallbackToDiscovery: Boolean = false
+    ) {
         if (!host.matches(Regex("(?i)[a-z0-9.-]{1,253}"))) {
-            scanBusy.set(false)
-            showStatus("Enter a valid local IP address or host name.")
+            if (fallbackToDiscovery) {
+                showStatus("Finding the Airling PC on your local network…")
+                startServiceDiscovery(payload.serviceName)
+            } else {
+                scanBusy.set(false)
+                showStatus("Enter a valid local IP address or host name.")
+            }
             return
         }
-        showStatus("Connecting directly to $host and verifying its security identity…")
+        showStatus("Connecting to the scanned Airling host and completing secure pairing…")
         networkExecutor.execute {
             try {
                 val certificate = retrieveHostCertificate(host, payload.port)
@@ -679,9 +700,16 @@ class MainActivity : AppCompatActivity() {
                     showManualVerification(host, payload, certificate)
                 }
             } catch (error: Exception) {
-                runOnUiThread {
-                    scanBusy.set(false)
-                    showStatus(error.message ?: "Could not verify the selected Airling host.")
+                if (fallbackToDiscovery && payload.expiresAtUnixMs > System.currentTimeMillis()) {
+                    runOnUiThread {
+                        showStatus("Direct connection unavailable. Finding the Airling PC on your local network…")
+                        startServiceDiscovery(payload.serviceName)
+                    }
+                } else {
+                    runOnUiThread {
+                        scanBusy.set(false)
+                        showStatus(error.message ?: "Could not verify the selected Airling host.")
+                    }
                 }
             }
         }
@@ -767,19 +795,19 @@ class MainActivity : AppCompatActivity() {
             vibrateForQrRead()
             val payload = PairingPayload(serviceName, port, code, expiresAt, null, normalizeFingerprint(fingerprint))
             pairingPayload = payload
-            manualPairingCode.setText(code)
+
+            // A QR scan is the complete pairing action. Do not copy its contents
+            // into the manual fallback fields or leave the camera scanning behind.
+            scannerContainer.visibility = View.GONE
+            manualPairingPanel.visibility = View.GONE
+            stopPairingCamera()
+
             if (hostAddress.isValidIpv4Address()) {
-                manualHostAddress.setText(hostAddress)
-                showStatus("QR verified. Connecting directly to $hostAddress…")
-                connectToHostAddress(hostAddress, payload)
+                showStatus("QR recognized. Pairing with the Windows PC automatically…")
+                connectToHostAddress(hostAddress, payload, fallbackToDiscovery = true)
             } else {
-                val enteredHost = manualHostAddress.text.toString().trim()
-                if (enteredHost.isNotBlank()) {
-                    connectToHostAddress(enteredHost, payload)
-                } else {
-                    showStatus("QR verified. Looking for $serviceName on your local network…")
-                    startServiceDiscovery(serviceName)
-                }
+                showStatus("QR recognized. Finding the Windows PC and pairing automatically…")
+                startServiceDiscovery(serviceName)
             }
         } catch (error: Exception) {
             scanBusy.set(false)
