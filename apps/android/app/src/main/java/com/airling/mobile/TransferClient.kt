@@ -53,9 +53,10 @@ internal class TransferClient(
     }
 
     fun cancelActiveTransfer(): Boolean {
-        val call = activeCall.get() ?: return false
+        // Cancellation can be requested while an upload is still hashing the
+        // selected document, before OkHttp has created its active Call.
         cancellationRequested.set(true)
-        call.cancel()
+        activeCall.get()?.cancel()
         return true
     }
 
@@ -102,6 +103,7 @@ internal class TransferClient(
     }
 
     fun listTransfers(): List<AirlingTransfer> {
+        if (cancellationRequested.get()) throw IllegalStateException("Transfer cancelled.")
         val request = Request.Builder()
             .url(baseUrl() + "/api/transfers")
             .header("Authorization", "Bearer $token")
@@ -127,6 +129,7 @@ internal class TransferClient(
     }
 
     fun upload(context: Context, uri: Uri, progress: (Long, Long) -> Unit): AirlingTransfer {
+        cancellationRequested.set(false)
         val resolver = context.contentResolver
         val metadata = resolver.query(uri, null, null, null, null)?.use { cursor ->
             if (!cursor.moveToFirst()) throw IllegalStateException("Could not read the selected file.")
@@ -146,6 +149,7 @@ internal class TransferClient(
         resolver.openInputStream(uri)?.use { input ->
             val buffer = ByteArray(1024 * 1024)
             while (true) {
+                if (cancellationRequested.get()) throw IOException("Transfer cancelled.")
                 val count = input.read(buffer)
                 if (count < 0) break
                 digest.update(buffer, 0, count)
@@ -180,9 +184,9 @@ internal class TransferClient(
             .header("X-Airling-SHA256", hash)
             .post(body)
             .build()
-        cancellationRequested.set(false)
         val call = http.newCall(request)
         activeCall.set(call)
+        if (cancellationRequested.get()) call.cancel()
         try {
             call.execute().use { response ->
                 if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
