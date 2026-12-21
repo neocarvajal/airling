@@ -730,6 +730,7 @@ export default function App() {
     let stream: MediaStream | null = null;
     let landmarker: import("@mediapipe/tasks-vision").HandLandmarker | null = null;
     let lastVideoTime = -1;
+    let lastDetectionAt = 0;
     let fistStartedAt = 0;
     let awayStartedAt = 0;
     let armed = false;
@@ -745,7 +746,7 @@ export default function App() {
         setGestureStatus("Requesting camera permission…");
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
-          video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 24 } },
         });
         if (cancelled) { stream.getTracks().forEach((track) => track.stop()); return; }
         const video = cameraVideoRef.current;
@@ -775,7 +776,8 @@ export default function App() {
             if (!cancelled) animationFrame = requestAnimationFrame(detect);
             return;
           }
-          if (video.currentTime !== lastVideoTime) {
+          if (video.currentTime !== lastVideoTime && performance.now() - lastDetectionAt >= 100) {
+            lastDetectionAt = performance.now();
             lastVideoTime = video.currentTime;
             const result = landmarker.detectForVideo(video, performance.now());
             const hand = result.landmarks?.[0];
