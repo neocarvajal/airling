@@ -771,7 +771,11 @@ export default function App() {
                       setGestureProgress(0);
                       await refreshTransfers();
                     })
-                    .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)))
+                    .catch((cause) => {
+                      const message = cause instanceof Error ? cause.message : String(cause);
+                      if (message.toLowerCase().includes("cancelled")) setNotice("Transfer cancelled. The incomplete upload was discarded.");
+                      else setError(message);
+                    })
                     .finally(() => {
                       setLaunchingHostTransfer(false);
                       transferSampleRef.current = null;
@@ -965,6 +969,20 @@ export default function App() {
                   <small>{pendingHostFile.fileName}</small>
                 </div>
               </div>
+              {launchingHostTransfer && transferProgress && (
+                <div className="transfer-progress" role="status" aria-live="polite">
+                  <div className="transfer-progress-label">
+                    <strong>Sending {transferProgress.fileName} to Android</strong>
+                    <span>{transferProgress.totalBytes > 0 ? Math.min(100, Math.round(transferProgress.transferredBytes / transferProgress.totalBytes * 100)) : 0}%</span>
+                  </div>
+                  <progress max={transferProgress.totalBytes || 1} value={Math.min(transferProgress.transferredBytes, transferProgress.totalBytes)} />
+                  <div className="transfer-progress-meta">
+                    <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB / {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
+                    <small>{transferProgress.speedBytesPerSecond > 0 ? `${(transferProgress.speedBytesPerSecond / 1024 / 1024).toFixed(1)} MB/s` : "Calculating speed…"}</small>
+                  </div>
+                  <button className="select-device transfer-cancel" type="button" onClick={cancelActiveTransfer}>Cancel transfer</button>
+                </div>
+              )}
               <div className="host-gesture-row" aria-label="Hand gesture recognition status">
                 <div className="host-camera-preview" aria-hidden="true">
                   <video ref={cameraVideoRef} autoPlay muted playsInline />
