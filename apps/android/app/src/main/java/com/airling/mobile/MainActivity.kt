@@ -883,13 +883,45 @@ class MainActivity : AppCompatActivity() {
                             val justArrived = transfer.id == arrivedId
                             val row = LinearLayout(this).apply {
                                 orientation = LinearLayout.VERTICAL
-                                setPadding(0, 16, 0, 16)
+                                setPadding(14.dp(), 13.dp(), 14.dp(), 13.dp())
+                                background = android.graphics.drawable.GradientDrawable().apply {
+                                    setColor(android.graphics.Color.rgb(20, 29, 51))
+                                    cornerRadius = 15.dp().toFloat()
+                                    setStroke(1.dp(), android.graphics.Color.rgb(44, 65, 102))
+                                }
+                                layoutParams = LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                ).apply { bottomMargin = 9.dp() }
+                            }
+                            val heading = LinearLayout(this).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = android.view.Gravity.CENTER_VERTICAL
+                            }
+                            val fileIcon = TextView(this).apply {
+                                text = fileTypeIcon(transfer.fileName)
+                                textSize = 23f
+                                gravity = android.view.Gravity.CENTER
+                                setTextColor(android.graphics.Color.rgb(200, 251, 255))
+                                background = android.graphics.drawable.GradientDrawable().apply {
+                                    setColor(android.graphics.Color.rgb(29, 49, 82))
+                                    cornerRadius = 11.dp().toFloat()
+                                    setStroke(1.dp(), android.graphics.Color.rgb(56, 107, 131))
+                                }
+                                layoutParams = LinearLayout.LayoutParams(46.dp(), 48.dp()).apply {
+                                    marginEnd = 12.dp()
+                                }
                             }
                             val title = TextView(this).apply {
                                 text = transfer.fileName
-                                textSize = 16f
-                                setTextColor(android.graphics.Color.rgb(237, 245, 240))
+                                textSize = 14f
+                                maxLines = 2
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                                setTextColor(android.graphics.Color.rgb(243, 246, 255))
+                                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                             }
+                            heading.addView(fileIcon)
+                            heading.addView(title)
                             if (justArrived) {
                                 row.background = android.graphics.drawable.GradientDrawable().apply {
                                     setColor(android.graphics.Color.rgb(29, 53, 43))
@@ -906,8 +938,9 @@ class MainActivity : AppCompatActivity() {
                             }
                             val detail = TextView(this).apply {
                                 text = "${formatBytes(transfer.size)} · ${transfer.createdAt}"
-                                textSize = 12f
-                                setTextColor(android.graphics.Color.rgb(145, 163, 154))
+                                textSize = 11f
+                                setTextColor(android.graphics.Color.rgb(160, 174, 200))
+                                setPadding(0, 9.dp(), 0, 0)
                             }
                             val actions = LinearLayout(this).apply {
                                 orientation = LinearLayout.HORIZONTAL
@@ -931,7 +964,7 @@ class MainActivity : AppCompatActivity() {
                             }
                             actions.addView(open)
                             actions.addView(download)
-                            row.addView(title)
+                            row.addView(heading)
                             row.addView(detail)
                             row.addView(actions)
                             transferList.addView(row)
