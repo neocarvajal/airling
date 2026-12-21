@@ -77,29 +77,17 @@ packages/
 pnpm install
 ```
 
-### Run the local server
+### Run Airling
 
-From the repository root:
-
-```sh
-pnpm --filter @airling/server start
-```
-
-By default, the server listens on `127.0.0.1:4318`. To make it discoverable by other devices on the local network:
+Start the Windows desktop app:
 
 ```sh
-AIRLING_HOST=0.0.0.0 pnpm --filter @airling/server start
+pnpm --filter @airling/windows tauri dev
 ```
 
-On a LAN binding, the server provisions and reuses a self-signed TLS certificate by default. The startup output includes its certificate fingerprint and location. The public certificate must be transferred to the Windows client through a trusted out-of-band channel; never share the private key.
+The app starts and manages its local transfer service automatically. Use the **Share files from this PC** and **Visible on local network** switches in the interface to control sharing and discovery. Airling provisions and reuses its TLS certificate, stores received files persistently, and manages its local network advertisement in the background. No separate server terminal or pairing CLI is needed for normal app use.
 
-To start a pairing session locally on the host:
-
-```sh
-pnpm --filter @airling/server pairing:start
-```
-
-The helper prints a six-digit code and its expiry. Pairing codes are single-use and valid for two minutes.
+The standalone Node.js server commands are reserved for server development and automated testing; see [Local server](apps/server/README.md).
 
 ### Run the Windows client
 
@@ -138,7 +126,7 @@ For a custom certificate, configure both `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY
 ## Validation and known limitations
 
 - The server test suite, Windows frontend build, and native Windows Rust tests passed in [GitHub Actions run #16](https://github.com/neocarvajal/airling/actions/runs/50696400869). This validates the automated checks, not a live Windows-to-host or Windows-to-Android transfer.
-- The Windows host runtime and in-app pairing-code/certificate panel are implemented; full live network validation still requires a Windows host and a second physical device.
+- The Windows host runtime, in-app sharing/discovery switches, live service indicators, and host pairing controls are implemented; full live network validation still requires a Windows host and a second physical device.
 - Live Windows-to-host transfer validation is not yet complete.
 - Android discovery, pairing, and transfer support are not implemented yet.
 - Gesture recognition, synchronized animations, and haptic feedback are planned.
