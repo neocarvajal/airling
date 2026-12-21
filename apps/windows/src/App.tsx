@@ -721,8 +721,8 @@ export default function App() {
   }
 
 
-  // Air Grab: open palm arms the gesture; a sustained fist captures the file.
-  // A clear change in apparent palm size then releases it (toward or away from camera).
+  // Air Grab: an open palm arms the gesture; a sustained fist captures the file.
+  // Only moving the captured fist away from the camera pulls the file out and sends it.
   useEffect(() => {
     if (!pendingHostFile || launchingHostTransfer || uploading || downloadingTransferId.length > 0 || !isTauri()) return;
     let cancelled = false;
@@ -730,9 +730,8 @@ export default function App() {
     let stream: MediaStream | null = null;
     let landmarker: import("@mediapipe/tasks-vision").HandLandmarker | null = null;
     let lastVideoTime = -1;
-    let lastSeenAt = 0;
     let fistStartedAt = 0;
-    let depthStartedAt = 0;
+    let awayStartedAt = 0;
     let armed = false;
     let captured = false;
     let sent = false;
@@ -782,7 +781,6 @@ export default function App() {
             const hand = result.landmarks?.[0];
             if (hand?.length) {
               const now = performance.now();
-              lastSeenAt = now;
               const wrist = hand[0];
               const fingerPairs = [[8, 6], [12, 10], [16, 14], [20, 18]];
               const extendedFingers = fingerPairs.filter(([tip, pip]) => {
@@ -799,33 +797,33 @@ export default function App() {
                 fistStartedAt = 0;
                 setGestureGrabbed(false);
                 setGestureProgress(0);
-                setGestureStatus("Open hand detected · close your hand to capture");
+                setGestureStatus("Open hand detected · close your fist to capture");
               } else if (!captured && armed && closedHand) {
                 if (fistStartedAt === 0) fistStartedAt = now;
-                const progress = Math.max(0, Math.min(1, (now - fistStartedAt) / 340));
-                setGestureProgress(progress);
-                setGestureStatus(progress >= 1 ? "File captured · move toward or away to release" : "Closing hand · hold to capture");
-                if (progress >= 1) {
+                const captureProgress = Math.max(0, Math.min(1, (now - fistStartedAt) / 340));
+                setGestureProgress(captureProgress);
+                setGestureStatus(captureProgress >= 1 ? "File captured · move your fist away to pull it out" : "Closing fist · hold to capture");
+                if (captureProgress >= 1) {
                   captured = true;
                   capturedPalmWidth = Math.max(palmWidth, 0.001);
-                  depthStartedAt = 0;
+                  awayStartedAt = 0;
                   setGestureGrabbed(true);
                   setGestureModalOpen(true);
                   setGestureProgress(0);
-                  setGestureStatus("Captured · move your closed hand toward or away from the screen");
+                  setGestureStatus("File captured · move your closed fist away from the camera");
                 }
-              } else if (captured && closedHand) {
+              } else if (captured) {
+                // Once captured, keep tracking palm size even if finger classification flickers.
+                // A smaller apparent palm means the fist is moving away; moving closer never sends.
                 const depthRatio = palmWidth / capturedPalmWidth;
-                const depthDelta = Math.abs(depthRatio - 1);
-                const movedInDepth = depthDelta >= 0.18;
-                if (movedInDepth) {
-                  if (depthStartedAt === 0) depthStartedAt = now;
-                  const progress = Math.max(0, Math.min(1, (now - depthStartedAt) / 190));
-                  setGestureProgress(progress);
-                  setGestureStatus(depthRatio > 1
-                    ? "Moving toward you · releasing file…"
-                    : "Moving away · releasing file…");
-                  if (progress >= 1 && !sent) {
+                if (depthRatio <= 0.82) {
+                  const pullProgress = Math.max(0, Math.min(1, (0.82 - depthRatio) / 0.20));
+                  if (awayStartedAt === 0) awayStartedAt = now;
+                  setGestureProgress(pullProgress);
+                  setGestureStatus(pullProgress >= 1
+                    ? "File pulled free · sending to Android…"
+                    : "Pulling file out · keep moving your fist away…");
+                  if (pullProgress >= 1 && now - awayStartedAt >= 180 && !sent) {
                     sent = true;
                     setGestureModalClosing(true);
                     setGestureStatus("Released · sending file to Android…");
@@ -834,20 +832,19 @@ export default function App() {
                     }, 360);
                   }
                 } else {
-                  depthStartedAt = 0;
+                  awayStartedAt = 0;
                   setGestureProgress(0);
-                  setGestureStatus("Captured · move toward or away from the screen to release");
+                  setGestureStatus("File captured · move your closed fist away from the camera");
                 }
-              } else if (!captured && armed) {
+              } else if (armed) {
                 fistStartedAt = 0;
                 setGestureProgress(0);
-                setGestureStatus("Open hand detected · close your hand to capture");
-              } else if (!captured) {
+                setGestureStatus("Open hand detected · close your fist to capture");
+              } else {
                 setGestureProgress(0);
                 setGestureStatus("Show an open hand to arm Air Grab");
               }
-            } else if (nowElapsed() - lastSeenAt > 1200 && !captured) {
-              armed = false;
+            } else if (!captured) {
               fistStartedAt = 0;
               setGestureProgress(0);
               setGestureStatus("Show an open hand to arm Air Grab");
@@ -863,8 +860,6 @@ export default function App() {
         }
       }
     }
-
-    function nowElapsed() { return performance.now(); }
 
     void startHandTracking();
     return () => {
@@ -1080,7 +1075,7 @@ export default function App() {
                   <strong>Air Grab</strong>
                   <small>{gestureStatus}</small>
                   <div className="host-gesture-meter"><span style={{ width: (gestureProgress * 100) + "%" }} /></div>
-                  <small>Open your palm, then close your hand to grab the document.</small>
+                  <small>Open your palm, close your fist to capture, then move away to send.</small>
                 </div>
               </div>
               <div className="host-file-actions">
@@ -1362,14 +1357,14 @@ export default function App() {
         <div className={"air-grab-modal" + (gestureModalClosing ? " is-closing" : "")} role="dialog" aria-modal="true" aria-label="Air Grab file capture">
           <div className={"air-grab-modal-card file-tone-" + fileTypeTone(pendingHostFile.fileName)}>
             <span className="air-grab-kicker">AIRLING · AIR GRAB</span>
-            <div className="air-grab-file-visual" aria-hidden="true">
+            <div className="air-grab-file-visual" aria-hidden="true" style={{ transform: `perspective(600px) scale(${1 + gestureProgress * 0.85}) scaleY(${1 + gestureProgress * 0.22})` }}>
               <span>{fileTypeIcon(pendingHostFile.fileName)}</span>
               <b>{pendingHostFile.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</b>
             </div>
             <strong className="air-grab-file-name">{pendingHostFile.fileName}</strong>
             <small className="air-grab-instruction">{gestureStatus}</small>
             <div className="air-grab-meter"><span style={{ width: (gestureProgress * 100) + "%" }} /></div>
-            <small className="air-grab-hint">Keep your fist closed, then bring it closer or move it away from the screen.</small>
+            <small className="air-grab-hint">Close your fist to capture, then move it away from the camera to pull the file out.</small>
             <button className="select-device air-grab-cancel" type="button" onClick={cancelHostFileSelection}>Cancel selection</button>
           </div>
         </div>
