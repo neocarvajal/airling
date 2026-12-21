@@ -578,12 +578,16 @@ async fn upload_transfer(
     }
     let expected_size = metadata.len();
     let hash_path = path.clone();
+    let hash_cancellation = cancellation.clone();
     let expected_hash = tokio::task::spawn_blocking(move || -> Result<String, String> {
         let mut file = std::fs::File::open(hash_path)
             .map_err(|_| "Could not open the selected file.".to_string())?;
         let mut hasher = Sha256::new();
         let mut buffer = [0u8; 1024 * 1024];
         loop {
+            if hash_cancellation.is_cancelled() {
+                return Err("Transfer cancelled.".into());
+            }
             let count = file.read(&mut buffer)
                 .map_err(|_| "Could not read the selected file for checksum calculation.".to_string())?;
             if count == 0 { break; }
