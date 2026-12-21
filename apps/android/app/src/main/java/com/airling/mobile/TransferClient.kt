@@ -80,7 +80,7 @@ internal class TransferClient(
         } ?: throw IllegalStateException("Could not read the selected file details.")
         val fileName = metadata.first?.takeIf { it.isNotBlank() } ?: "shared-file"
         require(fileName.length <= 255 && !fileName.contains('/') && !fileName.contains('\\') &&
-            fileName.none { it.code < 32 || it.code == 127 }) { "The selected file name is not supported." }
+            fileName.none { it.code !in 32..126 }) { "The selected file name is not supported." }
         val size = metadata.second ?: throw IllegalStateException("The selected file does not report a known size.")
         require(size in 0..MAX_FILE_SIZE) { "Airling supports files up to 2 GB." }
 
