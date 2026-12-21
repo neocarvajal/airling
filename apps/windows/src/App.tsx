@@ -78,6 +78,7 @@ export default function App() {
   const [paired, setPaired] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
   const [transfers, setTransfers] = useState<TransferMetadata[]>([]);
+  const [incomingTransferId, setIncomingTransferId] = useState("");
   const [loadingTransfers, setLoadingTransfers] = useState(false);
   const [downloadingTransferId, setDownloadingTransferId] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -171,6 +172,8 @@ export default function App() {
               });
             }
             if (payload.type === "transfer.created" && payload.transfer) {
+              setIncomingTransferId(payload.transfer.id);
+              window.setTimeout(() => setIncomingTransferId((current) => current === payload.transfer!.id ? "" : current), 3200);
               setTransfers((current) => [
                 payload.transfer!,
                 ...current.filter((item) => item.id !== payload.transfer!.id),
@@ -598,9 +601,10 @@ export default function App() {
  ) : (
    <ul className="transfer-list">
      {transfers.map((transfer) => (
-       <li key={transfer.id} className="transfer-item">
+       <li key={transfer.id} className={"transfer-item " + (incomingTransferId === transfer.id ? "transfer-arrived" : "")}>
          <div className="transfer-info">
            <strong>{transfer.fileName}</strong>
+           {incomingTransferId === transfer.id && <span className="arrival-label">JUST ARRIVED</span>}
            <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
          </div>
          <span className="transfer-hash" title={transfer.sha256}>{transfer.sha256.slice(0, 12)}</span>
