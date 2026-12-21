@@ -523,7 +523,7 @@ pub async fn set_host_server_enabled(app: AppHandle, enabled: bool) -> Result<Em
             emit_status(&app, "stopped", None);
         }
     }
-    Ok(get_host_server_status(app.state::<EmbeddedServerState>()))
+    Ok(get_host_server_status(app.clone(), app.state::<EmbeddedServerState>()))
 }
 
 #[tauri::command]
@@ -545,7 +545,7 @@ pub async fn set_host_discoverable(app: AppHandle, enabled: bool) -> Result<Embe
     let sharing_enabled = state.sharing_enabled.lock().map_err(|_| "Could not access the host settings.".to_string()).map(|value| *value)?;
     persist_host_preferences(&app, sharing_enabled, enabled)?;
     *state.discoverable.lock().map_err(|_| "Could not access the host settings.".to_string())? = enabled;
-    let status = get_host_server_status(state);
+    let status = get_host_server_status(app.clone(), state);
     emit_status(&app, &status.status, status.message.clone());
     Ok(status)
 }
