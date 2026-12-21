@@ -10,7 +10,9 @@ use std::{
     thread,
     time::Duration,
 };
+use qrcodegen::{QrCode, QrCodeEcc};
 use tauri::{AppHandle, Emitter, Manager, State};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct EmbeddedServerState {
     child: Mutex<Option<Child>>,
@@ -44,6 +46,44 @@ pub struct HostPairingInfo {
     pub expires_in_seconds: u64,
     pub certificate_pem: String,
     pub fingerprint_sha256: String,
+    pub qr_svg: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PairingQrPayload<'a> {
+    kind: &'static str,
+    protocol_version: &'static str,
+    service_name: &'static str,
+    port: u16,
+    scheme: &'static str,
+    http_path: &'static str,
+    events_path: &'static str,
+    code: &'a str,
+    expires_at_unix_ms: u128,
+    certificate_pem: &'a str,
+    fingerprint_sha256: &'a str,
+}
+
+fn pairing_qr_svg(payload: &str) -> Result<String, String> {
+    let qr = QrCode::encode_text(payload, QrCodeEcc::Quartile)
+        .map_err(|_| "The secure pairing QR payload is too large to encode.".to_string())?;
+    let size = qr.size();
+    let quiet_zone = 4;
+    let mut path = String::new();
+
+    for y in 0..size {
+        for x in 0..size {
+            if qr.get_module(x, y) {
+                path.push_str(&format!("M{x},{y}h1v1h-1z"));
+            }
+        }
+    }
+
+    let dimension = size + quiet_zone * 2;
+    Ok(format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {dimension} {dimension}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#ffffff"/><path fill="#101820" d="{path}"/></svg>"#
+    ))
 }
 
 #[derive(Debug, Deserialize)]
@@ -97,11 +137,35 @@ pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, Stri
         .collect::<Vec<_>>()
         .join(":");
 
+    let expires_at_unix_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| "The system clock is not valid for secure pairing.".to_string())?
+        .as_millis()
+        .saturating_add(u128::from(pairing.expires_in_seconds) * 1_000);
+
+    let qr_payload = PairingQrPayload {
+        kind: "airling.pairing",
+        protocol_version: "1",
+        service_name: "Airling Windows",
+        port: 4318,
+        scheme: "https",
+        http_path: "/api/transfers",
+        events_path: "/api/events",
+        code: &pairing.code,
+        expires_at_unix_ms,
+        certificate_pem: &certificate_pem,
+        fingerprint_sha256: &fingerprint_sha256,
+    };
+    let qr_json = serde_json::to_string(&qr_payload)
+        .map_err(|_| "Could not prepare the secure pairing QR payload.".to_string())?;
+    let qr_svg = pairing_qr_svg(&qr_json)?;
+
     Ok(HostPairingInfo {
         code: pairing.code,
         expires_in_seconds: pairing.expires_in_seconds,
         certificate_pem,
         fingerprint_sha256,
+        qr_svg,
     })
 }
 
