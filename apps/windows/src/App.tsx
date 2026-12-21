@@ -42,6 +42,8 @@ interface TransferProgress {
 
 interface HostFileSelection { fileName: string; size: number; }
 
+interface PairingResult { token: string; certificatePem: string; }
+
 interface HostPairingInfo {
   code: string;
   expiresInSeconds: number;
@@ -76,6 +78,7 @@ export default function App() {
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
   const [pairingCode, setPairingCode] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
   const [certificatePem, setCertificatePem] = useState("");
   const [paired, setPaired] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
@@ -343,6 +346,7 @@ export default function App() {
   function selectServer(server: DiscoveredServer) {
     setSelectedServer(server);
     setPairingCode("");
+    setVerificationCode("");
     setCertificatePem("");
     setPaired(false);
     setSessionToken("");
@@ -448,21 +452,23 @@ export default function App() {
     }
   }
   async function claimPairing() {
-    if (!selectedServer || pairingCode.length !== 6 || !isTauri()) return;
+    if (!selectedServer || pairingCode.length !== 6 || verificationCode.length !== 6 || !isTauri()) return;
 
     setPairing(true);
     setError("");
     setNotice("");
     try {
-      const token = await invoke<string>("claim_pairing", {
+      const result = await invoke<PairingResult>("claim_pairing", {
         server: selectedServer,
         code: pairingCode,
-        certificatePem,
+        verificationCode,
       });
-      setSessionToken(token);
+      setCertificatePem(result.certificatePem);
+      setSessionToken(result.token);
       setPaired(true);
-      await refreshTransfers(token);
+      await refreshTransfers(result.token);
       setPairingCode("");
+      setVerificationCode("");
       setNotice("This device is paired. Your session token stays in memory for this app session.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -739,26 +745,27 @@ export default function App() {
             </>
           ) : (
             <>
-              <p>Paste the host certificate PEM obtained directly from the host device, then enter its six-digit one-time code. The certificate is used as an explicit trust anchor; mDNS is not trusted.</p>
-              <textarea
-                aria-label="Host TLS certificate PEM"
-                placeholder="-----BEGIN CERTIFICATE-----"
-                value={certificatePem}
-                onChange={(event) => setCertificatePem(event.target.value)}
-                rows={5}
-              />
+              <p>Enter the one-time pairing code and the six-digit security number shown on the other Airling device. Airling verifies the number before trusting its certificate.</p>
               <div className="pairing-controls">
                 <input
                   aria-label="Six-digit pairing code"
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
-                  placeholder="000000"
+                  placeholder="Pairing code"
                   value={pairingCode}
                   onChange={(event) => setPairingCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
                 />
-                <button className="pair" onClick={claimPairing} disabled={pairing || pairingCode.length !== 6 || certificatePem.trim().length === 0}>
-                  {pairing ? "Pairing…" : "Pair device"}
+                <input
+                  aria-label="Six-digit security number"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Security number"
+                  value={verificationCode}
+                  onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                />
+                <button className="pair" onClick={claimPairing} disabled={pairing || pairingCode.length !== 6 || verificationCode.length !== 6}>
+                  {pairing ? "Verifying…" : "Pair device"}
                 </button>
               </div>
             </>
