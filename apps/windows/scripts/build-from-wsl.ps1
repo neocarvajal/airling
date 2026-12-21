@@ -107,9 +107,13 @@ try {
     $bundleRoot = Join-Path $env:CARGO_TARGET_DIR "release\bundle"
     $signingThumbprint = ($env:AIRLING_SIGNING_CERT_THUMBPRINT -replace '\s', '').ToUpperInvariant()
     if (-not [string]::IsNullOrWhiteSpace($signingThumbprint)) {
+        $nodeFinalSignature = Get-AuthenticodeSignature -FilePath $nodeRuntime
+        if ($nodeFinalSignature.Status -ne "Valid") {
+            throw "The bundled Node.js runtime is not Authenticode-valid: $($nodeFinalSignature.Status)."
+        }
+
         $signatureTargets = @(
-            (Join-Path $env:CARGO_TARGET_DIR "release\airling-windows.exe"),
-            $nodeRuntime
+            (Join-Path $env:CARGO_TARGET_DIR "release\airling-windows.exe")
         ) + @(Get-ChildItem $bundleRoot -Recurse -File -Include "*.exe", "*.msi" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
 
         foreach ($signatureTarget in $signatureTargets) {
