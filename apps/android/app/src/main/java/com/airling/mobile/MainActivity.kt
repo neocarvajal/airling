@@ -1131,15 +1131,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             org.json.JSONArray()
         }
-        if (entries.length() == 0) {
-            AlertDialog.Builder(this)
-                .setTitle("Recent activity")
-                .setMessage("Completed sends, received files and saved downloads will appear here.")
-                .setPositiveButton("Close", null)
-                .show()
-            return
-        }
-        val lines = (0 until entries.length()).mapNotNull { index ->
+        val historyItems = (0 until entries.length()).mapNotNull { index ->
             val entry = entries.optJSONObject(index) ?: return@mapNotNull null
             val name = entry.optString("fileName", "File")
             val action = entry.optString("action", "File activity")
@@ -1147,11 +1139,57 @@ class MainActivity : AppCompatActivity() {
             val time = java.text.DateFormat.getDateTimeInstance(
                 java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
             ).format(java.util.Date(entry.optLong("occurredAt", 0)))
-            "$action\n$name · $size\n$time"
+            (name + " " + action) to "$action\\n$name · $size\\n$time"
+        }
+        if (historyItems.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("Recent activity")
+                .setMessage("Completed sends, received files and saved downloads will appear here.")
+                .setPositiveButton("Close", null)
+                .show()
+            return
+        }
+
+        val search = EditText(this).apply {
+            hint = "Search files or actions"
+            singleLine = true
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
+        }
+        val list = android.widget.ListView(this)
+        val adapter = android.widget.ArrayAdapter(
+            this,
+            android.R.layout.simple_list_item_1,
+            mutableListOf<String>()
+        )
+        list.adapter = adapter
+        fun applyFilter(query: String) {
+            val normalized = query.trim().lowercase()
+            adapter.clear()
+            adapter.addAll(historyItems.filter { it.first.lowercase().contains(normalized) }.map { it.second })
+            adapter.notifyDataSetChanged()
+        }
+        applyFilter("")
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                applyFilter(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18.dp(), 4.dp(), 18.dp(), 4.dp())
+            addView(search, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addView(list, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 360.dp()
+            ))
         }
         AlertDialog.Builder(this)
-            .setTitle("Recent activity · ${entries.length()}")
-            .setItems(lines.toTypedArray(), null)
+            .setTitle("Recent activity · ${historyItems.size}")
+            .setView(content)
             .setPositiveButton("Close", null)
             .show()
     }
