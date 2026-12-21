@@ -1777,14 +1777,21 @@ class MainActivity : AppCompatActivity() {
             try {
                 val model = java.io.File(cacheDir, "airling-hand-landmarker.task")
                 if (!model.exists() || model.length() < 1_000_000L) {
+                    val temporaryModel = java.io.File(cacheDir, "airling-hand-landmarker.download")
                     val connection = URL("https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task")
                         .openConnection() as HttpsURLConnection
-                    connection.connectTimeout = 15000
-                    connection.readTimeout = 30000
-                    connection.inputStream.use { input ->
-                        model.outputStream().use { output -> input.copyTo(output) }
+                    try {
+                        connection.connectTimeout = 15000
+                        connection.readTimeout = 30000
+                        connection.inputStream.use { input ->
+                            temporaryModel.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        if (temporaryModel.length() < 1_000_000L) throw IllegalStateException("Hand tracking model download was incomplete.")
+                        if (model.exists()) model.delete()
+                        if (!temporaryModel.renameTo(model)) throw IllegalStateException("Could not cache the hand tracking model.")
+                    } finally {
+                        connection.disconnect()
                     }
-                    connection.disconnect()
                 }
                 if (model.length() < 1_000_000L) throw IllegalStateException("Hand tracking model download was incomplete.")
                 gestureLandmarker?.close()
@@ -1792,7 +1799,9 @@ class MainActivity : AppCompatActivity() {
                     .setBaseOptions(BaseOptions.builder().setModelAssetPath(model.absolutePath).build())
                     .setRunningMode(RunningMode.LIVE_STREAM)
                     .setNumHands(1)
-                    .setResultListener { result, _ -> onGestureLandmarks(result) }
+                    .setResultListener { result, inputImage ->
+                        try { onGestureLandmarks(result) } finally { inputImage.close() }
+                    }
                     .setErrorListener { error ->
                         mainHandler.post { gestureStatusLabel?.text = "Hand tracking error: " + (error.message ?: "try again") }
                     }
@@ -1821,7 +1830,14 @@ class MainActivity : AppCompatActivity() {
                     .build()
                 analysis.setAnalyzer(gestureExecutor) { imageProxy ->
                     try {
-                        val bitmap = imageProxy.toBitmap()
+                        val sourceBitmap = imageProxy.toBitmap()
+                        val rotation = imageProxy.imageInfo.rotationDegrees
+                        val bitmap = if (rotation != 0) {
+                            android.graphics.Bitmap.createBitmap(
+                                sourceBitmap, 0, 0, sourceBitmap.width, sourceBitmap.height,
+                                android.graphics.Matrix().apply { postRotate(rotation.toFloat()) }, true
+                            )
+                        } else sourceBitmap
                         val mpImage = BitmapImageBuilder(bitmap).build()
                         gestureLandmarker?.detectAsync(mpImage, SystemClock.uptimeMillis())
                         imageProxy.close()
