@@ -116,7 +116,7 @@ export default function App() {
   const [swipeDistance, setSwipeDistance] = useState(0);
   const [gestureStatus, setGestureStatus] = useState("Waiting for camera…");
   const [gestureProgress, setGestureProgress] = useState(0);
-  const [gestureGrabbed, setGestureGrabbed] = useState(false);
+  const [, setGestureGrabbed] = useState(false);
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const cameraOverlayRef = useRef<HTMLCanvasElement | null>(null);
   const [fileDropActive, setFileDropActive] = useState(false);
