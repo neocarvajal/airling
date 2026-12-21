@@ -65,9 +65,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var transferPanel: View
     private lateinit var transferList: LinearLayout
     private lateinit var transferStatus: TextView
+    private lateinit var gestureLaunchView: GestureLaunchView
+    private var pendingUploadUri: Uri? = null
     private var pendingDownload: AirlingTransfer? = null
 
-    private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) uploadSelectedFile(uri) }
+    private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            pendingUploadUri = uri
+            gestureLaunchView.visibility = View.VISIBLE
+            transferStatus.text = "Ready to send. Swipe the file upward to launch it to your PC."
+        }
+    }
     private val downloadPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val transfer = pendingDownload
         pendingDownload = null
@@ -89,6 +97,14 @@ class MainActivity : AppCompatActivity() {
         transferPanel = findViewById(R.id.transferPanel)
         transferList = findViewById(R.id.transferList)
         transferStatus = findViewById(R.id.transferStatus)
+        gestureLaunchView = findViewById(R.id.gestureLaunchView)
+        gestureLaunchView.visibility = View.GONE
+        gestureLaunchView.onLaunch = {
+            val uri = pendingUploadUri
+            pendingUploadUri = null
+            gestureLaunchView.visibility = View.GONE
+            if (uri != null) uploadSelectedFile(uri)
+        }
         transferPanel.visibility = View.GONE
         findViewById<Button>(R.id.uploadButton).setOnClickListener { uploadPicker.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
