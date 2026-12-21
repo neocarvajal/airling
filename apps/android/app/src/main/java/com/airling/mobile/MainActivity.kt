@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import android.os.Handler
 import android.os.Build
@@ -1249,6 +1250,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun selectedFileName(uri: Uri): String {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0) cursor.getString(index)?.takeIf { it.isNotBlank() }
+                } else null
+            } ?: "Selected file"
+        } catch (_: Exception) {
+            "Selected file"
+        }
+    }
+
     private fun uploadSelectedFile(uri: Uri) {
         val client = transferClient
         if (client == null) {
@@ -1256,12 +1270,13 @@ class MainActivity : AppCompatActivity() {
             return
         }
         uploadInProgress = true
-        transferStatus.text = "Preparing upload…"
+        val fileName = selectedFileName(uri)
+        transferStatus.text = "Preparing $fileName…"
         networkExecutor.execute {
             try {
                 val progressSample = TransferRateSample()
                 val uploaded = client.upload(this, uri) { sent, total ->
-                    updateTransferProgress("Selected file", "Sending", sent, total, progressSample)
+                    updateTransferProgress(fileName, "Sending", sent, total, progressSample)
                     // UI updates are throttled by updateTransferProgress.
                 }
                 hideTransferProgress()
