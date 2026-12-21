@@ -781,12 +781,7 @@ body {
 .shell { isolation: isolate; }
 .topbar { min-height: 42px; }
 .wordmark { letter-spacing: -.055em; }
-.mark {
-  border-radius: 11px;
-  color: #081522;
-  background: linear-gradient(145deg, #8ff8f0, #55e6df 62%, #a78bfa);
-  box-shadow: 0 5px 22px rgba(85,230,223,.22);
-}
+
 .status { padding: 7px 10px; border: 1px solid var(--airling-border); border-radius: 999px; background: rgba(20,29,51,.72); }
 .hero h1 { letter-spacing: -.08em; }
 .hero h1 em {
