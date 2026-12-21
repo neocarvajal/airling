@@ -509,6 +509,160 @@ async fn upload_transfer(
 
 
 #[derive(Default)]
+struct PendingHostFileState(Mutex<Option<PathBuf>>);
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostFileSelection {
+    file_name: String,
+    size: u64,
+}
+
+#[tauri::command]
+fn select_host_file(state: State<'_, PendingHostFileState>) -> Result<Option<HostFileSelection>, String> {
+    let Some(path) = rfd::FileDialog::new().pick_file() else {
+        return Ok(None);
+    };
+    let file_name = path.file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty() && name.len() <= 255 && name.is_ascii() && !name.chars().any(char::is_control))
+        .ok_or_else(|| "The selected file has an unsupported name.".to_string())?
+        .to_string();
+    let metadata = std::fs::metadata(&path)
+        .map_err(|_| "Could not read the selected file.".to_string())?;
+    if !metadata.is_file() || metadata.len() > 2 * 1024 * 1024 * 1024 {
+        return Err("Select a regular file no larger than 2 GiB.".into());
+    }
+    let selection = HostFileSelection { file_name, size: metadata.len() };
+    *state.0.lock().map_err(|_| "Could not access the pending transfer.".to_string())? = Some(path);
+    Ok(Some(selection))
+}
+
+async fn upload_selected_file_to_host(
+    app: AppHandle,
+    path: PathBuf,
+    token: String,
+    certificate_pem: String,
+) -> Result<String, String> {
+    let file_name = path.file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty() && name.len() <= 255 && name.is_ascii() && !name.chars().any(char::is_control))
+        .ok_or_else(|| "The selected file has an unsupported name.".to_string())?
+        .to_string();
+    let metadata = tokio::fs::metadata(&path).await
+        .map_err(|_| "Could not read the selected file.".to_string())?;
+    if !metadata.is_file() || metadata.len() > 2 * 1024 * 1024 * 1024 {
+        return Err("Select a regular file no larger than 2 GiB.".into());
+    }
+    let expected_size = metadata.len();
+    let hash_path = path.clone();
+    let expected_hash = tokio::task::spawn_blocking(move || -> Result<String, String> {
+        let mut file = std::fs::File::open(hash_path)
+            .map_err(|_| "Could not open the selected file.".to_string())?;
+        let mut hasher = Sha256::new();
+        let mut buffer = [0u8; 1024 * 1024];
+        loop {
+            let count = file.read(&mut buffer)
+                .map_err(|_| "Could not read the selected file for checksum calculation.".to_string())?;
+            if count == 0 { break; }
+            hasher.update(&buffer[..count]);
+        }
+        Ok(format!("{:x}", hasher.finalize()))
+    }).await.map_err(|_| "Checksum calculation failed.".to_string())??;
+
+    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The local host certificate is not valid PEM.".to_string())?;
+    let client = Client::builder()
+        .add_root_certificate(certificate)
+        .timeout(Duration::from_secs(60 * 60))
+        .build()
+        .map_err(|error| format!("Could not create the local upload client: {error}"))?;
+    let file = tokio::fs::File::open(&path).await
+        .map_err(|_| "Could not reopen the selected file for upload.".to_string())?;
+    let progress_app = app.clone();
+    let progress_file_name = file_name.clone();
+    let mut uploaded: u64 = 0;
+    let mut last_progress_at = Instant::now();
+    emit_transfer_progress(&app, "upload", &file_name, 0, expected_size);
+    let stream = ReaderStream::new(file).map(move |chunk| {
+        if let Ok(bytes) = &chunk {
+            uploaded = uploaded.saturating_add(bytes.len() as u64);
+            if last_progress_at.elapsed() >= Duration::from_millis(100) || uploaded == expected_size {
+                emit_transfer_progress(&progress_app, "upload", &progress_file_name, uploaded, expected_size);
+                last_progress_at = Instant::now();
+            }
+        }
+        chunk
+    });
+    let response = client
+        .post("https://127.0.0.1:4318/api/transfers")
+        .bearer_auth(token)
+        .header("content-type", "application/octet-stream")
+        .header("content-length", expected_size)
+        .header("x-airling-file-name", &file_name)
+        .header("x-airling-file-size", expected_size)
+        .header("x-airling-sha256", &expected_hash)
+        .body(reqwest::Body::wrap_stream(stream))
+        .send()
+        .await
+        .map_err(|_| "The local Airling host could not store the selected file.".to_string())?;
+    if !response.status().is_success() {
+        return Err(match response.status().as_u16() {
+            401 => "The local upload session expired. Try again.".into(),
+            413 => "The selected file exceeds the host transfer limit.".into(),
+            400 => "The local host rejected the file metadata or checksum.".into(),
+            _ => format!("The local host could not store the file (HTTP {}).", response.status()),
+        });
+    }
+    let result: UploadResponse = response.json().await
+        .map_err(|_| "The local host returned an invalid upload response.".to_string())?;
+    if result.protocol_version != PROTOCOL_VERSION
+        || result.transfer.file_name != file_name
+        || result.transfer.size != expected_size
+        || result.transfer.sha256 != expected_hash
+    {
+        return Err("The local host did not confirm the uploaded file integrity.".into());
+    }
+    Ok(format!("Sent and verified {} for your paired Android device.", file_name))
+}
+
+#[tauri::command]
+async fn launch_host_transfer(
+    app: AppHandle,
+    state: State<'_, PendingHostFileState>,
+) -> Result<String, String> {
+    let path = state.0.lock()
+        .map_err(|_| "Could not access the pending transfer.".to_string())?
+        .take()
+        .ok_or_else(|| "Choose a file before launching the transfer.".to_string())?;
+
+    // Pair locally through the host-only loopback endpoint. Certificate validation is
+    // bypassed only for this fixed local claim request; the subsequent upload trusts
+    // the app-owned certificate explicitly.
+    let pairing = host_server::create_host_pairing(app.clone()).await?;
+    let local_client = Client::builder()
+        .danger_accept_invalid_certs(true)
+        .timeout(Duration::from_secs(8))
+        .build()
+        .map_err(|error| format!("Could not prepare the local pairing request: {error}"))?;
+    let claim = local_client
+        .post("https://127.0.0.1:4318/api/pairing/claim")
+        .json(&serde_json::json!({ "code": pairing.code }))
+        .send()
+        .await
+        .map_err(|_| "The local Airling service could not create an upload session.".to_string())?;
+    if !claim.status().is_success() {
+        return Err(format!("The local Airling service rejected its upload session (HTTP {}).", claim.status()));
+    }
+    let session: PairingClaimResponse = claim.json().await
+        .map_err(|_| "The local Airling service returned an invalid upload session.".to_string())?;
+    if session.token.is_empty() || session.token_type != "Bearer" {
+        return Err("The local Airling service returned an invalid upload token.".into());
+    }
+    upload_selected_file_to_host(app, path, session.token, pairing.certificate_pem).await
+}
+
+#[derive(Default)]
 struct HostWebSocketTaskState {
     task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     connection_id: Mutex<Option<String>>,
@@ -793,6 +947,7 @@ pub fn run() {
         .manage(WebSocketTaskState::default())
         .manage(HostWebSocketTaskState::default())
         .manage(host_server::EmbeddedServerState::default())
+        .manage(PendingHostFileState::default())
         .setup(|app| {
             // Host preferences are persisted so sharing/discovery switches retain their
             // state across desktop restarts. A host startup failure does not block transfers
@@ -809,6 +964,8 @@ pub fn run() {
             list_transfers,
             download_transfer,
             upload_transfer,
+            select_host_file,
+            launch_host_transfer,
             start_event_listener,
             stop_event_listener,
             start_host_event_listener,
