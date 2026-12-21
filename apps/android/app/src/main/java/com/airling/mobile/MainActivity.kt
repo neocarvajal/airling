@@ -715,7 +715,7 @@ class MainActivity : AppCompatActivity() {
                 if (payload.fingerprint.isNotBlank()) {
                     val actualFingerprint = sha256Fingerprint(certificate)
                     require(actualFingerprint.equals(payload.fingerprint, ignoreCase = true)) {
-                        "The host certificate does not match the QR code. Cancel pairing and generate a new QR."
+                        "TLS certificate mismatch for $host:${payload.port}. Expected ${payload.fingerprint}; received $actualFingerprint."
                     }
                     val verifiedPayload = payload.copy(certificate = certificate)
                     pairingPayload = verifiedPayload
@@ -894,7 +894,7 @@ class MainActivity : AppCompatActivity() {
                                     if (payload.fingerprint.isNotBlank()) {
                                         val actualFingerprint = sha256Fingerprint(certificate)
                                         require(actualFingerprint.equals(payload.fingerprint, ignoreCase = true)) {
-                                            "The host certificate does not match the QR code. Cancel pairing and generate a new QR."
+                                            "TLS certificate mismatch for $host:${payload.port}. Expected ${payload.fingerprint}; received $actualFingerprint."
                                         }
                                         val verifiedPayload = payload.copy(certificate = certificate)
                                         pairingPayload = verifiedPayload
