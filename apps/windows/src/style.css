@@ -1207,3 +1207,94 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
   42% { opacity: 1; transform: translateY(-10px) scale(1.12); }
   100% { opacity: 0; transform: translateY(-34px) scale(.38); }
 }
+
+
+/* Searchable file activity center. */
+.activity-toolbar {
+  display: grid;
+  gap: 12px;
+  padding: 16px 26px 4px;
+}
+.activity-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid rgba(160,174,200,.2);
+  border-radius: 11px;
+  color: #98a8c6;
+  background: rgba(7,14,29,.42);
+}
+.activity-search:focus-within {
+  border-color: rgba(85,230,223,.65);
+  box-shadow: 0 0 0 3px rgba(85,230,223,.08);
+}
+.activity-search > span { color: #55e6df; font-size: 22px; line-height: 1; }
+.activity-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #f3f6ff;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+}
+.activity-search input::placeholder { color: #7889a8; }
+.activity-search input::-webkit-search-cancel-button { display: none; }
+.activity-search button {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 0;
+  border-radius: 50%;
+  color: #a0aec8;
+  background: rgba(160,174,200,.1);
+  font-size: 17px;
+  cursor: pointer;
+}
+.activity-filters { display: flex; flex-wrap: wrap; gap: 7px; }
+.activity-filters button {
+  padding: 7px 11px;
+  border: 1px solid rgba(160,174,200,.18);
+  border-radius: 999px;
+  color: #a0aec8;
+  background: rgba(20,29,51,.55);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: color .16s ease, border-color .16s ease, background .16s ease;
+}
+.activity-filters button:hover { border-color: rgba(85,230,223,.42); color: #e4eaff; }
+.activity-filters button.active {
+  border-color: rgba(85,230,223,.48);
+  color: #c8fbff;
+  background: rgba(85,230,223,.12);
+}
+.transfer-file-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 42px;
+  border: 1px solid rgba(85,230,223,.18);
+  border-radius: 9px;
+  background: rgba(85,230,223,.07);
+  font-size: 19px;
+}
+.history-section .transfer-item { gap: 11px; }
+.history-section .transfer-info strong { font-size: 11px; }
+.history-section .download-transfer { padding: 8px 10px; }
+@media (max-width: 560px) {
+  .activity-toolbar { padding-left: 17px; padding-right: 17px; }
+  .activity-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .activity-filters button { padding-left: 6px; padding-right: 6px; }
+  .history-section .transfer-item { align-items: flex-start; }
+  .history-section .download-transfer { margin-left: 49px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .activity-filters button { transition: none; }
+}
