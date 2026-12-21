@@ -1855,3 +1855,79 @@ footer { padding-top: 14px; }
 @keyframes airling-arrival-orbit { 0% { transform:scale(.35) rotate(-35deg); opacity:.2; } 70% { transform:scale(1.2) rotate(8deg); opacity:1; } 100% { transform:scale(1) rotate(0); opacity:1; } }
 @keyframes airling-arrival-core { 0% { transform:scale(.25); } 65% { transform:scale(1.35); } 100% { transform:scale(1); } }
 @media (prefers-reduced-motion: reduce) { .host-arrival-banner.is-receiving, .host-arrival-banner.is-receiving .host-arrival-orbit, .host-arrival-banner.is-receiving .host-arrival-orbit i { animation:none; } }
+
+
+/* Give incoming files a recognizable, type-colored document that bounces into view. */
+.host-arrival-banner.file-tone-pdf,
+.host-arrival-banner.file-tone-excel,
+.host-arrival-banner.file-tone-word,
+.host-arrival-banner.file-tone-powerpoint,
+.host-arrival-banner.file-tone-image,
+.host-arrival-banner.file-tone-archive,
+.host-arrival-banner.file-tone-generic {
+  border-color: color-mix(in srgb, var(--file-accent) 54%, transparent);
+  background:
+    radial-gradient(ellipse at 9% 50%, var(--file-accent-soft), transparent 42%),
+    linear-gradient(110deg, rgba(29,49,82,.98), rgba(20,29,51,.98));
+}
+.host-arrival-file {
+  position: relative;
+  display: grid;
+  flex: 0 0 58px;
+  width: 58px;
+  height: 66px;
+  place-items: center;
+  gap: 3px;
+  padding: 7px 5px 5px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--file-accent, #16a6a1) 72%, white 8%);
+  border-radius: 9px 15px 9px 9px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--file-accent, #16a6a1) 27%, #1b2740), #10192c 82%);
+  box-shadow: 0 9px 24px rgba(0,0,0,.3), 0 0 22px var(--file-accent-glow, rgba(22,166,161,.24));
+}
+.host-arrival-file::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 16px;
+  height: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--file-accent, #16a6a1) 70%, white 8%);
+  border-left: 1px solid color-mix(in srgb, var(--file-accent, #16a6a1) 70%, white 8%);
+  border-radius: 0 0 0 5px;
+  background: color-mix(in srgb, var(--file-accent, #16a6a1) 55%, #17243a);
+}
+.host-arrival-file-mark {
+  display: grid;
+  width: 42px;
+  min-height: 31px;
+  place-items: center;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--file-accent, #16a6a1);
+  font-size: 13px;
+  font-weight: 950;
+  letter-spacing: -.04em;
+}
+.host-arrival-file-extension {
+  max-width: 100%;
+  overflow: hidden;
+  color: #eaf0fc;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.host-arrival-banner.is-receiving .host-arrival-file {
+  animation: airling-arrival-file-bounce 820ms cubic-bezier(.16,.9,.28,1.28) both;
+}
+@keyframes airling-arrival-file-bounce {
+  0% { opacity: 0; transform: translateY(16px) scale(.38) rotate(-12deg); filter: blur(4px); }
+  58% { opacity: 1; transform: translateY(-7px) scale(1.16) rotate(4deg); filter: blur(0); }
+  78% { transform: translateY(2px) scale(.94) rotate(-1deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-arrival-banner.is-receiving .host-arrival-file { animation: none; }
+}
