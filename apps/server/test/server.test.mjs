@@ -42,9 +42,20 @@ async function pair(baseUrl) {
 test("startup removes abandoned partial upload files", async (t) => {
   const storageDirectory = await mkdtemp(join(tmpdir(), "airling-stale-upload-"));
   const stalePath = join(storageDirectory, "123e4567-e89b-12d3-a456-426614174000.part");
-  const committedPath = join(storageDirectory, "123e4567-e89b-12d3-a456-426614174001");
+  const committedId = "123e4567-e89b-12d3-a456-426614174001";
+  const committedPath = join(storageDirectory, committedId);
+  const orphanPath = join(storageDirectory, "123e4567-e89b-12d3-a456-426614174002");
+  const committedContent = "verified transfer";
   await writeFile(stalePath, Buffer.alloc(1024));
-  await writeFile(committedPath, "verified transfer");
+  await writeFile(committedPath, committedContent);
+  await writeFile(orphanPath, "orphaned blob");
+  await writeFile(join(storageDirectory, "transfers.json"), JSON.stringify([{
+    id: committedId,
+    fileName: "verified.txt",
+    size: Buffer.byteLength(committedContent),
+    sha256: createHash("sha256").update(committedContent).digest("hex"),
+    createdAt: new Date().toISOString()
+  }]));
   const port = 49000 + Math.floor(Math.random() * 500);
   const running = await startServer(storageDirectory, port);
   t.after(async () => {
@@ -55,7 +66,8 @@ test("startup removes abandoned partial upload files", async (t) => {
     await rm(storageDirectory, { recursive: true, force: true });
   });
   await assert.rejects(readFile(stalePath), { code: "ENOENT" });
-  assert.equal(await readFile(committedPath, "utf8"), "verified transfer");
+  await assert.rejects(readFile(orphanPath), { code: "ENOENT" });
+  assert.equal(await readFile(committedPath, "utf8"), committedContent);
 });
 
 test("pairing protects transfers and transfer metadata survives restart", async (t) => {
