@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+REPO_ROOT="$(git rev-parse --show-toplevel)"
 REPO_ROOT="$(cd "$REPO_ROOT" && pwd)"
-WINDOWS_REPO_RAW='C:\Users\neoca\airling'
+CURRENT_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+BUILD_DIR="/mnt/c/Users/neoca/airling-build"
+OUTPUT_DIR="$REPO_ROOT/artifacts/windows"
 
 if ! command -v powershell.exe >/dev/null 2>&1; then
   echo "ERROR: powershell.exe was not found. Enable WSL interop with Windows."
@@ -15,30 +17,47 @@ if ! command -v wslpath >/dev/null 2>&1; then
 fi
 
 echo "=== AIRLING WINDOWS BUILD FROM WSL ==="
-echo "Windows repository: $WINDOWS_REPO_RAW"
+echo "Source repository: $REPO_ROOT"
+echo "Source commit: $CURRENT_COMMIT"
+echo "Windows build directory: $BUILD_DIR"
 
-WIN_BUILD_DIR="$(wslpath -u "$WINDOWS_REPO_RAW")"
-if [[ ! -d "$WIN_BUILD_DIR/.git" ]]; then
-  echo "ERROR: The Windows repository was not found at $WIN_BUILD_DIR."
+mkdir -p "$(dirname "$BUILD_DIR")"
+
+if [[ -e "$BUILD_DIR" ]]; then
+  if ! git -C "$REPO_ROOT" worktree list --porcelain | grep -Fqx "worktree $BUILD_DIR"; then
+    echo "ERROR: $BUILD_DIR already exists but is not a managed Git worktree."
+    echo "Move or rename that directory manually; this script will not overwrite it."
+    exit 1
+  fi
+
+  if [[ -n "$(git -C "$BUILD_DIR" status --porcelain --untracked-files=no)" ]]; then
+    echo "ERROR: The managed build worktree has local tracked changes."
+    echo "Review or commit those changes before rebuilding. Nothing was overwritten."
+    exit 1
+  fi
+
+  echo
+  echo "=== SYNCHRONIZING BUILD WORKTREE TO WSL HEAD ==="
+  git -C "$BUILD_DIR" reset --hard "$CURRENT_COMMIT"
+else
+  echo
+  echo "=== CREATING CLEAN WINDOWS BUILD WORKTREE ==="
+  git -C "$REPO_ROOT" worktree add --detach "$BUILD_DIR" "$CURRENT_COMMIT"
+fi
+
+if [[ "$(git -C "$BUILD_DIR" rev-parse HEAD)" != "$CURRENT_COMMIT" ]]; then
+  echo "ERROR: Windows build worktree does not match the WSL source commit."
   exit 1
 fi
-if [[ ! -d "$WIN_BUILD_DIR/node_modules" ]]; then
-  echo "ERROR: Windows node_modules is missing. Install dependencies manually in the Windows repository first."
-  exit 1
-fi
 
-OUTPUT_DIR="$REPO_ROOT/artifacts/windows"
 mkdir -p "$OUTPUT_DIR"
 
-WIN_BUILD_DIR="$(wslpath -w "$WIN_BUILD_DIR")"
+WIN_BUILD_DIR="$(wslpath -w "$BUILD_DIR")"
 WIN_OUTPUT_DIR="$(wslpath -w "$OUTPUT_DIR")"
-WIN_SCRIPT="$(wslpath -w "$REPO_ROOT/apps/windows/scripts/build-from-wsl.ps1")"
+WIN_SCRIPT="$(wslpath -w "$BUILD_DIR/apps/windows/scripts/build-from-wsl.ps1")"
 
 echo
-echo "=== USING EXISTING WINDOWS CHECKOUT (NO COPY / NO INSTALL) ==="
-echo "Repository: $WIN_BUILD_DIR"
-echo "Output: $WIN_OUTPUT_DIR"
-
+echo "=== BUILDING SYNCHRONIZED SOURCE ON WINDOWS ==="
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$WIN_SCRIPT" \
   -RepositoryRoot "$WIN_BUILD_DIR" \
   -OutputDirectory "$WIN_OUTPUT_DIR"
