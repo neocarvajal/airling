@@ -44,6 +44,7 @@ interface HostPairingInfo {
   expiresInSeconds: number;
   certificatePem: string;
   fingerprintSha256: string;
+  qrSvg: string;
 }
 
 interface HostServerStatus {
@@ -491,21 +492,38 @@ export default function App() {
             </div>
             {hostPairingInfo && (
               <div className="host-pairing-details">
-                <div className="host-code-row">
-                  <div>
-                    <small>ONE-TIME CODE · VALID FOR 2 MINUTES</small>
-                    <strong className="host-code">{hostPairingInfo.code}</strong>
+                <div className="host-qr-layout">
+                  <div className="host-qr-frame">
+                    <img
+                      className="host-pairing-qr"
+                      src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(hostPairingInfo.qrSvg)}
+                      alt="Secure Airling device pairing QR code"
+                    />
                   </div>
-                  <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy code</button>
-                </div>
-                <div className="host-certificate-heading">
-                  <div>
-                    <strong>Secure device certificate</strong>
-                    <small>Share only the public certificate with the device you are pairing.</small>
+                  <div className="host-qr-copy">
+                    <span className="host-qr-kicker">SCAN TO CONNECT</span>
+                    <strong>Open Airling on your phone</strong>
+                    <small>Scan this code from the Airling mobile app. It includes the temporary pairing code and the host's public TLS certificate.</small>
+                    <div className="host-code-row">
+                      <div>
+                        <small>BACKUP PAIRING CODE · 2 MINUTES</small>
+                        <strong className="host-code">{hostPairingInfo.code}</strong>
+                      </div>
+                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy</button>
+                    </div>
                   </div>
-                  <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.certificatePem, "Certificate")}>Copy certificate</button>
                 </div>
-                <small>SHA-256 · {hostPairingInfo.fingerprintSha256}</small>
+                <details className="host-manual-pairing">
+                  <summary>Manual pairing and certificate details</summary>
+                  <div className="host-certificate-heading">
+                    <div>
+                      <strong>Public TLS certificate</strong>
+                      <small>Only needed by clients without QR pairing support. Never share the private key.</small>
+                    </div>
+                    <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.certificatePem, "Certificate")}>Copy certificate</button>
+                  </div>
+                  <small>SHA-256 · {hostPairingInfo.fingerprintSha256}</small>
+                </details>
               </div>
             )}
           </div>
