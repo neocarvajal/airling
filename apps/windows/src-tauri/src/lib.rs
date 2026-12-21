@@ -1272,7 +1272,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_local_address, pairing_base_url, supports_airling_protocol, DiscoveredServer};
+    use super::{is_local_address, pairing_base_url, read_activity_entries, supports_airling_protocol, DiscoveredServer};
     use std::net::IpAddr;
     use std::str::FromStr;
 
@@ -1287,6 +1287,29 @@ mod tests {
             events_path: "/api/events".into(),
             scheme: "http".into(),
         }
+    }
+
+    #[test]
+    fn damaged_activity_history_is_preserved_and_recovered_as_empty() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory = std::env::temp_dir().join(format!("airling-activity-test-{unique}"));
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("activity.json");
+        std::fs::write(&path, "{ damaged json").unwrap();
+
+        let entries = read_activity_entries(&path).unwrap();
+        assert!(entries.is_empty());
+        assert!(!path.exists());
+        let backups: Vec<_> = std::fs::read_dir(&directory).unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with("activity.corrupt-"))
+            .collect();
+        assert_eq!(backups.len(), 1);
+
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
