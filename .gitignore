@@ -40,3 +40,6 @@ apps/windows/src-tauri/resources/
 .gradle/
 local.properties
 *.iml
+
+# Locally generated Windows installers
+/artifacts/
