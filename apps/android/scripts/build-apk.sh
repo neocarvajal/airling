@@ -18,6 +18,8 @@ if ! command -v node >/dev/null 2>&1; then
     exit 1
 fi
 
+node "$ROOT_DIR/scripts/validate-version.mjs"
+
 if [[ -z "${JAVA_HOME:-}" && -d "/usr/lib/jvm/java-17-openjdk-amd64" ]]; then
     export JAVA_HOME="/usr/lib/jvm/java-17-openjdk-amd64"
 fi
