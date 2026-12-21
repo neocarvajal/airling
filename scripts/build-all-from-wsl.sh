@@ -36,8 +36,8 @@ restore_version_on_failure() {
 trap restore_version_on_failure EXIT
 
 echo "=== PREPARING SHARED AIRLING BUILD VERSION ==="
-bash "$ROOT_DIR/scripts/bump-version-before-build.sh"
 VERSION_BUMPED=1
+bash "$ROOT_DIR/scripts/bump-version-before-build.sh"
 BUILD_VERSION="$(node -p "require('./package.json').version")"
 export AIRLING_BUILD_VERSION_PREPARED=1
 export AIRLING_BUILD_VERSION="$BUILD_VERSION"
