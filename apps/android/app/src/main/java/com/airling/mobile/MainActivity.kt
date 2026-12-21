@@ -124,6 +124,7 @@ class MainActivity : AppCompatActivity() {
     private var uploadInProgress = false
     private val transferBusy = AtomicBoolean(false)
     private val transferRefreshPending = AtomicBoolean(false)
+    private val locallyUploadedTransferIds = mutableSetOf<String>()
     private var lastArrivedTransferId: String? = null
     private var receivingEnabled = true
 
@@ -1309,6 +1310,10 @@ class MainActivity : AppCompatActivity() {
                 hideTransferProgress()
                 runOnUiThread {
                     uploadInProgress = false
+                    locallyUploadedTransferIds.add(uploaded.id)
+                    if (locallyUploadedTransferIds.size > 100) {
+                        locallyUploadedTransferIds.remove(locallyUploadedTransferIds.first())
+                    }
                     recordActivity("Sent to PC", uploaded)
                     transferStatus.text = "Sent and verified ${uploaded.fileName}."
                     refreshTransfers()
@@ -1350,21 +1355,23 @@ class MainActivity : AppCompatActivity() {
                         // arrival from the activity log. During our own upload,
                         // however, the server echoes that upload back to this
                         // client, so do not mislabel it as received from the PC.
-                        if (!uploadInProgress) {
+                        if (!uploadInProgress && transfer.id !in locallyUploadedTransferIds) {
                             lastArrivedTransferId = transfer.id
                             recordActivity("Received from PC", transfer)
                         }
                         transferRefreshPending.set(true)
                         return@post
                     }
-                    lastArrivedTransferId = transfer.id
-                    recordActivity("Received from PC", transfer)
-                    showIncomingFileBounce(transfer.fileName, "Ready to open or save")
-                    transferStatus.text = "Received from your PC: ${transfer.fileName}"
+                    if (transfer.id !in locallyUploadedTransferIds) {
+                        lastArrivedTransferId = transfer.id
+                        recordActivity("Received from PC", transfer)
+                        showIncomingFileBounce(transfer.fileName, "Ready to open or save")
+                        transferStatus.text = "Received from your PC: ${transfer.fileName}"
+                    }
                     refreshTransfers()
                 }
             },
-            onDisconnected = {
+            onDisconnected = {            onDisconnected = {
                 mainHandler.post {
                     if (!eventsActive) return@post
                     eventsSocket = null
