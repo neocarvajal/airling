@@ -30,7 +30,7 @@ echo
 echo "=== UPDATING MAIN ==="
 git -C "$REPO_ROOT" pull --ff-only origin main
 
-WIN_BUILD_ROOT_RAW='C:\\AirlingBuild'
+WIN_BUILD_ROOT_RAW='C:\AirlingBuild'
 WIN_BUILD_ROOT="$(wslpath -u "$WIN_BUILD_ROOT_RAW")"
 BUILD_DIR="$WIN_BUILD_ROOT/airling-windows"
 mkdir -p "$WIN_BUILD_ROOT"
@@ -45,7 +45,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo
-echo "=== COPYING SOURCE TO WINDOWS TEMPORARY DIRECTORY ==="
+echo "=== COPYING SOURCE TO STABLE WINDOWS BUILD DIRECTORY ==="
 tar \
   --exclude='./.git' \
   --exclude='./node_modules' \
