@@ -2,6 +2,7 @@ package com.airling.mobile
 
 import android.Manifest
 import android.animation.ValueAnimator
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -202,6 +203,7 @@ class MainActivity : AppCompatActivity() {
         nsdManager = getSystemService(Context.NSD_SERVICE) as NsdManager
         cameraExecutor = Executors.newSingleThreadExecutor()
         networkExecutor = Executors.newSingleThreadExecutor()
+        networkExecutor.execute { cleanupExpiredPreviews() }
         val options = BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         scanner = BarcodeScanning.getClient(options)
         manualPairButton.setOnClickListener { pairUsingManualCode() }
@@ -987,6 +989,14 @@ class MainActivity : AppCompatActivity() {
         receiveAnimationPanel.alpha = 0f
         receiveAnimationPanel.translationY = 10f
         receiveAnimationPanel.animate().alpha(1f).translationY(0f).setDuration(220).start()
+    }
+
+    private fun cleanupExpiredPreviews() {
+        val previewDirectory = java.io.File(cacheDir, "previews")
+        val expiration = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        previewDirectory.listFiles()?.forEach { file ->
+            if (file.isFile && file.lastModified() < expiration) file.delete()
+        }
     }
 
     private fun openReceivedTransfer(transfer: AirlingTransfer) {
