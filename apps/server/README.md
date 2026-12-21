@@ -58,7 +58,7 @@ Without both TLS variables, the server falls back to HTTP. HTTP is not encrypted
 3. The client sends it to `POST /api/pairing/claim`.
 4. The response contains a random bearer token.
 
-Codes are single-use; claim attempts are limited to five per source IP per minute. Tokens are in-memory and expire when the server restarts.
+Codes are single-use; claim attempts are limited to five per source IP per minute. Bearer tokens are random 256-bit credentials. The server persists only their SHA-256 digests in `sessions.json`, never the raw tokens, so paired devices remain authorized after a server restart. `POST /api/pairing/revoke` revokes the token supplied in the Authorization header.
 
 ## API
 
@@ -66,7 +66,8 @@ Codes are single-use; claim attempts are limited to five per source IP per minut
 - `POST /api/pairing/start`: host-only pairing initiation.
 - `POST /api/host/discovery`: loopback-only mDNS visibility control; accepts `{ "enabled": boolean }`.
 - `POST /api/host/shutdown`: loopback-only graceful shutdown request.
-- `POST /api/pairing/claim`: one-time code claim.
+- `POST /api/pairing/claim`: one-time code claim; returns a bearer token whose digest is persisted.
+- `POST /api/pairing/revoke`: revoke the calling paired-device token.
 - `GET /api/transfers`: authenticated list of available transfers and their metadata.
 - `POST /api/transfers`: authenticated streaming upload with size and SHA-256 validation.
 - `GET /api/transfers/:id`: authenticated streaming download.
@@ -85,6 +86,7 @@ The server advertises `_airling._tcp.local` on non-loopback bindings when discov
 - LAN hosts automatically provision and persist a self-signed certificate and private key. A user-facing certificate renewal and rotation workflow is not implemented yet.
 - The Windows pairing flow accepts the host's public PEM certificate as an explicit trust anchor; the certificate must be transferred through a trusted out-of-band channel.
 - The Windows authenticated WebSocket client compiles in CI, but its handshake and reconnect behavior still require validation against a live host. Android native discovery remains pending.
-- No device revocation UI, storage quota, or transfer expiry policy.
+- Token revocation is available through the API, but a user-facing paired-device management/revocation screen is not implemented yet.
+- No storage quota or transfer expiry policy.
 
 Run server tests with `pnpm --filter @airling/server test`.
