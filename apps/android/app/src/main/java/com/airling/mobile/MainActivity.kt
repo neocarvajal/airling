@@ -61,6 +61,7 @@ class MainActivity : AppCompatActivity() {
     private var pairingPayload: PairingPayload? = null
     private var sessionToken: String? = null
     private var transferClient: TransferClient? = null
+    private lateinit var scannerContainer: View
     private lateinit var transferPanel: View
     private lateinit var transferList: LinearLayout
     private lateinit var transferStatus: TextView
@@ -84,6 +85,7 @@ class MainActivity : AppCompatActivity() {
         previewView = findViewById(R.id.cameraPreview)
         statusText = findViewById(R.id.statusText)
         scanButton = findViewById(R.id.scanButton)
+        scannerContainer = findViewById(R.id.scannerContainer)
         transferPanel = findViewById(R.id.transferPanel)
         transferList = findViewById(R.id.transferList)
         transferStatus = findViewById(R.id.transferStatus)
@@ -100,7 +102,7 @@ class MainActivity : AppCompatActivity() {
             sessionToken = null
             transferClient = null
             transferPanel.visibility = View.GONE
-            previewView.visibility = View.VISIBLE
+            scannerContainer.visibility = View.VISIBLE
             scanBusy.set(false)
             showStatus("Point the camera at the QR displayed by your Airling host.")
             ensureCameraPermission()
@@ -279,7 +281,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     showStatus("Securely paired with ${payload.serviceName}. Your session token stays in memory.")
                     scanButton.text = "Pair another device"
-                    previewView.visibility = View.GONE
+                    scannerContainer.visibility = View.GONE
                     transferPanel.visibility = View.VISIBLE
                     scanBusy.set(true)
                     refreshTransfers()
