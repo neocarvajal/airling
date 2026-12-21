@@ -222,3 +222,9 @@ footer { margin-top: auto; padding-top: 26px; color: #5f6c79; font-size: 9px; le
   .host-switch-row { gap: 12px; }
   .host-pairing-intro { align-items: flex-start; flex-direction: column; }
 }
+
+
+.status.host-starting i { background: #e5b96b; box-shadow: 0 0 10px #e5b96b66; }
+.status.host-error { color: #ffaaaa; }
+.status.host-error i { background: #ff7777; box-shadow: 0 0 10px #ff777766; }
+.status.host-stopped i { background: #7d8990; box-shadow: none; }
