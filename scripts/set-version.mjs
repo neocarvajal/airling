@@ -1,5 +1,9 @@
 import fs from "node:fs";
+import pathModule from "node:path";
+import { fileURLToPath } from "node:url";
 
+const ROOT_DIR = pathModule.resolve(pathModule.dirname(fileURLToPath(import.meta.url)), "..");
+const absolutePath = (relativePath) => pathModule.join(ROOT_DIR, relativePath);
 const version = process.argv[2];
 
 if (!version || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/.test(version)) {
@@ -21,28 +25,27 @@ const jsonFiles = [
   "apps/windows/src-tauri/tauri.conf.json",
 ];
 
-// Validate and prepare every target before writing any file. This prevents a
-// malformed or missing later file from leaving a partially updated version.
-const preparedJson = jsonFiles.map((path) => {
-  const data = JSON.parse(fs.readFileSync(path, "utf8"));
+// Validate and prepare every target before writing any file.
+const preparedJson = jsonFiles.map((relativePath) => {
+  const data = JSON.parse(fs.readFileSync(absolutePath(relativePath), "utf8"));
   data.version = version;
-  return [path, `${JSON.stringify(data, null, 2)}\n`];
+  return [absolutePath(relativePath), JSON.stringify(data, null, 2) + "\n"];
 });
 
-const gradlePath = "apps/android/app/build.gradle.kts";
+const gradlePath = absolutePath("apps/android/app/build.gradle.kts");
 const gradle = fs.readFileSync(gradlePath, "utf8");
-const updatedGradle = gradle.replace(/(versionName\s*=\s*")[^"]+(")/, `$1${version}$2`);
+const updatedGradle = gradle.replace(/(versionName\s*=\s*")[^"]+(")/, "$1" + version + "$2");
 if (updatedGradle === gradle) {
-  throw new Error(`Could not find versionName in ${gradlePath}`);
+  throw new Error("Could not find versionName in " + gradlePath);
 }
 
-const withVersionCode = updatedGradle.replace(/versionCode\s*=\s*\d+/, `versionCode = ${androidVersionCode}`);
+const withVersionCode = updatedGradle.replace(/versionCode\s*=\s*\d+/, "versionCode = " + androidVersionCode);
 if (withVersionCode === updatedGradle) {
-  throw new Error(`Could not find versionCode in ${gradlePath}`);
+  throw new Error("Could not find versionCode in " + gradlePath);
 }
 
-for (const [path, content] of preparedJson) {
-  fs.writeFileSync(path, content);
+for (const [targetPath, content] of preparedJson) {
+  fs.writeFileSync(targetPath, content);
 }
 fs.writeFileSync(gradlePath, withVersionCode);
-console.log(`Updated all Airling projects to ${version} (Android versionCode ${androidVersionCode}).`);
+console.log("Updated all Airling projects to " + version + " (Android versionCode " + androidVersionCode + ").");
