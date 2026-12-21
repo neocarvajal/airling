@@ -520,11 +520,10 @@ export default function App() {
     sent_to_device: "Sent to device",
   };
 
+  const normalizedActivitySearch = activitySearch.trim().toLocaleLowerCase();
   const filteredActivityEntries = activityEntries.filter((entry) =>
     entry.fileName.toLocaleLowerCase().includes(normalizedActivitySearch),
   );
-
-  const normalizedActivitySearch = activitySearch.trim().toLocaleLowerCase();
   const filteredHostTransfers = hostTransfers.filter((transfer) =>
     transfer.fileName.toLocaleLowerCase().includes(normalizedActivitySearch),
   );
@@ -1200,6 +1199,29 @@ export default function App() {
                 ))}
               </div>
             </div>
+            {activityFilter === "all" && (
+              <div className="history-section">
+                <div className="history-section-heading">
+                  <h3>Recent activity</h3>
+                  <span>{filteredActivityEntries.length}</span>
+                </div>
+                {filteredActivityEntries.length === 0 ? (
+                  <p className="transfer-empty">Completed transfers and file actions will appear here.</p>
+                ) : (
+                  <ul className="transfer-list">
+                    {filteredActivityEntries.map((entry) => (
+                      <li key={entry.id} className="transfer-item">
+                        <span className="transfer-file-icon" aria-hidden="true">{fileTypeIcon(entry.fileName)}</span>
+                        <div className="transfer-info">
+                          <strong>{entry.fileName}</strong>
+                          <small>{activityActionLabel[entry.action]} · {(entry.size / 1024 / 1024).toFixed(2)} MB · {new Date(entry.occurredAtMs).toLocaleString()}</small>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             {(activityFilter === "all" || activityFilter === "received") && (
               <div className="history-section">
                 <div className="history-section-heading"><h3>Received on this PC</h3><span>{filteredHostTransfers.length}</span></div>
