@@ -1274,6 +1274,7 @@ class MainActivity : AppCompatActivity() {
             transferStatus.text = "Another transfer is already in progress."
             return
         }
+        client.beginDownloadPreparation()
         showIncomingFileBounce(transfer.fileName, "Preparing secure preview…")
         transferStatus.text = "Downloading ${transfer.fileName} for preview…"
         networkExecutor.execute {
@@ -1336,6 +1337,7 @@ class MainActivity : AppCompatActivity() {
             transferStatus.text = "Another transfer is already in progress."
             return
         }
+        client.beginDownloadPreparation()
         showIncomingFileBounce(transfer.fileName, "Starting secure download…")
         transferStatus.text = "Downloading ${transfer.fileName}…"
         networkExecutor.execute {
