@@ -21,6 +21,29 @@
         <View android:layout_width="230dp" android:layout_height="230dp"
             android:layout_gravity="center" android:background="@drawable/scan_frame" />
     </FrameLayout>
+    <LinearLayout android:id="@+id/transferPanel" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical"
+        android:visibility="gone">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Your transfers" android:textColor="#EDF5F0" android:textSize="22sp"
+            android:textStyle="bold" android:layout_marginBottom="8dp" />
+        <TextView android:id="@+id/transferStatus" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Loading transfers…"
+            android:textColor="#91A39A" android:textSize="13sp" android:layout_marginBottom="12dp" />
+        <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:fillViewport="true">
+            <LinearLayout android:id="@+id/transferList" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" />
+        </ScrollView>
+        <Button android:id="@+id/uploadButton" android:layout_width="match_parent"
+            android:layout_height="54dp" android:text="Send a file"
+            android:textAllCaps="false" android:textColor="#101820"
+            android:backgroundTint="#A8F0D0" android:textStyle="bold" />
+        <Button android:id="@+id/refreshButton" android:layout_width="match_parent"
+            android:layout_height="48dp" android:text="Refresh transfers"
+            android:textAllCaps="false" android:textColor="#EDF5F0"
+            android:backgroundTint="#294239" />
+    </LinearLayout>
     <TextView android:id="@+id/securityText" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:layout_marginTop="16dp"
         android:text="Airling verifies the QR certificate fingerprint and TLS identity before pairing."
