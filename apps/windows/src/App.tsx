@@ -165,6 +165,7 @@ export default function App() {
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
   const [hostPairingClosing, setHostPairingClosing] = useState(false);
   const [hostIncomingTransfer, setHostIncomingTransfer] = useState<TransferMetadata | null>(null);
+  const [closingIncomingTransferId, setClosingIncomingTransferId] = useState("");
   const [hostTransfers, setHostTransfers] = useState<TransferMetadata[]>([]);
   const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
   const [launchingHostTransfer, setLaunchingHostTransfer] = useState(false);
@@ -311,9 +312,9 @@ export default function App() {
       }
       if (payload.type !== "transfer.created" || !payload.transfer) return;
       setHostIncomingTransfer(payload.transfer);
+      setClosingIncomingTransferId("");
       void refreshHostTransfers();
       void recordActivity("received_on_pc", payload.transfer.fileName, payload.transfer.size, payload.transfer.id);
-      window.setTimeout(() => setHostIncomingTransfer((current) => current?.id === payload.transfer?.id ? null : current), 5000);
     }).then((stop) => {
       if (disposed) stop();
       else unlisten = stop;
@@ -623,6 +624,27 @@ export default function App() {
     transfer.fileName.toLocaleLowerCase().includes(normalizedActivitySearch),
   );
 
+  function dismissIncomingTransfer(transfer: TransferMetadata) {
+    setClosingIncomingTransferId(transfer.id);
+    window.setTimeout(() => {
+      setHostIncomingTransfer((current) => current?.id === transfer.id ? null : current);
+      setClosingIncomingTransferId((current) => current === transfer.id ? "" : current);
+    }, 420);
+  }
+
+  async function viewHostTransfer(transfer: TransferMetadata) {
+    if (!isTauri()) return;
+    setError("");
+    setNotice("");
+    try {
+      const message = await invoke<string>("open_host_transfer", { transferId: transfer.id });
+      setNotice(message);
+      dismissIncomingTransfer(transfer);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
   async function saveHostTransfer(transfer: TransferMetadata) {
     if (!isTauri()) return;
     setError("");
@@ -632,6 +654,7 @@ export default function App() {
       setNotice(message);
       if (message.startsWith("Saved ")) {
         await recordActivity("saved_to_pc", transfer.fileName, transfer.size, transfer.id);
+        dismissIncomingTransfer(transfer);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -1019,7 +1042,7 @@ export default function App() {
         {hostIncomingTransfer && (
           <div
             key={hostIncomingTransfer.id}
-            className={"host-arrival-banner is-receiving file-tone-" + fileTypeTone(hostIncomingTransfer.fileName)}
+            className={"host-arrival-banner is-receiving file-tone-" + fileTypeTone(hostIncomingTransfer.fileName) + (closingIncomingTransferId === hostIncomingTransfer.id ? " is-dismissing" : "")}
             role="status"
             aria-live="polite"
           >
@@ -1027,9 +1050,13 @@ export default function App() {
               <span className="host-arrival-file-mark">{fileTypeIcon(hostIncomingTransfer.fileName)}</span>
               <span className="host-arrival-file-extension">{hostIncomingTransfer.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</span>
             </span>
-            <div>
+            <div className="host-arrival-details">
               <strong>File received successfully</strong>
               <small>{hostIncomingTransfer.fileName} · {(hostIncomingTransfer.size / 1024 / 1024).toFixed(2)} MB · verified by Airling</small>
+              <div className="host-arrival-actions">
+                <button type="button" className="download-transfer" onClick={() => void viewHostTransfer(hostIncomingTransfer)} disabled={closingIncomingTransferId === hostIncomingTransfer.id}>View</button>
+                <button type="button" className="download-transfer primary" onClick={() => void saveHostTransfer(hostIncomingTransfer)} disabled={closingIncomingTransferId === hostIncomingTransfer.id}>Download</button>
+              </div>
             </div>
           </div>
         )}
@@ -1277,7 +1304,7 @@ export default function App() {
         >
           <section className="history-window">
             <header className="history-window-header">
-              <div><p className="eyebrow">AIRLING FILES</p><h2 id="history-title">Files &amp; activity</h2><small>Search and manage files currently available through your paired devices.</small></div>
+              <div><p className="eyebrow">AIRLING FILES</p><h2 id="history-title">Files &amp; activity</h2><small>Files received and stored securely on this PC.</small></div>
               <button className="history-close" onClick={() => setHistoryOpen(false)} aria-label="Close files and activity">×</button>
             </header>
             <div className="activity-toolbar">
@@ -1287,79 +1314,33 @@ export default function App() {
                   type="search"
                   value={activitySearch}
                   onChange={(event) => setActivitySearch(event.target.value)}
-                  placeholder="Search by file name"
-                  aria-label="Search files by name"
+                  placeholder="Search received files"
+                  aria-label="Search received files by name"
                 />
                 {activitySearch && <button type="button" onClick={() => setActivitySearch("")} aria-label="Clear search">×</button>}
               </div>
-              <div className="activity-filters" role="group" aria-label="Filter files by direction">
-                {(["all", "received", "shared"] as ActivityFilter[]).map((filter) => (
-                  <button
-                    key={filter}
-                    type="button"
-                    className={activityFilter === filter ? "active" : ""}
-                    aria-pressed={activityFilter === filter}
-                    onClick={() => setActivityFilter(filter)}
-                  >
-                    {filter === "all" ? "All files" : filter === "received" ? "Received" : "Shared"}
-                  </button>
-                ))}
-              </div>
             </div>
-            <div className="history-section">
-                <div className="history-section-heading">
-                  <h3>Recent activity</h3>
-                  <span>{filteredActivityEntries.length}</span>
-                </div>
-                {filteredActivityEntries.length === 0 ? (
-                  <p className="transfer-empty">Completed transfers and file actions will appear here.</p>
-                ) : (
-                  <ul className="transfer-list">
-                    {filteredActivityEntries.map((entry) => (
-                      <li key={entry.id} className="transfer-item">
-                        <span className="transfer-file-icon" aria-hidden="true">{fileTypeIcon(entry.fileName)}</span>
-                        <div className="transfer-info">
-                          <strong>{entry.fileName}</strong>
-                          <small>{activityActionLabel[entry.action]} · {(entry.size / 1024 / 1024).toFixed(2)} MB · {new Date(entry.occurredAtMs).toLocaleString()}</small>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+            <div className="history-section received-files-list">
+              <div className="history-section-heading">
+                <h3>Received files</h3>
+                <span>{filteredHostTransfers.length}</span>
               </div>
-            {(activityFilter === "all" || activityFilter === "received") && (
-              <div className="history-section">
-                <div className="history-section-heading"><h3>Received on this PC</h3><span>{filteredHostTransfers.length}</span></div>
-                {filteredHostTransfers.length === 0 ? <p className="transfer-empty">{normalizedActivitySearch ? "No received files match your search." : "No files have arrived on this PC yet."}</p> : (
-                  <ul className="transfer-list">
-                    {filteredHostTransfers.map((transfer) => (
-                      <li key={transfer.id} className="transfer-item">
-                        <span className="transfer-file-icon" aria-hidden="true">{fileTypeIcon(transfer.fileName)}</span>
-                        <div className="transfer-info"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></div>
-                        <button className="download-transfer" onClick={() => void saveHostTransfer(transfer)}>Save to PC</button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            {(activityFilter === "all" || activityFilter === "shared") && (
-              <div className="history-section">
-                <div className="history-section-heading"><h3>Available from selected device</h3><span>{filteredPeerTransfers.length}</span></div>
-                {filteredPeerTransfers.length === 0 ? <p className="transfer-empty">{normalizedActivitySearch ? "No shared files match your search." : "No shared files are available from the selected device."}</p> : (
-                  <ul className="transfer-list">
-                    {filteredPeerTransfers.map((transfer) => (
-                      <li key={transfer.id} className={"transfer-item " + (incomingTransferId === transfer.id ? "transfer-arrived" : "")}>
-                        <span className="transfer-file-icon" aria-hidden="true">{fileTypeIcon(transfer.fileName)}</span>
-                        <div className="transfer-info"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></div>
-                        <button className="download-transfer" onClick={() => void downloadTransfer(transfer)} disabled={downloadingTransferId.length > 0 || uploading || launchingHostTransfer}>{downloadingTransferId === transfer.id ? "Downloading…" : "Download to PC"}</button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            <div className="history-window-footer"><span>Received files stay in Airling until you save a copy. Shared files remain on the selected device.</span><button className="select-device" onClick={() => { void refreshHostTransfers(); void refreshTransfers(); }}>Refresh files</button></div>
+              {filteredHostTransfers.length === 0 ? (
+                <p className="transfer-empty">{normalizedActivitySearch ? "No received files match your search." : "Files you receive will appear here after you view or download them."}</p>
+              ) : (
+                <ul className="transfer-list">
+                  {filteredHostTransfers.map((transfer) => (
+                    <li key={transfer.id} className="transfer-item">
+                      <span className={"transfer-file-icon file-tone-" + fileTypeTone(transfer.fileName)} aria-hidden="true">{fileTypeIcon(transfer.fileName)}</span>
+                      <div className="transfer-info">
+                        <strong>{transfer.fileName}</strong>
+                        <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </section>
         </div>
       )}
