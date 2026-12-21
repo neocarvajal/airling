@@ -1,6 +1,9 @@
 package com.airling.mobile
 
 import android.Manifest
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.content.pm.PackageManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -48,6 +51,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var networkExecutor: ExecutorService
     private lateinit var scanner: BarcodeScanner
     private lateinit var nsdManager: NsdManager
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var discoveryTimeout: Runnable? = null
     private val scanBusy = AtomicBoolean(false)
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     private var pairingPayload: PairingPayload? = null
@@ -64,7 +69,7 @@ class MainActivity : AppCompatActivity() {
         previewView = findViewById(R.id.cameraPreview)
         statusText = findViewById(R.id.statusText)
         scanButton = findViewById(R.id.scanButton)
-        nsdManager = getSystemService(NSD_SERVICE) as NsdManager
+        nsdManager = getSystemService(Context.NSD_SERVICE) as NsdManager
         cameraExecutor = Executors.newSingleThreadExecutor()
         networkExecutor = Executors.newSingleThreadExecutor()
         val options = BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
@@ -176,6 +181,7 @@ class MainActivity : AppCompatActivity() {
                             attributes["httpPath"]?.toString(Charsets.UTF_8) == "/api/transfers" &&
                             attributes["eventsPath"]?.toString(Charsets.UTF_8) == "/api/events"
                         if (!validTxt || resolved.port != payload.port || address !is Inet4Address || !address.isSiteLocalAddress) {
+                            stopServiceDiscovery()
                             runOnUiThread {
                                 scanBusy.set(false)
                                 showStatus("The discovered service does not match the secure pairing details.")
@@ -199,6 +205,12 @@ class MainActivity : AppCompatActivity() {
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = stopServiceDiscovery()
         }
         discoveryListener = listener
+        discoveryTimeout = Runnable {
+            stopServiceDiscovery()
+            scanBusy.set(false)
+            showStatus("No matching Airling host was found. Make sure local network visibility is enabled on the host.")
+        }
+        mainHandler.postDelayed(discoveryTimeout!!, 12_000)
         try {
             nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         } catch (error: Exception) {
@@ -277,6 +289,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopServiceDiscovery() {
+        discoveryTimeout?.let(mainHandler::removeCallbacks)
+        discoveryTimeout = null
         val listener = discoveryListener ?: return
         discoveryListener = null
         try {

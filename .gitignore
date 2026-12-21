@@ -35,3 +35,8 @@ temp/
 
 # Generated embedded Windows runtime (Node.js + production server dependencies)
 apps/windows/src-tauri/resources/
+
+# Android Studio and Gradle
+.gradle/
+local.properties
+*.iml

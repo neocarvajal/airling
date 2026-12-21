@@ -6,7 +6,7 @@ Airling is a local-first file transfer experience designed to move files between
 
 The project combines a lightweight transfer service, native device discovery, secure pairing, and a desktop client. Its longer-term direction is gesture-driven interaction: making sending and receiving feel as natural as moving a file from one device to another.
 
-> **Project status:** Active development. The local transfer service and Windows client foundation are implemented, including live byte-level transfer progress. Android support, gesture recognition, and real device-to-device validation are still in progress. Airling is not yet a production-ready release.
+> **Project status:** Active development. The local transfer service and Windows client foundation are implemented, including live byte-level transfer progress. The Android QR pairing foundation is implemented; Android file transfers, gesture recognition, and real device-to-device validation are still in progress. Airling is not yet a production-ready release.
 
 ## What Airling is building
 
@@ -25,10 +25,10 @@ The project combines a lightweight transfer service, native device discovery, se
 | Local server | Streaming upload/download, transfer metadata, SHA-256 verification, pairing, bearer-token authorization |
 | LAN discovery | mDNS advertisement by the server and native discovery in the Windows client |
 | Transport security | HTTPS/WSS on LAN bindings, persistent self-signed certificate provisioning, optional operator-supplied TLS certificate |
-| Windows desktop | Tauri 2 + React UI, device discovery, embedded Node.js host runtime, host pairing-code generation, public certificate display, authenticated transfer listing |
+| Windows desktop | Tauri 2 + React UI, device discovery, embedded Node.js host runtime, in-app sharing controls, secure QR pairing generation, authenticated transfer listing |
 | Windows transfers | Native file dialogs, streaming upload/download, live byte-level progress, size and SHA-256 verification |
 | Live events | Authenticated WebSocket client, reconnect handling, live transfer-list updates |
-| Android client | Planned |
+| Android client | Native Kotlin QR scanner, mDNS service matching, certificate pinning, HTTPS pairing claim |
 | Gesture recognition and synchronized feedback | Planned |
 
 The Windows client keeps its pairing token in application memory; it is not persisted. The transfer service stores received files and transfer metadata on the host.
@@ -37,8 +37,8 @@ The Windows client keeps its pairing token in application memory; it is not pers
 
 1. The Windows desktop app starts and manages its bundled local server runtime; the standalone Node.js server remains available for development and other hosts.
 2. The server advertises its service on the LAN through mDNS.
-3. The host generates a short-lived pairing session and shares the one-time code and public TLS certificate with the client through a trusted channel. The Windows host panel exposes both and the certificate fingerprint.
-4. The Windows client discovers the host, validates the supplied certificate, and claims the one-time code over HTTPS.
+3. The Windows host generates a short-lived pairing QR containing the one-time code and public TLS certificate fingerprint/material.
+4. The Android client scans the QR, discovers the matching mDNS service, verifies the certificate fingerprint, retains normal TLS SAN validation, and claims the code over HTTPS. The Windows client retains a manual certificate-trust fallback.
 5. Once paired, the client can list, upload, and download files. Authenticated WebSocket events keep the transfer list up to date.
 
 mDNS is used for discovery only; it does not establish trust or authenticate a device. Pairing and certificate validation remain mandatory for the Windows secure connection.
@@ -48,7 +48,7 @@ mDNS is used for discovery only; it does not establish trust or authenticate a d
 - **Windows app:** Tauri 2, React, TypeScript, and a Rust native layer for mDNS, TLS, file I/O, WebSocket connectivity, and lifecycle management of the bundled local server.
 - **Local server:** Node.js HTTP(S), streaming transfer endpoints, pairing and authorization, persistent metadata, WebSocket events, and mDNS advertisement.
 - **Shared protocol:** versioned protocol definitions used across project components.
-- **Android app:** planned native client and device interaction layer.
+- **Android app:** native Kotlin client with QR scanning, mDNS discovery, pinned TLS pairing, and an in-memory session token.
 
 A browser-only implementation is not sufficient for the intended experience: native platform integration is needed for local-network discovery, secure file access, and a polished device-to-device workflow.
 
@@ -58,6 +58,7 @@ A browser-only implementation is not sufficient for the intended experience: nat
 apps/
   server/       Local transfer service and pairing flow
   windows/      Tauri desktop client
+  android/      Native Android client
 packages/
   protocol/     Shared protocol definitions
 ```
