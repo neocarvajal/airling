@@ -76,6 +76,12 @@ const androidVersion = gradle.match(/versionName\s*=\s*"([^"]+)"/)?.[1];
 if (androidVersion !== expected) {
   throw new Error(`Android versionName is ${androidVersion ?? "missing"}; expected ${expected}`);
 }
+const [major, minor, patch] = expected.split(".").map(Number);
+const expectedVersionCode = major * 1_000_000 + minor * 1_000 + patch;
+const androidVersionCode = Number(gradle.match(/versionCode\s*=\s*(\d+)/)?.[1]);
+if (androidVersionCode !== expectedVersionCode) {
+  throw new Error("Android versionCode is " + (androidVersionCode || "missing") + "; expected " + expectedVersionCode);
+}
 NODE
 
 # The only permitted tracked edits are the version metadata changed by local builds.
@@ -101,7 +107,7 @@ shopt -s nullglob
 WINDOWS_CANDIDATES=("$WINDOWS_DIR"/*.exe "$WINDOWS_DIR"/*.msi)
 shopt -u nullglob
 for asset in "${WINDOWS_CANDIDATES[@]}"; do
-  if [[ "$(basename "$asset")" == *"$VERSION"* ]]; then
+  if [[ "$(basename "$asset")" == *"_\${VERSION}_"* ]]; then
     ASSETS+=("$asset")
   else
     echo "Skipping installer from another version: $(basename "$asset")"
