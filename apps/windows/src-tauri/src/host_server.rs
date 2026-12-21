@@ -11,10 +11,20 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
-#[derive(Default)]
 pub struct EmbeddedServerState {
     child: Mutex<Option<Child>>,
     last_error: Mutex<Option<String>>,
+    discoverable: Mutex<bool>,
+}
+
+impl Default for EmbeddedServerState {
+    fn default() -> Self {
+        Self {
+            child: Mutex::new(None),
+            last_error: Mutex::new(None),
+            discoverable: Mutex::new(true),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -90,6 +100,7 @@ pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, Stri
 pub struct EmbeddedServerStatus {
     pub status: String,
     pub message: Option<String>,
+    pub discoverable: bool,
 }
 
 fn runtime_directory(app: &AppHandle) -> Result<PathBuf, String> {
@@ -113,6 +124,7 @@ fn emit_status(app: &AppHandle, status: &str, message: Option<String>) {
         EmbeddedServerStatus {
             status: status.to_string(),
             message,
+            discoverable: app.state::<EmbeddedServerState>().discoverable.lock().map(|value| *value).unwrap_or(false),
         },
     );
 }
@@ -178,7 +190,10 @@ pub fn start_embedded_server(app: &AppHandle) -> Result<(), String> {
         .env("AIRLING_HOST", "0.0.0.0")
         .env("AIRLING_PORT", "4318")
         .env("AIRLING_STORAGE_DIR", &storage_directory)
-        .env("AIRLING_MDNS", "true")
+        .env(
+            "AIRLING_MDNS",
+            if state.discoverable.lock().map(|value| *value).unwrap_or(true) { "true" } else { "false" },
+        )
         .env("AIRLING_DEVICE_NAME", "Airling Windows")
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr));
@@ -292,5 +307,90 @@ pub fn get_host_server_status(
     EmbeddedServerStatus {
         status: status.to_string(),
         message,
+        discoverable: state.discoverable.lock().map(|value| *value).unwrap_or(false),
     }
+}
+
+
+async fn local_host_control_request(path: &str, body: Option<serde_json::Value>) -> Result<reqwest::Response, String> {
+    let client = reqwest::Client::builder()
+        .danger_accept_invalid_certs(true)
+        .timeout(Duration::from_secs(5))
+        .build()
+        .map_err(|error| format!("Could not prepare the local host-control request: {error}"))?;
+    let mut request = client.post(format!("https://127.0.0.1:4318{path}"));
+    if let Some(value) = body {
+        request = request.json(&value);
+    }
+    request.send().await.map_err(|_| "The local Airling service is not responding.".to_string())
+}
+
+async fn stop_embedded_server_gracefully(app: &AppHandle) -> Result<(), String> {
+    let _ = local_host_control_request("/api/host/shutdown", None).await?;
+    let state = app.state::<EmbeddedServerState>();
+    for _ in 0..200 {
+        thread::sleep(Duration::from_millis(100));
+        let mut child_slot = state.child.lock().map_err(|_| "Could not access the embedded server state.".to_string())?;
+        if let Some(child) = child_slot.as_mut() {
+            match child.try_wait() {
+                Ok(Some(_)) => {
+                    *child_slot = None;
+                    emit_status(app, "stopped", None);
+                    return Ok(());
+                }
+                Ok(None) => {}
+                Err(error) => return Err(format!("Could not inspect the embedded server process: {error}")),
+            }
+        } else {
+            emit_status(app, "stopped", None);
+            return Ok(());
+        }
+    }
+    let mut child_slot = state.child.lock().map_err(|_| "Could not access the embedded server state.".to_string())?;
+    if let Some(mut child) = child_slot.take() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    emit_status(app, "stopped", None);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_host_server_enabled(app: AppHandle, enabled: bool) -> Result<EmbeddedServerStatus, String> {
+    if enabled {
+        start_embedded_server(&app)?;
+    } else {
+        let state = app.state::<EmbeddedServerState>();
+        let is_running = state.child.lock().map_err(|_| "Could not access the embedded server state.".to_string())?
+            .as_mut().map(|child| child.try_wait().map(|status| status.is_none()).unwrap_or(false))
+            .unwrap_or(false);
+        if is_running {
+            stop_embedded_server_gracefully(&app).await?;
+        } else {
+            emit_status(&app, "stopped", None);
+        }
+    }
+    Ok(get_host_server_status(app.state::<EmbeddedServerState>()))
+}
+
+#[tauri::command]
+pub async fn set_host_discoverable(app: AppHandle, enabled: bool) -> Result<EmbeddedServerStatus, String> {
+    let state = app.state::<EmbeddedServerState>();
+    let is_running = state.child.lock().map_err(|_| "Could not access the embedded server state.".to_string())?
+        .as_mut().map(|child| child.try_wait().map(|status| status.is_none()).unwrap_or(false))
+        .unwrap_or(false);
+
+    if is_running {
+        let response = local_host_control_request(
+            "/api/host/discovery",
+            Some(serde_json::json!({ "enabled": enabled })),
+        ).await?;
+        if !response.status().is_success() {
+            return Err(format!("Could not update local network visibility (HTTP {}).", response.status()));
+        }
+    }
+    *state.discoverable.lock().map_err(|_| "Could not access the host settings.".to_string())? = enabled;
+    let status = get_host_server_status(state);
+    emit_status(&app, &status.status, status.message.clone());
+    Ok(status)
 }
