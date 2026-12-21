@@ -170,13 +170,23 @@ async function loadSessions() {
   }
 }
 
+let transferPersistenceQueue = Promise.resolve();
+
 async function persistTransfers() {
-  const records = [...transfers.values()].map(({ id, fileName, size, sha256, createdAt }) => ({
-    id, fileName, size, sha256, createdAt
-  }));
-  const temporaryPath = `${metadataPath}.tmp`;
-  await writeFile(temporaryPath, JSON.stringify(records, null, 2), { mode: 0o600 });
-  await rename(temporaryPath, metadataPath);
+  // Concurrent uploads must never write the same temporary index file at once.
+  // Snapshot the map inside the queue so each commit includes prior successful
+  // uploads as well as any transfers accepted while this write was waiting.
+  const persist = async () => {
+    const records = [...transfers.values()].map(({ id, fileName, size, sha256, createdAt }) => ({
+      id, fileName, size, sha256, createdAt
+    }));
+    const temporaryPath = `${metadataPath}.tmp`;
+    await writeFile(temporaryPath, JSON.stringify(records, null, 2), { mode: 0o600 });
+    await rename(temporaryPath, metadataPath);
+  };
+  const operation = transferPersistenceQueue.then(persist, persist);
+  transferPersistenceQueue = operation.catch(() => {});
+  return operation;
 }
 
 async function loadTransfers() {
