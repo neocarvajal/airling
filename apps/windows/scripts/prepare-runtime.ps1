@@ -85,9 +85,8 @@ try {
         if (Test-Path $serverCacheRoot) {
             Remove-Item -Path $serverCacheRoot -Recurse -Force
         }
-        New-Item -ItemType Directory -Path (Join-Path $serverCacheRoot "src") -Force | Out-Null
+        New-Item -ItemType Directory -Path $serverCacheRoot -Force | Out-Null
         Copy-Item -Path $serverPackageJson -Destination $serverCacheRoot
-        Copy-Item -Path (Join-Path $serverRoot "src\server.mjs") -Destination (Join-Path $serverCacheRoot "src\server.mjs")
         npm install --omit=dev --no-audit --no-fund --prefix $serverCacheRoot
         if ($LASTEXITCODE -ne 0) {
             throw "Could not install the bundled server dependencies."
@@ -102,7 +101,15 @@ try {
     }
     New-Item -ItemType Directory -Path (Join-Path $stagedServerRoot "src") -Force | Out-Null
     Copy-Item -Path $serverPackageJson -Destination $stagedServerRoot
-    Copy-Item -Path (Join-Path $serverCacheRoot "src\server.mjs") -Destination (Join-Path $stagedServerRoot "src\server.mjs")
+    Write-Host "Staging the current Airling server source from the repository."
+    $serverSource = Join-Path $serverRoot "src\server.mjs"
+    $stagedServerSource = Join-Path $stagedServerRoot "src\server.mjs"
+    Copy-Item -Path $serverSource -Destination $stagedServerSource
+    $sourceHash = (Get-FileHash -Path $serverSource -Algorithm SHA256).Hash
+    $stagedHash = (Get-FileHash -Path $stagedServerSource -Algorithm SHA256).Hash
+    if ($sourceHash -ne $stagedHash) {
+        throw "The staged Airling server source does not match the repository."
+    }
     Copy-Item -Path (Join-Path $serverCacheRoot "node_modules") -Destination $stagedServerRoot -Recurse
     Copy-Item -Path $cachedNodeExe -Destination (Join-Path $resourcesRoot "node.exe") -Force
 
