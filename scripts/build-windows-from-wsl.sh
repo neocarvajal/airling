@@ -44,9 +44,17 @@ restore_version_on_failure() {
 }
 trap restore_version_on_failure EXIT
 
-bash "$REPO_ROOT/scripts/bump-version-before-build.sh"
-VERSION_BUMPED=1
-NEXT_VERSION="$(node -p "require('$REPO_ROOT/package.json').version")"
+if [[ "${AIRLING_BUILD_VERSION_PREPARED:-0}" == "1" ]]; then
+  NEXT_VERSION="$(node -p "require('$REPO_ROOT/package.json').version")"
+  if [[ -n "${AIRLING_BUILD_VERSION:-}" && "$AIRLING_BUILD_VERSION" != "$NEXT_VERSION" ]]; then
+    echo "ERROR: Prepared build version does not match the current project version."
+    exit 1
+  fi
+else
+  bash "$REPO_ROOT/scripts/bump-version-before-build.sh"
+  VERSION_BUMPED=1
+  NEXT_VERSION="$(node -p "require('$REPO_ROOT/package.json').version")"
+fi
 SOURCE_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 # Include staged and unstaged tracked edits in the isolated build source.
 git -C "$REPO_ROOT" diff --binary HEAD > "$PATCH_FILE"
