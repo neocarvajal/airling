@@ -30,9 +30,12 @@ echo
 echo "=== UPDATING MAIN ==="
 git -C "$REPO_ROOT" pull --ff-only origin main
 
-WIN_TEMP_RAW="$(powershell.exe -NoProfile -NonInteractive -Command '[System.IO.Path]::GetTempPath()' | tr -d '\r')"
-WIN_TEMP="$(wslpath -u "$WIN_TEMP_RAW")"
-BUILD_DIR="$(mktemp -d "$WIN_TEMP/airling-windows.XXXXXX")"
+WIN_BUILD_ROOT_RAW='C:\\AirlingBuild'
+WIN_BUILD_ROOT="$(wslpath -u "$WIN_BUILD_ROOT_RAW")"
+BUILD_DIR="$WIN_BUILD_ROOT/airling-windows"
+mkdir -p "$WIN_BUILD_ROOT"
+rm -rf "$BUILD_DIR"
+mkdir -p "$BUILD_DIR"
 OUTPUT_DIR="$REPO_ROOT/artifacts/windows"
 mkdir -p "$OUTPUT_DIR"
 
