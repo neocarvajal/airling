@@ -59,7 +59,6 @@ struct PairingQrPayload<'a> {
     events_path: &'static str,
     code: &'a str,
     expires_at_unix_ms: u128,
-    certificate_pem: &'a str,
     fingerprint_sha256: &'a str,
 }
 
@@ -151,7 +150,6 @@ pub async fn create_host_pairing(app: AppHandle) -> Result<HostPairingInfo, Stri
         events_path: "/api/events",
         code: &pairing.code,
         expires_at_unix_ms,
-        certificate_pem: &certificate_pem,
         fingerprint_sha256: &fingerprint_sha256,
     };
     let qr_json = serde_json::to_string(&qr_payload)
