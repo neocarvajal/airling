@@ -39,6 +39,11 @@ interface TransferProgress {
   totalBytes: number;
 }
 
+interface HostServerStatus {
+  status: "starting" | "running" | "stopped" | "error";
+  message?: string | null;
+}
+
 
 function mergeTransferLists(
   current: TransferMetadata[],
@@ -68,6 +73,7 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
   const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
+  const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting" });
   const [scanning, setScanning] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
@@ -91,6 +97,36 @@ export default function App() {
       unlisten?.();
     };
   }, []);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    void invoke<HostServerStatus>("get_host_server_status")
+      .then((status) => { if (!disposed) setHostServerStatus(status); })
+      .catch((cause) => {
+        if (!disposed) setHostServerStatus({
+          status: "error",
+          message: cause instanceof Error ? cause.message : String(cause),
+        });
+      });
+    void listen<HostServerStatus>("airling-host-server-status", ({ payload }) => {
+      setHostServerStatus(payload);
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    }).catch((cause) => {
+      if (!disposed) setHostServerStatus({
+        status: "error",
+        message: cause instanceof Error ? cause.message : String(cause),
+      });
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
 
   useEffect(() => {
     if (!paired || !selectedServer || !sessionToken || !isTauri()) {
@@ -287,7 +323,9 @@ export default function App() {
     <main className="shell">
       <header className="topbar">
         <div className="wordmark"><span className="mark">A</span> airling</div>
-        <span className="status"><i /> LOCAL NETWORK</span>
+        <span className={`status host-${hostServerStatus.status}`} title={hostServerStatus.message ?? "The local Airling transfer server"}>
+          <i /> HOST SERVER · {hostServerStatus.status.toUpperCase()}
+        </span>
       </header>
 
       <section className="hero">
