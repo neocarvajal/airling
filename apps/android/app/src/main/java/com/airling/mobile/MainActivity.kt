@@ -122,6 +122,7 @@ class MainActivity : AppCompatActivity() {
     private var eventsRetryRunnable: Runnable? = null
     private var eventsActive = false
     private var uploadInProgress = false
+    private val transferBusy = AtomicBoolean(false)
     private var lastArrivedTransferId: String? = null
     private var receivingEnabled = true
 
@@ -1167,6 +1168,10 @@ class MainActivity : AppCompatActivity() {
             transferStatus.text = "Reconnect to your PC before opening this file."
             return
         }
+        if (!transferBusy.compareAndSet(false, true)) {
+            transferStatus.text = "Another transfer is already in progress."
+            return
+        }
         showIncomingFileBounce(transfer.fileName, "Preparing secure preview…")
         transferStatus.text = "Downloading ${transfer.fileName} for preview…"
         networkExecutor.execute {
@@ -1217,11 +1222,17 @@ class MainActivity : AppCompatActivity() {
                     transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete preview was removed." else error.message ?: "Could not open the received file."
                     showIncomingFileBounce(transfer.fileName, "Preview unavailable")
                 }
+            } finally {
+                transferBusy.set(false)
             }
         }
     }
     private fun saveDownloadedFile(uri: Uri, transfer: AirlingTransfer) {
         val client = transferClient ?: return
+        if (!transferBusy.compareAndSet(false, true)) {
+            transferStatus.text = "Another transfer is already in progress."
+            return
+        }
         showIncomingFileBounce(transfer.fileName, "Starting secure download…")
         transferStatus.text = "Downloading ${transfer.fileName}…"
         networkExecutor.execute {
@@ -1246,6 +1257,8 @@ class MainActivity : AppCompatActivity() {
                 temporary.delete()
                 hideTransferProgress()
                 runOnUiThread { transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete download was removed." else error.message ?: "Download failed." }
+            } finally {
+                transferBusy.set(false)
             }
         }
     }
@@ -1267,6 +1280,10 @@ class MainActivity : AppCompatActivity() {
         val client = transferClient
         if (client == null) {
             transferStatus.text = "Not connected to your PC. Pair Airling again before sending."
+            return
+        }
+        if (!transferBusy.compareAndSet(false, true)) {
+            transferStatus.text = "Another transfer is already in progress."
             return
         }
         uploadInProgress = true
@@ -1292,6 +1309,8 @@ class MainActivity : AppCompatActivity() {
                     uploadInProgress = false
                     transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete upload was discarded." else error.message ?: "Upload failed."
                 }
+            } finally {
+                transferBusy.set(false)
             }
         }
     }
@@ -1309,7 +1328,7 @@ class MainActivity : AppCompatActivity() {
         eventsSocket = client.listenEvents(
             onTransferCreated = { transfer ->
                 mainHandler.post {
-                    if (!eventsActive || uploadInProgress) return@post
+                    if (!eventsActive || transferBusy.get() || uploadInProgress) return@post
                     lastArrivedTransferId = transfer.id
                     recordActivity("Received from PC", transfer)
                     showIncomingFileBounce(transfer.fileName, "Ready to open or save")
