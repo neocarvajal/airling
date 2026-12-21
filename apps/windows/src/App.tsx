@@ -81,7 +81,7 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
   const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
-  const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting" });
+  const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", discoverable: true });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
   const [creatingHostPairing, setCreatingHostPairing] = useState(false);
   const [updatingHostSettings, setUpdatingHostSettings] = useState(false);
@@ -398,8 +398,8 @@ export default function App() {
     <main className="shell">
       <header className="topbar">
         <div className="wordmark"><span className="mark">A</span> airling</div>
-        <span className={`status host-${hostServerStatus.status}`} title={hostServerStatus.message ?? "The local Airling transfer server"}>
-          <i /> HOST SERVER · {hostServerStatus.status.toUpperCase()}
+        <span className={`status host-${hostServerStatus.status}`} title={hostServerStatus.message ?? "Airling local sharing status"}>
+          <i /> {hostServerStatus.status === "running" ? "SHARING READY" : hostServerStatus.status === "starting" ? "STARTING AIRLING" : hostServerStatus.status === "stopped" ? "SHARING PAUSED" : "HOST NEEDS ATTENTION"}
         </span>
       </header>
 
