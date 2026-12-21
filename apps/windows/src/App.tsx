@@ -1017,7 +1017,7 @@ export default function App() {
         )}
 
         {hostIncomingTransfer && (
-          <div className="host-arrival-banner" role="status" aria-live="polite">
+          <div key={hostIncomingTransfer.id} className="host-arrival-banner is-receiving" role="status" aria-live="polite">
             <span className="host-arrival-orbit"><i /></span>
             <div>
               <strong>New file available to paired devices</strong>
