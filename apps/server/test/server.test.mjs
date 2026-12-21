@@ -115,3 +115,54 @@ test("pairing protects transfers and transfer metadata survives restart", async 
   assert.equal(restored.status, 200);
   assert.deepEqual(Buffer.from(await restored.arrayBuffer()), payload);
 });
+
+
+test("host discovery can be toggled through the loopback control endpoint", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-host-control-"));
+  const port = 45000 + Math.floor(Math.random() * 1000);
+  const running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const invalid = await fetch(`${running.baseUrl}/api/host/discovery`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled: "false" })
+  });
+  assert.equal(invalid.status, 400);
+
+  const disabled = await fetch(`${running.baseUrl}/api/host/discovery`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled: false })
+  });
+  assert.equal(disabled.status, 200);
+  assert.deepEqual(await disabled.json(), { discoverable: false });
+});
+
+test("the host can request a graceful local server shutdown", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-host-shutdown-"));
+  const port = 46000 + Math.floor(Math.random() * 1000);
+  const running = await startServer(storageDirectory, port);
+  t.after(async () => {
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(`${running.baseUrl}/api/host/shutdown`, { method: "POST" });
+  assert.equal(response.status, 202);
+  assert.deepEqual(await response.json(), { status: "shutting-down" });
+  await Promise.race([
+    once(running.child, "exit"),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("Server did not shut down gracefully.")), 5000))
+  ]);
+  assert.notEqual(running.child.exitCode, null);
+});
