@@ -151,9 +151,6 @@
                 <LinearLayout android:id="@+id/transferList" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:orientation="vertical" />
             </ScrollView>
-            <com.airling.mobile.GestureLaunchView android:id="@+id/gestureLaunchView"
-                android:layout_width="match_parent" android:layout_height="150dp"
-                android:layout_marginBottom="10dp" android:background="@drawable/panel_surface" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="To send a file to Windows, attach it here. Air Grab will open the camera and guide you through the hand gesture."
