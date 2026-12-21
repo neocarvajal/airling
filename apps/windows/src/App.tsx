@@ -1129,7 +1129,7 @@ export default function App() {
               <button className="history-close" onClick={() => setHistoryOpen(false)} aria-label="Close files and activity">×</button>
             </header>
             <div className="activity-toolbar">
-              <label className="activity-search">
+              <div className="activity-search">
                 <span aria-hidden="true">⌕</span>
                 <input
                   type="search"
@@ -1139,7 +1139,7 @@ export default function App() {
                   aria-label="Search files by name"
                 />
                 {activitySearch && <button type="button" onClick={() => setActivitySearch("")} aria-label="Clear search">×</button>}
-              </label>
+              </div>
               <div className="activity-filters" role="group" aria-label="Filter files by direction">
                 {(["all", "received", "shared"] as ActivityFilter[]).map((filter) => (
                   <button
