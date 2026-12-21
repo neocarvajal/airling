@@ -169,6 +169,7 @@ export default function App() {
   const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
   const transferSampleRef = useRef<{ direction: TransferProgress["direction"]; fileName: string; bytes: number; at: number; speed: number } | null>(null);
   const uploadingRef = useRef(false);
+  const hostOutgoingTransferRef = useRef(false);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
   const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", enabled: true, discoverable: true });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
@@ -331,6 +332,10 @@ export default function App() {
         return;
       }
       if (payload.type !== "transfer.created" || !payload.transfer) return;
+      // The Windows host also emits transfer.created when this PC uploads a file
+      // to its own local transfer server for Android to retrieve. That is an
+      // outgoing transfer, not a file received by this PC.
+      if (hostOutgoingTransferRef.current) return;
       playFileReceivedSound();
       setHostIncomingTransfer(payload.transfer);
       setClosingIncomingTransferId("");
@@ -687,6 +692,7 @@ export default function App() {
   async function launchHostTransfer() {
     if (!pendingHostFile || launchingHostTransfer || cancelingHostFile || uploading || downloadingTransferId.length > 0 || !isTauri()) return;
     setLaunchingHostTransfer(true);
+    hostOutgoingTransferRef.current = true;
     setGestureModalOpen(false);
     transferSampleRef.current = null;
     setTransferProgress(null);
@@ -708,6 +714,7 @@ export default function App() {
       if (message.toLowerCase().includes("cancelled")) setNotice("Transfer cancelled. The incomplete upload was discarded.");
       else setError(message);
     } finally {
+      hostOutgoingTransferRef.current = false;
       setLaunchingHostTransfer(false);
       transferSampleRef.current = null;
     setTransferProgress(null);
