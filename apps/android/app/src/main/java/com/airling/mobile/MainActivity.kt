@@ -323,13 +323,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+    private fun isAirlingService(serviceInfo: NsdServiceInfo): Boolean {
+        // Android NSD implementations may expose the fully-qualified mDNS type
+        // (_airling._tcp.local.) or the short DNS-SD type (_airling._tcp.).
+        val discoveredType = serviceInfo.serviceType.trimEnd('.')
+            .removeSuffix(".local")
+        val expectedType = SERVICE_TYPE.trimEnd('.')
+        return discoveredType.equals(expectedType, ignoreCase = true)
+    }
+
     private fun discoverPairedHost(serviceName: String, expectedPort: Int): String? {
         val result = AtomicReference<String?>(null)
         val completed = CountDownLatch(1)
         val listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) = Unit
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                if (!serviceInfo.serviceType.trimEnd('.').equals(SERVICE_TYPE.trimEnd('.'), ignoreCase = true)) return
+                if (!isAirlingService(serviceInfo)) return
                 try {
                     nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                         override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) { completed.countDown() }
