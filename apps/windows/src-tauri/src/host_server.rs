@@ -523,3 +523,50 @@ pub async fn set_host_discoverable(app: AppHandle, enabled: bool) -> Result<Embe
     emit_status(&app, &status.status, status.message.clone());
     Ok(status)
 }
+
+
+#[cfg(test)]
+mod pairing_qr_tests {
+    use super::*;
+
+    #[test]
+    fn pairing_qr_svg_is_a_standalone_scannable_image() {
+        let svg = pairing_qr_svg(
+            r#"{"kind":"airling.pairing","protocolVersion":"1","serviceName":"Airling Windows","code":"012345"}"#,
+        )
+        .expect("valid pairing payload should encode");
+
+        assert!(svg.starts_with("<svg "));
+        assert!(svg.contains("viewBox="));
+        assert!(svg.contains("<rect"));
+        assert!(svg.contains("<path"));
+        assert!(svg.ends_with("</svg>"));
+    }
+
+    #[test]
+    fn pairing_qr_payload_contains_only_public_pairing_material() {
+        let payload = PairingQrPayload {
+            kind: "airling.pairing",
+            protocol_version: "1",
+            service_name: "Airling Windows",
+            port: 4318,
+            scheme: "https",
+            http_path: "/api/transfers",
+            events_path: "/api/events",
+            code: "012345",
+            expires_at_unix_ms: 1_800_000_000_000,
+            certificate_pem: "-----BEGIN CERTIFICATE-----\nPUBLIC\n-----END CERTIFICATE-----",
+            fingerprint_sha256: "AA:BB:CC",
+        };
+        let value = serde_json::to_value(payload).expect("payload should serialize");
+
+        assert_eq!(value["kind"], "airling.pairing");
+        assert_eq!(value["protocolVersion"], "1");
+        assert_eq!(value["serviceName"], "Airling Windows");
+        assert_eq!(value["port"], 4318);
+        assert_eq!(value["scheme"], "https");
+        assert_eq!(value["code"], "012345");
+        assert!(value.get("certificatePem").is_some());
+        assert!(value.get("privateKey").is_none());
+    }
+}
