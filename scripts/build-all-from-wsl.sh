@@ -19,26 +19,19 @@ if ! command -v powershell.exe >/dev/null 2>&1 || ! command -v wslpath >/dev/nul
 fi
 
 node "$ROOT_DIR/scripts/validate-version.mjs"
-PREVIOUS_VERSION="$(node -p "require('./package.json').version")"
-VERSION_BUMPED=0
-BUILD_SUCCEEDED=0
+echo "=== PREPARING SHARED AIRLING BUILD VERSION ==="
+bash "$ROOT_DIR/scripts/bump-version-before-build.sh"
+BUILD_VERSION="$(node -p "require('./package.json').version")"
 
-restore_version_on_failure() {
+finish_combined_build() {
   local status=$?
-  if [[ "$BUILD_SUCCEEDED" -ne 1 && "$VERSION_BUMPED" -eq 1 ]]; then
-    echo "Combined build failed; restoring only Airling version metadata to $PREVIOUS_VERSION."
-    node "$ROOT_DIR/scripts/set-version.mjs" "$PREVIOUS_VERSION" || \
-      echo "WARNING: Automatic version restoration failed. Restore version metadata manually."
+  if [[ "$status" -ne 0 ]]; then
+    echo "Combined build did not finish. Keeping shared version $BUILD_VERSION so either platform can be rebuilt without changing the release version."
   fi
   trap - EXIT
   exit "$status"
 }
-trap restore_version_on_failure EXIT
-
-echo "=== PREPARING SHARED AIRLING BUILD VERSION ==="
-VERSION_BUMPED=1
-bash "$ROOT_DIR/scripts/bump-version-before-build.sh"
-BUILD_VERSION="$(node -p "require('./package.json').version")"
+trap finish_combined_build EXIT
 export AIRLING_BUILD_VERSION_PREPARED=1
 export AIRLING_BUILD_VERSION="$BUILD_VERSION"
 
@@ -56,4 +49,3 @@ echo "Shared version: $BUILD_VERSION"
 echo "Android artifacts: $ROOT_DIR/artifacts/android"
 echo "Windows artifacts: $ROOT_DIR/artifacts/windows"
 echo "Version metadata remains updated locally; no Git commit or push was created."
-BUILD_SUCCEEDED=1
