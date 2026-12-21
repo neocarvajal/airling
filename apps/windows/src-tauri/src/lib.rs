@@ -707,7 +707,8 @@ pub fn run() {
             upload_transfer,
             start_event_listener,
             stop_event_listener,
-            host_server::get_host_server_status
+            host_server::get_host_server_status,
+            host_server::create_host_pairing
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Airling desktop application");
