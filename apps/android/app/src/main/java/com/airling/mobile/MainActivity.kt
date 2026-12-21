@@ -43,8 +43,11 @@ import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
@@ -159,7 +162,18 @@ class MainActivity : AppCompatActivity() {
                 val certificate = CertificateFactory.getInstance("X.509")
                     .generateCertificate(ByteArrayInputStream(stored.certificateDer)) as X509Certificate
                 certificate.checkValidity()
-                transferClient = TransferClient(stored.host, stored.port, certificate, stored.token)
+                var activeHost = stored.host
+                var client = TransferClient(activeHost, stored.port, certificate, stored.token)
+                try {
+                    client.listTransfers()
+                } catch (_: Exception) {
+                    activeHost = discoverPairedHost(stored.serviceName, stored.port)
+                        ?: throw IllegalStateException("The paired Airling host was not found on the local network.")
+                    client = TransferClient(activeHost, stored.port, certificate, stored.token)
+                    client.listTransfers()
+                    SecureSessionStore.save(this, stored.copy(host = activeHost))
+                }
+                transferClient = client
                 sessionToken = stored.token
                 runOnUiThread {
                     showStatus("Reconnected securely to ${stored.serviceName}. No QR scan is needed.")
@@ -178,6 +192,48 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun discoverPairedHost(serviceName: String, expectedPort: Int): String? {
+        val result = AtomicReference<String?>(null)
+        val completed = CountDownLatch(1)
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) = Unit
+            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                if (serviceInfo.serviceName != serviceName || serviceInfo.serviceType != SERVICE_TYPE) return
+                try {
+                    nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) { completed.countDown() }
+                        override fun onServiceResolved(resolved: NsdServiceInfo) {
+                            val attributes = resolved.attributes
+                            val compatible = resolved.port == expectedPort &&
+                                attributes["protocolVersion"]?.toString(Charsets.UTF_8) == "1" &&
+                                attributes["scheme"]?.toString(Charsets.UTF_8) == "https" &&
+                                attributes["httpPath"]?.toString(Charsets.UTF_8) == "/api/transfers" &&
+                                attributes["eventsPath"]?.toString(Charsets.UTF_8) == "/api/events"
+                            val address = resolved.host
+                            if (compatible && address is Inet4Address && address.isSiteLocalAddress) {
+                                result.set(address.hostAddress)
+                            }
+                            completed.countDown()
+                        }
+                    })
+                } catch (_: Exception) { completed.countDown() }
+            }
+            override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
+            override fun onDiscoveryStopped(serviceType: String) = Unit
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { completed.countDown() }
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+        }
+        try {
+            nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+            completed.await(8, TimeUnit.SECONDS)
+        } catch (_: Exception) {
+            return null
+        } finally {
+            try { nsdManager.stopServiceDiscovery(listener) } catch (_: Exception) { }
+        }
+        return result.get()
     }
 
     private fun ensureCameraPermission() {
