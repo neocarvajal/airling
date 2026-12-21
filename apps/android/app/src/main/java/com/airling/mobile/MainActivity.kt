@@ -1671,10 +1671,17 @@ class MainActivity : AppCompatActivity() {
         }
         val status = TextView(this).apply {
             text = "Show your open hand to the camera to get ready."
-            textSize = 14f
+            textSize = 16f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(221, 231, 246))
-            setPadding(dp(8), dp(16), dp(8), dp(8))
+            setTextColor(Color.WHITE)
+            setPadding(dp(16), dp(16), dp(16), dp(14))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(24, 43, 65))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(85, 230, 223))
+            }
+            elevation = dp(3).toFloat()
         }
         gestureStatusLabel = status
         val hint = TextView(this).apply {
