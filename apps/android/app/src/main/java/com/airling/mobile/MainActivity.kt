@@ -1,9 +1,14 @@
 package com.airling.mobile
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.os.Looper
 import android.content.pm.PackageManager
 import android.net.nsd.NsdManager
@@ -18,6 +23,8 @@ import android.app.AlertDialog
 import android.widget.Switch
 import android.widget.LinearLayout
 import android.view.View
+import android.view.HapticFeedbackConstants
+import android.view.animation.LinearInterpolator
 import android.widget.ScrollView
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -86,6 +93,8 @@ class MainActivity : AppCompatActivity() {
     private var sessionToken: String? = null
     private var transferClient: TransferClient? = null
     private lateinit var scannerContainer: View
+    private lateinit var scanLine: View
+    private var scanLineAnimator: ValueAnimator? = null
     private lateinit var transferPanel: View
     private lateinit var transferList: LinearLayout
     private lateinit var transferStatus: TextView
@@ -133,6 +142,7 @@ class MainActivity : AppCompatActivity() {
         manualPairButton = findViewById(R.id.manualPairButton)
         manualPairingPanel = findViewById(R.id.manualPairingPanel)
         scannerContainer = findViewById(R.id.scannerContainer)
+        scanLine = findViewById(R.id.scanLine)
         transferPanel = findViewById(R.id.transferPanel)
         transferList = findViewById(R.id.transferList)
         transferStatus = findViewById(R.id.transferStatus)
@@ -366,10 +376,46 @@ class MainActivity : AppCompatActivity() {
                 analysis.setAnalyzer(cameraExecutor) { analyzeFrame(it) }
                 provider.unbindAll()
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                startScannerAnimation()
             } catch (error: Exception) {
                 showStatus("Could not start the camera: ${error.message ?: "unknown error"}")
             }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun startScannerAnimation() {
+        if (!::scanLine.isInitialized || !scannerContainer.isShown) return
+        scanLineAnimator?.cancel()
+        scanLine.visibility = View.VISIBLE
+        val travel = 92f * resources.displayMetrics.density
+        scanLineAnimator = ValueAnimator.ofFloat(-travel, travel).apply {
+            duration = 1350L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = LinearInterpolator()
+            addUpdateListener { scanLine.translationY = it.animatedValue as Float }
+            start()
+        }
+    }
+
+    private fun stopScannerAnimation() {
+        scanLineAnimator?.cancel()
+        scanLineAnimator = null
+        if (::scanLine.isInitialized) scanLine.visibility = View.GONE
+    }
+
+    private fun vibrateForQrRead() {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        if (vibrator.hasVibrator()) {
+            vibrator.vibrate(VibrationEffect.createOneShot(90L, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            scannerContainer.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        }
     }
 
     private fun analyzeFrame(imageProxy: ImageProxy) {
@@ -496,6 +542,8 @@ class MainActivity : AppCompatActivity() {
             require(fingerprint.matches(Regex("(?i)([0-9a-f]{2}:){31}[0-9a-f]{2}"))) {
                 "The QR does not contain a valid host certificate fingerprint."
             }
+            stopScannerAnimation()
+            vibrateForQrRead()
             pairingPayload = PairingPayload(serviceName, port, code, expiresAt, null, normalizeFingerprint(fingerprint))
             showStatus("QR verified. Looking for $serviceName on your local network…")
             startServiceDiscovery(serviceName)
@@ -855,6 +903,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        stopScannerAnimation()
         stopServiceDiscovery()
         stopEventStream()
         transferClient = null
