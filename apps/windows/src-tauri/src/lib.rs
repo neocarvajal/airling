@@ -131,13 +131,10 @@ fn record_activity(
         id, action, file_name, size, occurred_at_ms, transfer_id,
     });
     entries.truncate(500);
-    let temporary = app_data.join("activity.json.tmp");
     let serialized = serde_json::to_vec(&entries)
         .map_err(|_| "Could not encode the Airling activity history.".to_string())?;
-    fs::write(&temporary, serialized)
+    fs::write(&path, serialized)
         .map_err(|_| "Could not save the Airling activity history.".to_string())?;
-    fs::rename(&temporary, &path)
-        .map_err(|_| "Could not finalize the Airling activity history.".to_string())?;
     Ok(())
 }
 
