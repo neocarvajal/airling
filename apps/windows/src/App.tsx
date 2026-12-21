@@ -16,6 +16,7 @@ interface DiscoveredServer {
 type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
 
 let eventConnectionSequence = 0;
+let hostEventConnectionSequence = 0;
 
 interface ServerEvent {
   type: "connection.ready" | "transfer.created";
@@ -86,6 +87,7 @@ export default function App() {
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
   const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", enabled: true, discoverable: true });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
+  const [hostIncomingTransfer, setHostIncomingTransfer] = useState<TransferMetadata | null>(null);
   const [creatingHostPairing, setCreatingHostPairing] = useState(false);
   const [updatingHostSettings, setUpdatingHostSettings] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -145,6 +147,31 @@ export default function App() {
     };
   }, []);
 
+
+  useEffect(() => {
+    if (!isTauri() || hostServerStatus.status !== "running") return;
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    const connectionId = `host-${++hostEventConnectionSequence}`;
+    void listen<ServerEvent>("airling-host-transfer", ({ payload }) => {
+      if (payload.protocolVersion !== "1" || payload.type !== "transfer.created" || !payload.transfer) return;
+      setHostIncomingTransfer(payload.transfer);
+      window.setTimeout(() => setHostIncomingTransfer((current) => current?.id === payload.transfer?.id ? null : current), 5000);
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    }).catch((cause) => {
+      if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
+    });
+    void invoke("start_host_event_listener", { connectionId }).catch((cause) => {
+      if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+      void invoke("stop_host_event_listener", { connectionId }).catch(() => {});
+    };
+  }, [hostServerStatus.status]);
 
   useEffect(() => {
     if (!paired || !selectedServer || !sessionToken || !isTauri()) {
@@ -437,6 +464,16 @@ export default function App() {
             <span>{hostServerStatus.status === "running" ? "Ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Needs attention"}</span>
           </div>
         </div>
+
+        {hostIncomingTransfer && (
+          <div className="host-arrival-banner" role="status" aria-live="polite">
+            <span className="host-arrival-orbit"><i /></span>
+            <div>
+              <strong>File received from Android</strong>
+              <small>{hostIncomingTransfer.fileName} · {(hostIncomingTransfer.size / 1024 / 1024).toFixed(2)} MB · verified by Airling</small>
+            </div>
+          </div>
+        )}
 
         <div className="host-switch-list">
           <div className="host-switch-row">
