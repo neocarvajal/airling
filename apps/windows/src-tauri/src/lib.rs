@@ -91,6 +91,20 @@ fn is_local_address(address: IpAddr) -> bool {
     }
 }
 
+fn local_host_certificate_pem(app: &AppHandle) -> Result<String, String> {
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    let path = app_data.join("transfers").join("tls").join("server-cert.pem");
+    let certificate_pem = fs::read_to_string(path)
+        .map_err(|_| "The local Airling TLS certificate is not available.".to_string())?;
+    if certificate_pem.len() > 32_768 {
+        return Err("The local Airling TLS certificate is too large.".into());
+    }
+    TlsCertificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The local Airling TLS certificate is invalid.".to_string())?;
+    Ok(certificate_pem)
+}
+
 fn pairing_base_url(server: &DiscoveredServer) -> Result<String, String> {
     if server.protocol_version != PROTOCOL_VERSION
         || server.http_path != HTTP_PATH
@@ -198,6 +212,7 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
 
 #[tauri::command]
 async fn claim_pairing(
+    app: AppHandle,
     server: DiscoveredServer,
     code: String,
     verification_code: String,
@@ -233,7 +248,12 @@ async fn claim_pairing(
     if format!("{number:06}") != verification_code {
         return Err("The security numbers do not match. Cancel pairing and check both devices.".into());
     }
-    let certificate_pem = certificate.to_pem().map_err(|_| "The host certificate could not be prepared.".to_string())?;
+    let certificate_pem = local_host_certificate_pem(&app)?;
+    let local_certificate = TlsCertificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The local host certificate is invalid.".to_string())?;
+    if local_certificate.to_der().map_err(|_| "The local host certificate could not be encoded.".to_string())? != der {
+        return Err("The discovered host certificate does not match this Airling installation.".into());
+    }
     let trusted_certificate = reqwest::Certificate::from_der(&der)
         .map_err(|_| "The host certificate could not be used as a trust anchor.".to_string())?;
     let client = Client::builder().add_root_certificate(trusted_certificate)
@@ -675,11 +695,12 @@ async fn launch_host_transfer(
     if session.token.is_empty() || session.token_type != "Bearer" {
         return Err("The local Airling service returned an invalid upload token.".into());
     }
+    let certificate_pem = local_host_certificate_pem(&app)?;
     let upload_result = upload_selected_file_to_host(
         app,
         path,
         session.token.clone(),
-        pairing.certificate_pem,
+        certificate_pem,
     ).await;
 
     // This one-use host-local token is not a paired device credential. Revoke it
