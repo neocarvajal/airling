@@ -799,8 +799,9 @@ async fn upload_selected_file_to_host(
     let mut uploaded: u64 = 0;
     let mut last_progress_at = Instant::now();
     emit_transfer_progress(&app, "upload", &file_name, 0, expected_size);
+    let stream_cancellation = cancellation.clone();
     let stream = ReaderStream::new(file).map(move |chunk| {
-        if cancellation.is_cancelled() {
+        if stream_cancellation.is_cancelled() {
             return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "Transfer cancelled."));
         }
         if let Ok(bytes) = &chunk {
