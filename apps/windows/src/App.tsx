@@ -49,6 +49,7 @@ interface HostPairingInfo {
 interface HostServerStatus {
   status: "starting" | "running" | "stopped" | "error";
   message?: string | null;
+  discoverable: boolean;
 }
 
 
@@ -83,6 +84,7 @@ export default function App() {
   const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting" });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
   const [creatingHostPairing, setCreatingHostPairing] = useState(false);
+  const [updatingHostSettings, setUpdatingHostSettings] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
@@ -206,6 +208,45 @@ export default function App() {
       void invoke("stop_event_listener", { connectionId }).catch(() => undefined);
     };
   }, [paired, selectedServer, sessionToken, certificatePem]);
+
+  async function updateHostSharing(enabled: boolean) {
+    if (!isTauri() || updatingHostSettings) return;
+    setUpdatingHostSettings(true);
+    setError("");
+    setNotice("");
+    try {
+      const status = await invoke<HostServerStatus>("set_host_server_enabled", { enabled });
+      setHostServerStatus(status);
+      if (!enabled) {
+        setHostPairingInfo(null);
+        setNotice("File sharing is paused. Your received files remain saved on this device.");
+      } else {
+        setNotice("Airling is starting its local sharing service.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setUpdatingHostSettings(false);
+    }
+  }
+
+  async function updateHostDiscoverability(enabled: boolean) {
+    if (!isTauri() || updatingHostSettings) return;
+    setUpdatingHostSettings(true);
+    setError("");
+    setNotice("");
+    try {
+      const status = await invoke<HostServerStatus>("set_host_discoverable", { enabled });
+      setHostServerStatus(status);
+      setNotice(enabled
+        ? "Nearby Airling devices can now discover this PC."
+        : "This PC is hidden from automatic discovery. Sharing remains available to already paired devices.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setUpdatingHostSettings(false);
+    }
+  }
 
   async function createHostPairing() {
     if (!isTauri()) return;
@@ -375,33 +416,93 @@ export default function App() {
         {notice && <p className="notice" role="status">{notice}</p>}
       </section>
 
-      <section className="pairing-panel host-pairing">
-        <div className="section-heading">
-          <h2>This device · Airling host</h2>
-          <span className={`connection-state ${hostServerStatus.status === "running" ? "connected" : "disconnected"}`}>
-            {hostServerStatus.status.toUpperCase()}
-          </span>
+      <section className="host-control-card">
+        <div className="host-control-heading">
+          <div>
+            <p className="eyebrow">YOUR DEVICE</p>
+            <h2>Share with nearby devices</h2>
+            <p>Airling manages the secure transfer service automatically. No terminal or network setup needed.</p>
+          </div>
+          <div className={"host-status-indicator host-status-" + hostServerStatus.status}>
+            <span className="host-status-dot" />
+            <span>{hostServerStatus.status === "running" ? "Ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Needs attention"}</span>
+          </div>
         </div>
-        <p>Share files with nearby devices by generating a temporary pairing code. The code is valid for two minutes and can only be used once.</p>
+
+        <div className="host-switch-list">
+          <div className="host-switch-row">
+            <div className="host-switch-copy">
+              <strong>Share files from this PC</strong>
+              <small>Allow paired devices to send files here and access shared transfers.</small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hostServerStatus.status === "running" || hostServerStatus.status === "starting"}
+              aria-label="Share files from this PC"
+              className={"toggle-switch " + (hostServerStatus.status === "running" || hostServerStatus.status === "starting" ? "on" : "")}
+              onClick={() => updateHostSharing(hostServerStatus.status !== "running" && hostServerStatus.status !== "starting")}
+              disabled={updatingHostSettings || hostServerStatus.status === "starting"}
+            ><span /></button>
+          </div>
+          <div className="host-switch-row">
+            <div className="host-switch-copy">
+              <strong>Visible on local network</strong>
+              <small>Let nearby Airling devices find this PC automatically. You can still pair manually when hidden.</small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hostServerStatus.discoverable}
+              aria-label="Visible on local network"
+              className={"toggle-switch " + (hostServerStatus.discoverable ? "on" : "")}
+              onClick={() => updateHostDiscoverability(!hostServerStatus.discoverable)}
+              disabled={updatingHostSettings || hostServerStatus.status !== "running"}
+            ><span /></button>
+          </div>
+        </div>
+
+        <div className="host-service-footer">
+          <span className={"service-light " + (hostServerStatus.status === "running" ? "active" : "")} />
+          <span>{hostServerStatus.status === "running"
+            ? (hostServerStatus.discoverable ? "Secure sharing active · Discoverable" : "Secure sharing active · Hidden from discovery")
+            : hostServerStatus.status === "starting" ? "Preparing secure sharing…" : hostServerStatus.status === "stopped" ? "Sharing is paused" : "The sharing service needs attention"}</span>
+          {hostServerStatus.status === "error" && (
+            <button className="select-device" onClick={() => updateHostSharing(true)} disabled={updatingHostSettings}>Retry</button>
+          )}
+        </div>
         {hostServerStatus.message && <p className="error" role="alert">{hostServerStatus.message}</p>}
-        <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || hostServerStatus.status !== "running"}>
-          {creatingHostPairing ? "Generating…" : hostPairingInfo ? "Generate new pairing code" : "Generate pairing code"}
-        </button>
-        {hostPairingInfo && (
-          <div className="host-pairing-details">
-            <div className="host-code-row">
+
+        {hostServerStatus.status === "running" && (
+          <div className="host-pairing">
+            <div className="host-pairing-intro">
               <div>
-                <small>ONE-TIME PAIRING CODE · VALID FOR {Math.floor(hostPairingInfo.expiresInSeconds / 60)} MINUTES AFTER GENERATION</small>
-                <strong className="host-code">{hostPairingInfo.code}</strong>
+                <strong>Pair a new device</strong>
+                <small>Generate a temporary code to connect another Airling device securely.</small>
               </div>
-              <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy code</button>
+              <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || updatingHostSettings}>
+                {creatingHostPairing ? "Generating…" : hostPairingInfo ? "New code" : "Generate code"}
+              </button>
             </div>
-            <div className="host-certificate-heading">
-              <strong>Host certificate</strong>
-              <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.certificatePem, "Certificate")}>Copy certificate</button>
-            </div>
-            <small>SHA-256 fingerprint: {hostPairingInfo.fingerprintSha256}</small>
-            <textarea aria-label="Host TLS certificate PEM" readOnly value={hostPairingInfo.certificatePem} rows={5} />
+            {hostPairingInfo && (
+              <div className="host-pairing-details">
+                <div className="host-code-row">
+                  <div>
+                    <small>ONE-TIME CODE · VALID FOR 2 MINUTES</small>
+                    <strong className="host-code">{hostPairingInfo.code}</strong>
+                  </div>
+                  <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy code</button>
+                </div>
+                <div className="host-certificate-heading">
+                  <div>
+                    <strong>Secure device certificate</strong>
+                    <small>Share only the public certificate with the device you are pairing.</small>
+                  </div>
+                  <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.certificatePem, "Certificate")}>Copy certificate</button>
+                </div>
+                <small>SHA-256 · {hostPairingInfo.fingerprintSha256}</small>
+              </div>
+            )}
           </div>
         )}
       </section>
