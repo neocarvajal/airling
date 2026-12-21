@@ -2,12 +2,21 @@
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-
 ANDROID_DIR="$ROOT_DIR/apps/android"
 APK_PATH="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
+ARTIFACT_DIR="$ROOT_DIR/artifacts/android"
 GRADLE_VERSION="8.11.1"
+BUILD_SUCCEEDED=0
+VERSION_BUMPED=0
+PREVIOUS_VERSION=""
+NEXT_VERSION=""
 
 cd "$ANDROID_DIR"
+
+if ! command -v node >/dev/null 2>&1; then
+    echo "ERROR: Node.js is required to update the local Airling version."
+    exit 1
+fi
 
 if [[ -z "${JAVA_HOME:-}" && -d "/usr/lib/jvm/java-17-openjdk-amd64" ]]; then
     export JAVA_HOME="/usr/lib/jvm/java-17-openjdk-amd64"
@@ -57,27 +66,37 @@ else
     exit 1
 fi
 
-# Bump only after environment checks pass; roll back the bump if Gradle fails.
-PREVIOUS_COMMIT="$(git -C "$ROOT_DIR" rev-parse HEAD)"
-bash "$ROOT_DIR/scripts/bump-version-before-build.sh"
-RELEASE_COMMIT="$(git -C "$ROOT_DIR" rev-parse HEAD)"
-BUILD_SUCCEEDED=0
-rollback_version_on_failure() {
+PREVIOUS_VERSION="$(node -p "JSON.parse(require('fs').readFileSync('$ROOT_DIR/package.json', 'utf8')).version")"
+if [[ ! "$PREVIOUS_VERSION" =~ ^(0|[1-9][0-9]*)\.([0-9]+)\.([0-9]+)$ ]]; then
+    echo "ERROR: Unsupported current version '$PREVIOUS_VERSION'. Expected MAJOR.MINOR.PATCH."
+    exit 1
+fi
+IFS='.' read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "$PREVIOUS_VERSION"
+NEXT_VERSION="$VERSION_MAJOR.$VERSION_MINOR.$((VERSION_PATCH + 1))"
+
+restore_version_on_failure() {
     local status=$?
-    if [[ "$BUILD_SUCCEEDED" -ne 1 && "$(git -C "$ROOT_DIR" rev-parse HEAD)" == "$RELEASE_COMMIT" ]]; then
-        echo "Build failed; rolling back the unshipped version bump."
-        git -C "$ROOT_DIR" reset --hard "$PREVIOUS_COMMIT"
+    if [[ "$BUILD_SUCCEEDED" -ne 1 && "$VERSION_BUMPED" -eq 1 ]]; then
+        echo "Build failed; restoring only Airling version fields to $PREVIOUS_VERSION."
+        if ! node "$ROOT_DIR/scripts/set-version.mjs" "$PREVIOUS_VERSION"; then
+            echo "WARNING: Automatic version restoration failed. Restore version fields manually."
+        fi
     fi
     trap - EXIT
     exit "$status"
 }
-trap rollback_version_on_failure EXIT
+trap restore_version_on_failure EXIT
 
-echo "=== AIRLING ANDROID BUILD ==="
+echo "=== PREPARING LOCAL AIRLING ANDROID BUILD ==="
+echo "Previous version: $PREVIOUS_VERSION"
+echo "Build version:    $NEXT_VERSION"
 echo "Java: $(java -version 2>&1 | head -n 1)"
 echo "Gradle: $("$GRADLE_BIN" --version | awk '/^Gradle / { print $2; exit }')"
 echo "Android SDK: $SDK_DIR"
 echo ""
+
+node "$ROOT_DIR/scripts/set-version.mjs" "$NEXT_VERSION"
+VERSION_BUMPED=1
 
 "$GRADLE_BIN" --no-daemon assembleDebug
 
@@ -86,8 +105,25 @@ if [[ ! -f "$APK_PATH" ]]; then
     exit 1
 fi
 
+AAPT="$SDK_DIR/build-tools/35.0.0/aapt"
+if [[ ! -x "$AAPT" ]]; then
+    echo "ERROR: Android aapt was not found at $AAPT; cannot verify APK version metadata."
+    exit 1
+fi
+APK_VERSION="$("$AAPT" dump badging "$APK_PATH" | sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+if [[ "$APK_VERSION" != "$NEXT_VERSION" ]]; then
+    echo "ERROR: APK version metadata '$APK_VERSION' does not match expected '$NEXT_VERSION'."
+    exit 1
+fi
+
+mkdir -p "$ARTIFACT_DIR"
+VERSIONED_APK="$ARTIFACT_DIR/Airling_$NEXT_VERSION.apk"
+cp "$APK_PATH" "$VERSIONED_APK"
+
 echo ""
-echo "=== APK GENERATED ==="
-ls -lh "$APK_PATH"
-echo "Path: $APK_PATH"
+echo "=== ANDROID APK GENERATED ==="
+ls -lh "$VERSIONED_APK"
+echo "Artifact: $VERSIONED_APK"
+echo "Version metadata: $APK_VERSION"
+echo "Local version files remain updated; no Git commit or push was created."
 BUILD_SUCCEEDED=1
