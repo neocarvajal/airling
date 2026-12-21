@@ -4,6 +4,11 @@ set -Eeuo pipefail
 ROOT_DIR="$(git rev-parse --show-toplevel)"
 cd "$ROOT_DIR"
 
+if ! command -v node >/dev/null 2>&1; then
+  echo "ERROR: Node.js is required for local version management."
+  exit 1
+fi
+
 BRANCH="$(git branch --show-current)"
 if [[ "$BRANCH" != "main" ]]; then
   echo "ERROR: Release builds must run from main (current branch: $BRANCH)."
