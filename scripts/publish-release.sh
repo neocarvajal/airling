@@ -44,7 +44,7 @@ if [[ "$LOCAL_HEAD" != "$REMOTE_HEAD" ]]; then
   [[ "$AHEAD_COUNT" == "1" ]] ||
     fail "Only one local version-bump commit may be ahead of origin/main. Review and push other source commits deliberately."
   AHEAD_MESSAGE="$(git log -1 --format=%s HEAD)"
-  [[ "$AHEAD_MESSAGE" =~ ^chore\(release\):\ bump\ version\ to\ [0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+  [[ "$AHEAD_MESSAGE" =~ ^chore\(release\):\ (bump\ version\ to\ [0-9]+\.[0-9]+\.[0-9]+|prepare\ Airling\ [0-9]+\.[0-9]+\.[0-9]+)$ ]] ||
     fail "The local commit ahead of origin/main is not the expected build version commit."
   while IFS= read -r changed; do
     allowed=0
