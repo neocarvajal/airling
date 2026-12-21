@@ -23,7 +23,7 @@ The Windows desktop app now starts its local Airling transfer server as a manage
 
 The build preparation script stages a pinned Node.js 24.23.0 Windows x64 runtime and the server's production dependencies under `src-tauri/resources/`. The Node.js archive SHA-256 is checked before extraction. These generated resources are ignored by Git and included in the Tauri bundle. End users do not need to install Node.js separately.
 
-Host data is stored under the Tauri application data directory in `transfers/`; the embedded service log is `server.log` in the application data directory. The header displays the embedded server lifecycle status. This host integration is an early milestone: the in-app host pairing-code and certificate-sharing workflow is still being completed.
+Host data is stored under the Tauri application data directory in `transfers/`; the embedded service log is `server.log` in the application data directory. The header displays the embedded server lifecycle status. The host panel can generate a two-minute, single-use pairing code and display the public TLS certificate with its SHA-256 fingerprint. The certificate and code can be copied separately; never share the private key.
 
 ## Development
 
@@ -51,18 +51,18 @@ The Windows pairing command refuses HTTP-advertised hosts. HTTPS is required for
 
 ## Pairing
 
-1. Start pairing on the host and display its short-lived code.
+1. In the Windows host panel, generate a short-lived pairing code and share the displayed public certificate and code through a trusted channel.
 2. Discover and select the host.
 3. Enter the six-digit code.
 4. The client claims the code over HTTPS using the explicitly supplied host certificate.
 5. The returned bearer token remains in app memory. The client then requests the authenticated transfer listing over HTTPS and displays file names, sizes, timestamps, and abbreviated SHA-256 values.
 
-The Windows client can send a selected file through a native open dialog. It calculates SHA-256 in a bounded-memory pass, then streams the file to the host with declared size and checksum metadata; the server verifies both before accepting it. The client can also download through a native save dialog, streaming to a temporary file and verifying size and SHA-256 before finalizing the destination. The Windows client also opens an authenticated WSS connection after pairing. It listens for `connection.ready` and `transfer.created`, updates the transfer list in real time, and refreshes the listing after reconnecting. Connection status is shown in the paired-device panel. Native Windows and frontend CI builds pass; live host connectivity still requires manual device testing.
+The Windows client can send a selected file through a native open dialog. It calculates SHA-256 in a bounded-memory pass, then streams the file to the host with declared size and checksum metadata; the server verifies both before accepting it. The client can also download through a native save dialog, streaming to a temporary file and verifying size and SHA-256 before finalizing the destination. The Windows client also opens an authenticated WSS connection after pairing. It listens for `connection.ready` and `transfer.created`, updates the transfer list in real time, and refreshes the listing after reconnecting. Connection status is shown in the paired-device panel. The local pairing-code request is made only to the fixed loopback HTTPS endpoint; certificate validation is bypassed only for this local host-management request. Remote client connections continue to validate the supplied certificate and its SAN.
 
 ## Security status
 
-TLS transport is configured on the server with `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`, or automatically provisioned for LAN bindings unless disabled. The host certificate must still be obtained through a trusted out-of-band channel and supplied to the client. mDNS advertisements are not trusted certificate authorities.
+TLS transport is configured on the server with `AIRLING_TLS_CERT` and `AIRLING_TLS_KEY`, or automatically provisioned for LAN bindings unless disabled. The Windows host panel exposes the public certificate and SHA-256 fingerprint for out-of-band verification. The local management request uses the embedded server's loopback endpoint only; remote pairing, transfer, and WebSocket clients still validate the explicit host certificate. mDNS advertisements are not trusted certificate authorities.
 
 ## Validation
 
-The server test suite, Windows frontend build, and native Windows Rust tests passed in [GitHub Actions run #16](https://github.com/neocarvajal/airling/actions/runs/50696400869), including compilation of the native transfer-progress event stream. Real Windows-to-host and Windows-to-Android transfers still require manual device testing. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous.
+The server test suite, Windows frontend build, native Windows Rust tests, and embedded runtime preparation are validated by the current CI workflow when its latest run succeeds. Real Windows-to-host and Windows-to-Android transfers still require manual device testing. Upload currently accepts ASCII file names to keep HTTP metadata headers unambiguous.
