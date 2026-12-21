@@ -27,9 +27,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": [
-      "resources/node.exe",
-      "resources/airling-server/"
-    ]
+    "resources": {
+      "resources/node.exe": "node.exe",
+      "resources/airling-server/": "airling-server/"
+    }
   }
 }
