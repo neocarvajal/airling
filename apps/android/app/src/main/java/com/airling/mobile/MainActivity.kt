@@ -1049,7 +1049,7 @@ class MainActivity : AppCompatActivity() {
         mainHandler.post {
             transferProgressBar.visibility = View.VISIBLE
             transferProgressDetails.visibility = View.VISIBLE
-            cancelTransferButton.visibility = View.VISIBLE
+            cancelTransferButton.visibility = if (transferred < total) View.VISIBLE else View.GONE
             cancelTransferButton.isEnabled = true
             transferProgressBar.progress = percent
             transferProgressDetails.text = "$direction · $rate · $eta"
