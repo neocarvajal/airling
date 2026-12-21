@@ -166,7 +166,11 @@ internal class TransferClient(
             .build()
         http.newCall(request).execute().use { response ->
             if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
-            if (!response.isSuccessful) throw IllegalStateException("The host rejected the upload (HTTP ${response.code}).")
+            if (!response.isSuccessful) {
+                val errorJson = try { JSONObject(response.body?.string() ?: "{}") } catch (_: Exception) { JSONObject() }
+                val message = errorJson.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+                throw IllegalStateException(message ?: "The host rejected the upload (HTTP ${response.code}).")
+            }
             val json = JSONObject(response.body?.string() ?: "{}")
             require(json.optString("protocolVersion") == "1") { "The host returned an unsupported transfer protocol." }
             val item = json.getJSONObject("transfer")
