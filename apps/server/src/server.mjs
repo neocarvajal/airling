@@ -260,7 +260,7 @@ async function claimPairing(request, response) {
     sendJson(response, 401, { error: { code: "PAIRING_CODE_INVALID", message: "The pairing code is invalid or expired." } });
     return;
   }
-  pairingCodes.delete(digest);
+  pairingCodes.delete(codeDigest);
   const token = randomBytes(32).toString("base64url");
   const digest = tokenDigest(token);
   sessions.add(digest);
