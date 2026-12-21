@@ -1699,3 +1699,35 @@ footer {
   animation: none !important;
   transform: none;
 }
+
+
+/* Compact desktop shell: keep discovery and sharing controls above the fold. */
+.shell { width: min(820px, 100%); min-height: 100vh; padding: 22px 30px 18px; }
+.topbar { min-height: 34px; }
+.topbar-actions { display: none !important; }
+.quick-settings { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 20px; margin: 14px 0 16px; padding: 10px 14px; border: 1px solid rgba(85,230,223,.14); border-radius: 12px; background: rgba(20,29,51,.56); }
+.quick-settings .host-switch-list { display: flex; align-items: center; gap: 18px; min-width: 0; margin: 0; border: 0; }
+.quick-settings .host-switch-row { display: flex; align-items: center; gap: 9px; padding: 0; border: 0; }
+.quick-settings .host-switch-copy { display: flex; align-items: center; gap: 7px; }
+.quick-settings .host-switch-copy strong { font-size: 11px; white-space: nowrap; }
+.quick-settings .host-switch-copy small { display: none; }
+.quick-settings .toggle-switch { width: 38px; height: 22px; }
+.quick-settings .toggle-switch span { width: 14px; height: 14px; }
+.quick-settings .toggle-switch.on span { transform: translateX(16px); }
+.quick-settings .host-service-footer { min-height: 0; padding: 0; white-space: nowrap; }
+.quick-settings > .error { grid-column: 1 / -1; margin: 0; }
+.host-control-card { margin: 4px 0 16px; padding: 18px 20px; }
+.host-control-heading .eyebrow, .host-control-heading p:not(.eyebrow) { display: none; }
+.host-control-heading h2 { font-size: 16px; }
+.devices { padding: 14px 0; }
+.devices-heading { justify-content: space-between; }
+.devices-heading > div { display: flex; align-items: center; gap: 10px; }
+.devices-heading .scan { margin: 0; padding: 10px 16px; }
+.empty { min-height: 112px; }
+footer { padding-top: 14px; }
+@media (max-width: 640px) {
+ .shell { padding: 18px; }
+ .quick-settings { grid-template-columns: 1fr; gap: 10px; }
+ .quick-settings .host-switch-list { flex-wrap: wrap; justify-content: space-between; }
+ .quick-settings .host-service-footer { white-space: normal; }
+}
