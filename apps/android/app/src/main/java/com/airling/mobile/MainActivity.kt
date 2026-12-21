@@ -582,7 +582,7 @@ class MainActivity : AppCompatActivity() {
         val listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) = Unit
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                if (!serviceInfo.serviceType.trimEnd('.').equals(SERVICE_TYPE.trimEnd('.'), ignoreCase = true)) return
+                if (!isAirlingService(serviceInfo)) return
                 runOnUiThread { showStatus("Found the host. Verifying its network identity…") }
                 nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
@@ -897,7 +897,45 @@ class MainActivity : AppCompatActivity() {
         value.replace(":", "").replace(" ", "").uppercase()
 
     private fun showStatus(message: String) {
-        if (::statusText.isInitialized) statusText.text = message
+        if (!::statusText.isInitialized) return
+        statusText.text = message
+
+        val normalized = message.lowercase()
+        val isSuccess = listOf("securely paired", "reconnected securely", "connected", "successfully").any(normalized::contains)
+        val isError = listOf("could not", "failed", "invalid", "expired", "rejected", "does not match", "offline", "cancelled", "no matching").any(normalized::contains)
+        val isPending = listOf("finding", "looking for", "verifying", "preparing", "compare the security", "point the camera", "searching").any(normalized::contains)
+
+        val color = when {
+            isSuccess -> android.graphics.Color.rgb(168, 240, 208)
+            isError -> android.graphics.Color.rgb(255, 145, 145)
+            isPending -> android.graphics.Color.rgb(238, 196, 112)
+            else -> android.graphics.Color.rgb(145, 163, 154)
+        }
+        val backgroundColor = when {
+            isSuccess -> android.graphics.Color.rgb(25, 57, 43)
+            isError -> android.graphics.Color.rgb(65, 31, 35)
+            isPending -> android.graphics.Color.rgb(61, 49, 28)
+            else -> android.graphics.Color.rgb(27, 42, 36)
+        }
+        statusText.setTextColor(color)
+        statusText.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(backgroundColor)
+            cornerRadius = 12f * resources.displayMetrics.density
+            setStroke((1 * resources.displayMetrics.density).toInt().coerceAtLeast(1), color)
+        }
+        val horizontal = (12 * resources.displayMetrics.density).toInt()
+        val vertical = (10 * resources.displayMetrics.density).toInt()
+        statusText.setPadding(horizontal, vertical, horizontal, vertical)
+        statusText.contentDescription = when {
+            isSuccess -> "Connection successful. $message"
+            isError -> "Connection failed. $message"
+            isPending -> "Connection in progress. $message"
+            else -> message
+        }
+        statusText.animate().cancel()
+        statusText.alpha = 0.72f
+        statusText.translationY = 4f
+        statusText.animate().alpha(1f).translationY(0f).setDuration(260).start()
     }
 
     private fun stopServiceDiscovery() {
