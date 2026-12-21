@@ -2052,16 +2052,15 @@ class MainActivity : AppCompatActivity() {
         val hand = result.landmarks().firstOrNull()
         val now = SystemClock.uptimeMillis()
         if (hand == null || hand.size < 21) {
+            gestureCaptured = false
+            gestureArmedAt = 0L
             gestureFistStartedAt = 0L
             gestureDepthStartedAt = 0L
-            if (!gestureCaptured) {
-                gestureArmedAt = 0L
-                hideGestureInstruction()
-            } else {
-                mainHandler.post {
-                    gestureProgressView?.scaleX = .08f
-                    showGestureInstruction("Hand lost · show your closed fist again.")
-                }
+            gestureBaselinePalm = 0f
+            mainHandler.post {
+                gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.setDuration(160)?.start()
+                gestureProgressView?.scaleX = .08f
+                showGestureInstruction("Hand lost · restart the sequence: open hand, close fist, then pull away.")
             }
             return
         }
