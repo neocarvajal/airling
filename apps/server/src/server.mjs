@@ -253,10 +253,10 @@ async function claimPairing(request, response) {
     sendJson(response, 400, { error: { code: "INVALID_PAIRING_CODE", message: "A six-digit pairing code is required." } });
     return;
   }
-  const digest = createHash("sha256").update(body.code).digest("hex");
-  const expiresAt = pairingCodes.get(digest);
+  const codeDigest = createHash("sha256").update(body.code).digest("hex");
+  const expiresAt = pairingCodes.get(codeDigest);
   if (!expiresAt || expiresAt < Date.now()) {
-    pairingCodes.delete(digest);
+    pairingCodes.delete(codeDigest);
     sendJson(response, 401, { error: { code: "PAIRING_CODE_INVALID", message: "The pairing code is invalid or expired." } });
     return;
   }
