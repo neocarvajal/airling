@@ -1680,3 +1680,11 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   .air-grab-modal.is-closing, .air-grab-modal.is-closing .air-grab-modal-card { animation: none; }
 }
+
+/* The in-page preview stays still; pickup and release motion belongs to the modal. */
+.host-file-stage .host-floating-file,
+.host-file-stage.is-grabbed .host-floating-file,
+.host-file-stage .host-floating-file.is-sending {
+  animation: none !important;
+  transform: none;
+}
