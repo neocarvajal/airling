@@ -1,6 +1,6 @@
 # Android Client
 
-The Android client is a native Kotlin application for secure local file transfers with the Airling Windows host.
+The Android client is a native Kotlin application for secure local file transfers with the Airling Windows host. QR pairing remains the fastest path. If scanning is unavailable, enter the six-digit backup code, let Airling retrieve the host certificate, and compare the six-digit security number shown on both devices before confirming. Certificate copying is not required.
 
 ## First launch and pairing
 
@@ -9,9 +9,10 @@ On first launch, Airling explains the same-Wi-Fi requirement and requests camera
 If the camera cannot read the QR, use the manual fallback:
 
 1. Expand **Manual pairing and certificate details** in the Windows pairing panel.
-2. Copy the six-digit backup code and the public TLS certificate.
-3. Enter the code and paste the certificate in Android, then choose **Pair with code**.
-4. Keep both devices on the same local network while Airling discovers and verifies the Windows host.
+2. Enter the six-digit backup code in Android.
+3. Compare the six-digit security number shown in Android with the number displayed by Windows.
+4. Confirm only when both numbers match. Airling then pins the retrieved certificate and completes pairing.
+5. Keep both devices on the same local network while Airling discovers the Windows host.
 
 The code is short-lived. Generate a fresh pairing QR/code on Windows if it expires. The certificate is public and may be copied; never share the server private key.
 
@@ -19,7 +20,7 @@ After pairing, Airling securely stores the bearer token and pinned certificate u
 
 ## Security
 
-The QR and manual flows use the same protocol. Airling validates the payload type, protocol version, expiry, certificate encoding, and SHA-256 fingerprint. It discovers the matching Airling service through Android Network Service Discovery, validates service TXT metadata and port, then claims the one-time code over HTTPS using the supplied certificate as an explicit trust anchor.
+The QR flow validates the payload type, protocol version, expiry, certificate encoding, and SHA-256 fingerprint. The manual flow discovers the Airling service through Android Network Service Discovery, retrieves its TLS certificate for a one-time identity comparison, and displays a short verification number derived from the certificate SHA-256 digest. The user must compare that number with the Windows display before the app pins the certificate and claims the one-time code over HTTPS. The temporary certificate retrieval is not trusted for pairing by itself; the comparison is required before the pinned HTTPS claim.
 
 The OkHttp default hostname verifier remains enabled. The custom trust manager pins the exact certificate and checks its validity period; TLS hostname verification separately checks the certificate SAN against the discovered IPv4 address. mDNS is discovery only and is never treated as authentication.
 
