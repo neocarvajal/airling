@@ -29,7 +29,7 @@ Host data is stored under the Tauri application data directory in `transfers/`; 
 
 Live status indicators show when the host is starting, ready, paused, or needs attention. The app starts the host service automatically on launch and manages HTTPS, its persistent TLS certificate, storage, and discovery internally. Users do not need to run server commands or configure environment variables.
 
-The host panel can generate a two-minute, single-use pairing code and display the public TLS certificate fingerprint. The certificate can be copied from the interface when a client still requires an out-of-band trust step; never share the private key.
+The host panel generates a two-minute, single-use pairing QR. The QR contains the pairing code, the public TLS certificate, its SHA-256 fingerprint, the service identity, and protocol paths. It never contains the private key. The six-digit code remains visible as a fallback, and manual certificate copying is available under the advanced pairing details. The mobile client must match the advertised service identity, verify the certificate fingerprint from the scanned payload, and retain normal TLS SAN validation.
 
 ## Development
 
@@ -57,11 +57,13 @@ The Windows pairing command refuses HTTP-advertised hosts. HTTPS is required for
 
 ## Pairing
 
-1. In the Windows host panel, generate a short-lived pairing code and share the displayed public certificate and code through a trusted channel.
-2. Discover and select the host.
-3. Enter the six-digit code.
-4. The client claims the code over HTTPS using the explicitly supplied host certificate.
-5. The returned bearer token remains in app memory. The client then requests the authenticated transfer listing over HTTPS and displays file names, sizes, timestamps, and abbreviated SHA-256 values.
+1. In the Windows host panel, generate a short-lived pairing QR.
+2. The mobile client scans the QR and discovers the matching host service over mDNS.
+3. The client validates that the certificate fingerprint matches the scanned payload and validates the TLS subject alternative name for the discovered host address.
+4. The client claims the six-digit code over HTTPS. The code is single-use and expires after two minutes.
+5. The returned bearer token remains in memory. The client then requests the authenticated transfer listing over HTTPS.
+
+The Windows host now generates the QR payload and SVG locally. Android scanning and the complete Windows-to-Android pairing flow are the next implementation milestone; the existing Windows manual pairing path remains available.
 
 The Windows client can send a selected file through a native open dialog. It calculates SHA-256 in a bounded-memory pass, then streams the file to the host with declared size and checksum metadata; the server verifies both before accepting it. The client can also download through a native save dialog, streaming to a temporary file and verifying size and SHA-256 before finalizing the destination. The Windows client also opens an authenticated WSS connection after pairing. It listens for `connection.ready` and `transfer.created`, updates the transfer list in real time, and refreshes the listing after reconnecting. Connection status is shown in the paired-device panel. The local pairing-code request is made only to the fixed loopback HTTPS endpoint; certificate validation is bypassed only for this local host-management request. Remote client connections continue to validate the supplied certificate and its SAN.
 
