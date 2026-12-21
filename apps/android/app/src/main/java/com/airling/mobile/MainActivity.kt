@@ -1043,8 +1043,7 @@ class MainActivity : AppCompatActivity() {
         val rate = if (speed > 0) "${formatBytes(speed.toLong())}/s" else "Calculating speed…"
         val eta = if (remaining == 0L && total > 0) "Verifying integrity…"
             else if (speed > 1.0) {
-                val seconds = (remaining / speed).toLong()
-                if (seconds >= 60) "${seconds / 60}m ${seconds % 60}s left" else "${seconds}s left"
+                formatDuration((remaining / speed).toLong()) + " left"
             } else "Calculating time…"
         mainHandler.post {
             transferProgressBar.visibility = View.VISIBLE
@@ -1324,6 +1323,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
+
+    private fun formatDuration(totalSeconds: Long): String {
+        val seconds = totalSeconds.coerceAtLeast(0)
+        val hours = seconds / 3600
+        val minutes = (seconds % 3600) / 60
+        val remainder = seconds % 60
+        return when {
+            hours > 0 -> "${hours}h ${minutes}m"
+            minutes > 0 -> "${minutes}m ${remainder}s"
+            else -> "${remainder}s"
+        }
+    }
 
     private fun formatBytes(bytes: Long): String = when {
         bytes < 1024 -> "$bytes B"
