@@ -185,7 +185,7 @@ class MainActivity : AppCompatActivity() {
         rootScrollView.viewTreeObserver.addOnGlobalLayoutListener {
             // Keep the focused code field visible as the keyboard opens, closes,
             // or changes height (for example, when switching keyboard layouts).
-            if (manualPairingCode.hasFocus && rootScrollView.height > 0) {
+            if (manualPairingCode.hasFocus() && rootScrollView.height > 0) {
                 manualPairingCode.post {
                     rootScrollView.requestChildRectangleOnScreen(
                         manualPairingCode,
