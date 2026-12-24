@@ -5244,3 +5244,8 @@ html[data-theme] input:focus-visible {
     background: var(--air-surface) !important;
   }
 }
+
+html[data-theme] .theme-select-wrap { display: inline-flex; align-items: center; flex: 0 0 auto; }
+@media (max-width: 560px) {
+  html[data-theme] .theme-select { min-width: 104px; min-height: 44px; }
+}
