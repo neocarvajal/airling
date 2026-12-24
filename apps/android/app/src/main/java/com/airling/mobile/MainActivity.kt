@@ -1027,6 +1027,71 @@ class MainActivity : AppCompatActivity() {
     }
 
 
+    private fun showFileDetails(
+        fileName: String,
+        size: Long,
+        timestamp: String,
+        action: String,
+        transfer: AirlingTransfer? = null
+    ) {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(24.toDp(), 18.toDp(), 24.toDp(), 8.toDp())
+        }
+        content.addView(TextView(this).apply {
+            text = fileTypeIcon(fileName)
+            textSize = 38f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(116, 225, 211))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(29, 49, 70))
+                cornerRadius = 22.toDp().toFloat()
+                setStroke(1.toDp(), Color.rgb(67, 117, 133))
+            }
+            layoutParams = LinearLayout.LayoutParams(84.toDp(), 88.toDp()).apply {
+                bottomMargin = 16.toDp()
+            }
+        })
+        content.addView(TextView(this).apply {
+            text = fileName
+            textSize = 17f
+            gravity = Gravity.CENTER
+            maxLines = 3
+            setTextColor(Color.rgb(245, 249, 255))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        content.addView(TextView(this).apply {
+            text = "${formatBytes(size)}  ·  $timestamp\n$action"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(160, 178, 194))
+            setPadding(0, 10.toDp(), 0, 18.toDp())
+        })
+        val builder = AlertDialog.Builder(this)
+            .setTitle("File details")
+            .setView(content)
+            .setNegativeButton("Close", null)
+        if (transfer != null) {
+            builder.setNeutralButton("Save to this phone") { _, _ ->
+                pendingDownload = transfer
+                downloadPicker.launch(transfer.fileName)
+            }
+            builder.setPositiveButton("View") { _, _ -> openReceivedTransfer(transfer) }
+        } else {
+            builder.setPositiveButton("OK", null)
+        }
+        val dialog = builder.create()
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * .88f).toInt(),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(112, 226, 208))
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(176, 194, 207))
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(Color.rgb(112, 226, 208))
+    }
+
     private fun refreshTransfers() {
         val client = transferClient ?: return
         transferStatus.text = "Refreshing shared files…"
