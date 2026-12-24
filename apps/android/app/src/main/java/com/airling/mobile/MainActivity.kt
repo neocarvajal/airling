@@ -115,6 +115,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var gestureStatusLabel: TextView? = null
     @Volatile private var gestureProgressView: View? = null
     @Volatile private var gestureFileBadge: View? = null
+    @Volatile private var gesturePreviewAnimator: ValueAnimator? = null
     @Volatile private var gestureStarted = false
     @Volatile private var gestureCaptured = false
     @Volatile private var gestureSending = false
@@ -2261,51 +2262,14 @@ class MainActivity : AppCompatActivity() {
             textSize = 18f
             maxLines = 2
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(themeColor(R.color.text_primary))
             setPadding(0, dp(10), 0, dp(12))
-        }
-        val fileBadge = TextView(this).apply {
-            text = fileName.substringAfterLast('.', "FILE").uppercase().take(5)
-            textSize = 25f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(accent)
-                cornerRadius = dp(18).toFloat()
-            }
-            elevation = dp(10).toFloat()
-        }
-        val fileGlow = View(this).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.argb(34, Color.red(accent), Color.green(accent), Color.blue(accent)))
-                cornerRadius = dp(24).toFloat()
-                setStroke(dp(2), Color.argb(210, Color.red(accent), Color.green(accent), Color.blue(accent)))
-            }
-            alpha = .55f
-            scaleX = .92f
-            scaleY = .92f
-        }
-        val badgeContainer = FrameLayout(this).apply {
-            addView(fileGlow, FrameLayout.LayoutParams(-1, -1))
-            addView(fileBadge, FrameLayout.LayoutParams(dp(104), dp(94), Gravity.CENTER))
-        }
-        val glowAnimator = ValueAnimator.ofFloat(.45f, 1f).apply {
-            duration = 1150L
-            repeatMode = ValueAnimator.REVERSE
-            repeatCount = ValueAnimator.INFINITE
-            addUpdateListener { animator ->
-                val pulse = animator.animatedValue as Float
-                fileGlow.alpha = pulse
-                fileGlow.scaleX = .92f + pulse * .12f
-                fileGlow.scaleY = .92f + pulse * .12f
-            }
         }
         val status = TextView(this).apply {
             textSize = 16f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(themeColor(R.color.text_primary))
             setPadding(dp(16), dp(16), dp(16), dp(14))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(themeColor(R.color.surface_control))
@@ -2360,12 +2324,17 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(22), dp(24), dp(22), dp(24))
             addView(heading, LinearLayout.LayoutParams(-1, -2))
             addView(fileLabel, LinearLayout.LayoutParams(-1, -2))
-            val selectedPreview = createTransferPreview(uri, fileName)
+            val selectedPreview = createTransferPreview(uri, fileName).apply {
+                elevation = dp(12).toFloat()
+                pivotX = dp(95).toFloat()
+                pivotY = dp(87).toFloat()
+            }
+            gestureFileBadge = selectedPreview
             addView(selectedPreview, LinearLayout.LayoutParams(
-                dp(190), dp(174)
+                dp(220), dp(190)
             ).apply {
-                topMargin = dp(12)
-                bottomMargin = dp(12)
+                topMargin = dp(16)
+                bottomMargin = dp(18)
                 gravity = Gravity.CENTER_HORIZONTAL
             })
             addView(status, LinearLayout.LayoutParams(-1, -2))
@@ -2409,12 +2378,27 @@ class MainActivity : AppCompatActivity() {
                 gestureStatusLabel = null
                 gestureProgressView = null
                 gestureFileBadge = null
-                glowAnimator.cancel()
+                gesturePreviewAnimator?.cancel()
+                gesturePreviewAnimator = null
             }
         }
         gestureDialog = dialog
         dialog.show()
-        glowAnimator.start()
+        val previewAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1250L
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { animator ->
+                val phase = animator.animatedValue as Float
+                val preview = gestureFileBadge ?: return@addUpdateListener
+                preview.translationY = -dp(7).toFloat() * phase
+                preview.scaleX = 1f + .018f * phase
+                preview.scaleY = 1f + .018f * phase
+                preview.alpha = .94f + .06f * phase
+            }
+        }
+        gesturePreviewAnimator = previewAnimator
+        previewAnimator.start()
         dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         panel.alpha = 0f
         panel.scaleX = .88f
@@ -2584,9 +2568,11 @@ class MainActivity : AppCompatActivity() {
                     gestureBaselinePalm = palmWidth
                     gestureDepthStartedAt = 0L
                     mainHandler.post {
+                        gesturePreviewAnimator?.cancel()
+                        gesturePreviewAnimator = null
                         showGestureInstruction("File captured · keep your fist closed and move it away from the phone.")
                         gestureFileBadge?.animate()?.cancel()
-                        gestureFileBadge?.animate()?.scaleX(1.18f)?.scaleY(1.18f)?.rotation(-4f)?.setDuration(220)?.setInterpolator(android.view.animation.OvershootInterpolator(1.8f))?.withEndAction {
+                        gestureFileBadge?.animate()?.scaleX(1.12f)?.scaleY(1.12f)?.rotation(-2f)?.setDuration(220)?.setInterpolator(android.view.animation.OvershootInterpolator(1.8f))?.withEndAction {
                             gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.rotation(0f)?.setDuration(180)?.start()
                         }?.start()
                         gestureProgressView?.animate()?.scaleX(1f)?.setDuration(180)?.start()
@@ -2630,23 +2616,29 @@ class MainActivity : AppCompatActivity() {
                 val pullProgress = ((.70f - ratio) / .32f).coerceIn(0f, 1f)
                 mainHandler.post {
                     showGestureInstruction("Pulling file out · " + (pullProgress * 100).toInt() + "% · keep your fist closed")
-                    val scale = 1f + pullProgress * .48f
+                    val scale = 1f + pullProgress * .72f
                     gestureFileBadge?.scaleX = scale
                     gestureFileBadge?.scaleY = scale
-                    gestureFileBadge?.translationY = -dp((pullProgress * 18f).toInt()).toFloat()
+                    gestureFileBadge?.translationY = -dp((pullProgress * 64f).toInt()).toFloat()
+                    gestureFileBadge?.alpha = 1f - (pullProgress * .12f)
                     gestureProgressView?.scaleX = pullProgress.coerceAtLeast(.08f)
                 }
                 if (now - gestureDepthStartedAt >= 450L) {
                     gestureSending = true
                     mainHandler.post {
-                        showGestureInstruction("Gesture complete · sending to your Windows PC…")
+                        showGestureInstruction("File pulled out · sending securely to your Windows PC…")
                         val dialog = gestureDialog
-                        dialog?.findViewById<View>(android.R.id.content)?.animate()
-                            ?.alpha(0f)?.scaleX(.78f)?.scaleY(.78f)?.setDuration(260)
+                        val preview = gestureFileBadge
+                        preview?.animate()?.cancel()
+                        preview?.animate()
+                            ?.scaleX(2.35f)?.scaleY(2.35f)
+                            ?.translationY(-dp(230).toFloat())
+                            ?.alpha(0f)?.setDuration(420)
+                            ?.setInterpolator(android.view.animation.AccelerateInterpolator(1.25f))
                             ?.withEndAction {
                                 val uriToSend = pendingUploadUri
                                 pendingUploadUri = null
-                                dialog.dismiss()
+                                dialog?.dismiss()
                                 stopGestureCamera()
                                 if (uriToSend != null) uploadSelectedFile(uriToSend)
                             }?.start()
@@ -2655,7 +2647,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 gestureDepthStartedAt = 0L
                 mainHandler.post {
-                    gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.setDuration(180)?.start()
+                    gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.alpha(1f)?.setDuration(180)?.start()
                     gestureProgressView?.animate()?.scaleX(.08f)?.setDuration(180)?.start()
                     showGestureInstruction("Captured · keep your fist closed and pull farther away.")
                 }
