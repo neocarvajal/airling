@@ -4,19 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:dark;--drop-offset:0vh;--center-offset:0vh;--start-x:0px;--start-step:10vw}
+:root{color-scheme:dark}
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent}
 body{pointer-events:none}
 svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .path{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0}
-.magnetic-path{stroke:rgba(78,232,213,.32);stroke-width:5;stroke-dasharray:8 15;filter:drop-shadow(0 0 12px rgba(78,232,213,.8))}
+.magnetic-path{stroke:rgba(78,232,213,.38);stroke-width:5;stroke-dasharray:8 15;filter:drop-shadow(0 0 12px rgba(78,232,213,.8))}
 .edge-arc{stroke:rgba(91,241,221,.8);stroke-width:5;filter:drop-shadow(0 0 18px rgba(85,230,223,.95))}
+.from-left #edge-arc-right,.from-left #route-from-right,
+.from-right #edge-arc-left,.from-right #route-from-left{display:none}
 .aura-ring{fill:none;stroke:url(#aura-rainbow);stroke-width:3;opacity:0;filter:drop-shadow(0 0 15px rgba(85,230,223,.9));transition:opacity .2s ease,stroke-width .12s ease}
 .aura-core{fill:#fff;opacity:0;filter:drop-shadow(0 0 22px #fff);transition:opacity .2s ease}
 body.aura-active .aura-ring{animation:aura-pulse 1.15s ease-in-out infinite}
 body.aura-active .aura-core{animation:core-pulse .9s ease-in-out infinite alternate}
-.file{opacity:0;transform-box:fill-box;transform-origin:center}
+.file{opacity:0}
 .file-shadow{fill:rgba(0,0,0,.24);filter:blur(12px)}
 .file-paper{fill:#f6fbff;stroke:rgba(255,255,255,.9);stroke-width:2}
 .file-fold{fill:#d8e8f2}
@@ -26,24 +28,14 @@ body.aura-active .aura-core{animation:core-pulse .9s ease-in-out infinite altern
 .tray-ring{fill:rgba(12,25,44,.88);stroke:#55e6df;stroke-width:3}
 .tray-a{fill:#55e6df;font:900 26px "Segoe UI",sans-serif}
 body.active .edge-arc{animation:edge-in .55s ease-out both}
-body.active .magnetic-path{animation:path-on 1.9s .18s ease-out both}
-body.active .file{animation:file-magnet 1.9s .12s cubic-bezier(.2,.72,.2,1) both}
+body.active .magnetic-path{animation:path-on 1.9s ease-out both}
 body.active .tray{animation:tray-arrive .35s 1.72s ease-out both}
-.from-left .edge-arc{transform:translateX(0)}
-.from-right .edge-arc{transform-origin:0 0;transform:translateX(100vw) scaleX(-1)}
 @keyframes aura-pulse{0%,100%{filter:drop-shadow(0 0 12px rgba(85,230,223,.72));transform:scale(.96);transform-origin:center}50%{filter:drop-shadow(0 0 26px rgba(85,230,223,1));transform:scale(1.06);transform-origin:center}}
 @keyframes core-pulse{from{filter:drop-shadow(0 0 12px #fff);transform:scale(.82);transform-origin:center}to{filter:drop-shadow(0 0 28px #fff);transform:scale(1.18);transform-origin:center}}
 @keyframes edge-in{0%{opacity:0;stroke-width:1}35%{opacity:1;stroke-width:8}100%{opacity:.55;stroke-width:3}}
-@keyframes path-on{0%{opacity:0;stroke-dashoffset:180}22%{opacity:1}85%{opacity:.65;stroke-dashoffset:0}100%{opacity:0}}
-@keyframes file-magnet{
-  0%{opacity:0;transform:translate(var(--start-x),var(--drop-offset)) scale(.58) rotate(-12deg)}
-  12%{opacity:1;transform:translate(calc(var(--start-x) + var(--start-step)),var(--center-offset)) scale(1) rotate(5deg)}
-  42%{opacity:1;transform:translate(34vw,var(--center-offset)) scale(.9) rotate(-4deg)}
-  72%{opacity:1;transform:translate(66vw,calc(var(--center-offset) + 4vh)) scale(.7) rotate(8deg)}
-  100%{opacity:0;transform:translate(calc(100vw - 110px),calc(100vh - 432px)) scale(.12) rotate(18deg)}
-}
+@keyframes path-on{0%{opacity:0;stroke-dashoffset:220}18%{opacity:1}82%{opacity:.75;stroke-dashoffset:0}100%{opacity:0}}
 @keyframes tray-arrive{0%{opacity:0;transform:scale(.55)}70%{opacity:1;transform:scale(1.22)}100%{opacity:1;transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){body.active *{animation-duration:.01ms!important;animation-delay:0ms!important}}
+@media(prefers-reduced-motion:reduce){body.active .edge-arc,body.active .magnetic-path,body.active .tray,body.aura-active .aura-ring,body.aura-active .aura-core{animation:none!important}}
 </style>
 </head>
 <body class="from-right">
@@ -60,9 +52,16 @@ body.active .tray{animation:tray-arrive .35s 1.72s ease-out both}
   <circle id="aura-ring-outer" class="aura-ring" cx="1000" cy="350" r="150"/>
   <circle id="aura-ring-inner" class="aura-ring" cx="1000" cy="350" r="88"/>
   <circle id="aura-core" class="aura-core" cx="1000" cy="350" r="18"/>
-  <path class="path edge-arc" d="M 0 210 C 120 210 120 490 0 490"/>
-  <path class="path magnetic-path" d="M 20 350 C 240 260 420 290 535 365 S 790 510 965 618"/>
-  <g class="file" transform="translate(18 350)">
+  <path id="edge-arc-left" class="path edge-arc" d="M 0 210 C 120 210 120 490 0 490"/>
+  <path id="edge-arc-right" class="path edge-arc" d="M 1000 210 C 880 210 880 490 1000 490"/>
+  <path id="route-from-left" class="path magnetic-path" d="M 20 350 C 240 260 420 290 535 365 S 790 510 965 618"/>
+  <path id="route-from-right" class="path magnetic-path" d="M 980 350 C 890 350 880 425 900 500 S 940 570 965 618"/>
+  <g id="moving-file" class="file">
+    <animateMotion id="file-motion" dur="1.9s" begin="indefinite" fill="freeze" rotate="auto">
+      <mpath id="file-motion-path" href="#route-from-right"/>
+    </animateMotion>
+    <animate id="file-opacity" attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.86;1" dur="1.9s" begin="indefinite" fill="freeze"/>
+    <animateTransform id="file-scale" attributeName="transform" type="scale" values=".58;1;.9;.7;.16" keyTimes="0;.12;.42;.72;1" dur="1.9s" begin="indefinite" additive="sum" fill="freeze"/>
     <ellipse class="file-shadow" cx="0" cy="4" rx="32" ry="12"/>
     <rect class="file-paper" x="-25" y="-37" width="50" height="70" rx="7"/>
     <path class="file-fold" d="M 8 -37 L 25 -20 L 8 -20 Z"/>
