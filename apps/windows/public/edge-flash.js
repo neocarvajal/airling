@@ -43,9 +43,9 @@ window.dropEdgeAura = (y, side = "right") => {
   // Keep the dotted guide and the file's actual motion on the same SVG path,
   // starting at the vertical position where the phone released the file.
   leftRoute.setAttribute("d",
-    `M 20 ${startY} C 240 ${startY - 90} 420 ${startY - 60} 535 ${startY + 15} S 790 ${Math.min(680, startY + 160)} 965 618`);
+    `M 20 ${startY} C 240 ${startY - 90} 420 ${startY - 60} 535 ${startY + 15} S 790 ${Math.min(680, startY + 160)} 850 620`);
   rightRoute.setAttribute("d",
-    `M 980 ${startY} C 890 ${startY} 880 ${startY + 75} 900 ${startY + 150} S 940 ${Math.min(680, startY + 220)} 965 618`);
+    `M 980 ${startY} C 890 ${startY} 880 ${startY + 75} 900 ${startY + 150} S 940 ${Math.min(680, startY + 220)} 850 620`);
   motionPath.setAttribute("href", edge === "left" ? "#route-from-left" : "#route-from-right");
   motionPath.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", edge === "left" ? "#route-from-left" : "#route-from-right");
   document.body.classList.remove("from-left", "from-right");
