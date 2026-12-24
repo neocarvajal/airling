@@ -515,7 +515,7 @@
             <FrameLayout
                 android:id="@+id/receiveAnimationPanel"
                 android:layout_width="match_parent"
-                android:layout_height="176dp"
+                android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
                 android:background="@drawable/panel_surface"
                 android:padding="14dp"
@@ -562,9 +562,38 @@
                         android:layout_marginTop="4dp"
                         android:gravity="center"
                         android:maxLines="2"
-                        android:text="Receiving file…"
+                        android:text="New file · Ready to view or save"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="9dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+                        <Button
+                            android:id="@+id/receiveViewButton"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="@color/accent"
+                            android:text="View"
+                            android:textAllCaps="false"
+                            android:textColor="@color/on_accent"
+                            android:visibility="gone" />
+                        <Button
+                            android:id="@+id/receiveSaveButton"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="@color/surface_control"
+                            android:text="Save"
+                            android:textAllCaps="false"
+                            android:textColor="@color/text_primary"
+                            android:visibility="gone" />
+                    </LinearLayout>
                 </LinearLayout>
             </FrameLayout>
             <LinearLayout
