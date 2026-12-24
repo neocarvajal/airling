@@ -205,6 +205,7 @@ export default function App() {
   }, [themeMode, systemPrefersDark]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [activePage, setActivePage] = useState<"transfer" | "settings">("transfer");
   const [activitySearch, setActivitySearch] = useState("");
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
@@ -1115,18 +1116,27 @@ export default function App() {
           </div>
         </div>
       )}
+      <aside className="app-sidebar" aria-label="Primary navigation">
+        <div className="sidebar-brand"><img className="brand-mark" src="/airling-icon.png" alt="Airling" /></div>
+        <button type="button" className={"sidebar-link " + (activePage === "transfer" ? "active" : "")} onClick={() => setActivePage("transfer")} aria-current={activePage === "transfer" ? "page" : undefined} title="Transfer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg><span>Transfer</span>
+        </button>
+        <button type="button" className="sidebar-link" onClick={openTransferCenter} title="Files">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 10h16"/></svg><span>Files</span>
+        </button>
+        <button type="button" className={"sidebar-link " + (activePage === "settings" ? "active" : "")} onClick={() => setActivePage("settings")} aria-current={activePage === "settings" ? "page" : undefined} title="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"/></svg><span>Settings</span>
+        </button>
+      </aside>
       <header className="topbar">
-        <div className="wordmark"><img className="brand-mark" src="/airling-icon.png" alt="" /> <span>airling</span></div>
-        <nav className="app-nav" aria-label="Main navigation">
-          <span className="app-nav-item active" aria-current="page"><span aria-hidden="true">↗</span> Transfer</span>
-          <button type="button" className="app-nav-item" onClick={openTransferCenter}><span aria-hidden="true">▤</span> Files &amp; activity</button>
-        </nav>
+        <div className="topbar-title"><strong>{activePage === "settings" ? "Settings" : "Transfer"}</strong><small>{activePage === "settings" ? "Manage your Airling PC" : "Send files privately on your local network"}</small></div>
         <div className="topbar-meta">
           <span className={"topbar-status " + (hostServerStatus.status === "running" ? "is-ready" : hostServerStatus.status === "error" ? "is-error" : "")}>
             <i /> {hostServerStatus.status === "running" ? "PC ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Service issue"}
           </span>
         </div>
       </header>
+      {activePage === "settings" && (
       <section className="quick-settings" aria-label="Sharing controls">
         <div className="quick-settings-heading">
           <strong>PC sharing</strong>
@@ -1188,70 +1198,11 @@ export default function App() {
         </div>
         {hostServerStatus.message && <p className="error" role="alert">{hostServerStatus.message}</p>}
 
-        {hostServerStatus.status === "running" && (
-          <div className={"compact-pairing" + (pairingPanelOpen ? " is-open" : "")}>
-            <button
-              type="button"
-              className="compact-pairing-trigger"
-              aria-expanded={pairingPanelOpen}
-              onClick={() => setPairingPanelOpen((open) => !open)}
-            >
-              <span>Pair a new device</span>
-              <span className="compact-pairing-chevron" aria-hidden="true">{pairingPanelOpen ? "−" : "+"}</span>
-            </button>
-            {pairingPanelOpen && <div className="host-pairing">
-            <div className="host-pairing-intro">
-              <div>
-                <strong>Pair a new device</strong>
-                <small>{hostServerStatus.discoverable
-                  ? "Generate a temporary QR to connect another Airling device securely."
-                  : "Enable local network visibility before creating a pairing QR."}</small>
-              </div>
-              <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || updatingHostSettings || !hostServerStatus.discoverable}>
-                {creatingHostPairing ? "Generating…" : !hostServerStatus.discoverable ? "Enable visibility to pair" : hostPairingInfo ? "New QR" : "Generate QR"}
-              </button>
-            </div>
-            {hostPairingInfo && (
-              <div className={"host-pairing-details" + (hostPairingClosing ? " is-closing" : "")}>
-                <div className="host-qr-layout">
-                  <div className="host-qr-frame">
-                    <img
-                      className="host-pairing-qr"
-                      src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(hostPairingInfo.qrSvg)}
-                      alt="Secure Airling device pairing QR code"
-                    />
-                  </div>
-                  <div className="host-qr-copy">
-                    <span className="host-qr-kicker">SCAN TO CONNECT</span>
-                    <strong>Open Airling on your phone</strong>
-                    <small>Scan once to connect. Airling securely saves the pairing and reconnects automatically after app or PC restarts.</small>
-                    <div className="host-code-row">
-                      <div>
-                        <small>BACKUP PAIRING CODE · 3 MINUTES</small>
-                        <strong className="host-code">{hostPairingInfo.code}</strong>
-                      </div>
-                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy</button>
-                    </div>
-                    <div className="host-code-row">
-                      <div>
-                        <small>THIS PC · LOCAL IP ADDRESS</small>
-                        <strong className="host-code">{hostPairingInfo.hostAddress}</strong>
-                      </div>
-                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.hostAddress, "Host IP address")}>Copy IP</button>
-                    </div>
-                  </div>
-                </div>
-                <div className="host-verification-code">
-                  <small>MANUAL PAIRING · VERIFY THIS NUMBER ON BOTH DEVICES</small>
-                  <strong>{hostPairingInfo.verificationCode}</strong>
-                </div>
-              </div>
-            )}
-            </div>}
-          </div>
-        )}
-      </section>
 
+      </section>
+      )}
+
+      {activePage === "transfer" && (
       <div className="app-feedback-slot" aria-live="polite">
         {error && <p className="error" role="alert">{error}</p>}
         {!error && notice && <p className="notice" role="status">{notice}</p>}
@@ -1430,6 +1381,83 @@ export default function App() {
           </ul>
         )}
       </section>
+        {hostServerStatus.status === "running" && (
+          <div className={"compact-pairing" + (pairingPanelOpen ? " is-open" : "")}>
+            <button
+              type="button"
+              className="compact-pairing-trigger"
+              aria-expanded={pairingPanelOpen}
+              onClick={() => setPairingPanelOpen((open) => !open)}
+            >
+              <span>Pair a new device</span>
+              <span className="compact-pairing-chevron" aria-hidden="true">{pairingPanelOpen ? "−" : "+"}</span>
+            </button>
+            {pairingPanelOpen && <div className="host-pairing">
+            <div className="host-pairing-intro">
+              <div>
+                <strong>Pair a new device</strong>
+                <small>{hostServerStatus.discoverable
+                  ? "Generate a temporary QR to connect another Airling device securely."
+                  : "Enable local network visibility before creating a pairing QR."}</small>
+              </div>
+              <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || updatingHostSettings || !hostServerStatus.discoverable}>
+                {creatingHostPairing ? "Generating…" : !hostServerStatus.discoverable ? "Enable visibility to pair" : hostPairingInfo ? "New QR" : "Generate QR"}
+              </button>
+            </div>
+            {hostPairingInfo && (
+              <div className={"host-pairing-details" + (hostPairingClosing ? " is-closing" : "")}>
+                <div className="host-qr-layout">
+                  <div className="host-qr-frame">
+                    <img
+                      className="host-pairing-qr"
+                      src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(hostPairingInfo.qrSvg)}
+                      alt="Secure Airling device pairing QR code"
+                    />
+                  </div>
+                  <div className="host-qr-copy">
+                    <span className="host-qr-kicker">SCAN TO CONNECT</span>
+                    <strong>Open Airling on your phone</strong>
+                    <small>Scan once to connect. Airling securely saves the pairing and reconnects automatically after app or PC restarts.</small>
+                    <div className="host-code-row">
+                      <div>
+                        <small>BACKUP PAIRING CODE · 3 MINUTES</small>
+                        <strong className="host-code">{hostPairingInfo.code}</strong>
+                      </div>
+                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy</button>
+                    </div>
+                    <div className="host-code-row">
+                      <div>
+                        <small>THIS PC · LOCAL IP ADDRESS</small>
+                        <strong className="host-code">{hostPairingInfo.hostAddress}</strong>
+                      </div>
+                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.hostAddress, "Host IP address")}>Copy IP</button>
+                    </div>
+                  </div>
+                </div>
+                <div className="host-verification-code">
+                  <small>MANUAL PAIRING · VERIFY THIS NUMBER ON BOTH DEVICES</small>
+                  <strong>{hostPairingInfo.verificationCode}</strong>
+                </div>
+              </div>
+            )}
+            </div>}
+          </div>
+        )}
+
+      <section className="recent-activity" aria-label="Recent activity">
+        <div className="recent-heading"><h2>Recent activity</h2><button type="button" className="recent-view-all" onClick={openTransferCenter}>View all</button></div>
+        {hostTransfers.length === 0 ? <p className="recent-empty">Files you receive on this PC will appear here.</p> : (
+          <ul className="recent-list">
+            {hostTransfers.slice(0, 3).map((transfer) => (
+              <li key={transfer.id}>
+                <span className={"recent-file-icon file-tone-" + fileTypeTone(transfer.fileName)}>{fileTypeIcon(transfer.fileName)}</span>
+                <span className="recent-file-copy"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></span>
+                <button type="button" className="recent-open" onClick={() => void viewHostTransfer(transfer)}>View</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {selectedServer && (
         <section className="pairing-panel">
@@ -1506,6 +1534,8 @@ export default function App() {
           )}
         </section>
       )}
+      )}
+      {activePage === "settings" && (
       <details className="diagnostics-panel">
         <summary>Connection diagnostics</summary>
         <div className="diagnostics-content">
@@ -1532,6 +1562,7 @@ export default function App() {
           </section>
         </div>
       </details>
+      )}
       {historyOpen && (
         <div
           className="history-overlay"
