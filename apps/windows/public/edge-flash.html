@@ -24,9 +24,12 @@ body.aura-active .aura-core{animation:core-pulse .9s ease-in-out infinite altern
 .file-fold{fill:#d8e8f2}
 .file-line{stroke:#83a1b6;stroke-width:3;stroke-linecap:round}
 .file-label{font:800 12px "Segoe UI",sans-serif;fill:#1d3552}
-.tray{opacity:0;filter:drop-shadow(0 0 14px rgba(85,230,223,.9))}
-.tray-ring{fill:rgba(12,25,44,.88);stroke:#55e6df;stroke-width:3}
-.tray-a{fill:#55e6df;font:900 26px "Segoe UI",sans-serif}
+.tray{opacity:0;filter:drop-shadow(0 10px 24px rgba(0,0,0,.3)) drop-shadow(0 0 16px rgba(85,230,223,.42))}
+.tray-panel{fill:rgba(12,20,32,.96);stroke:rgba(85,230,223,.9);stroke-width:2}
+.tray-icon-bg{fill:#55e6df}
+.tray-a{fill:#10202c;font:900 25px "Segoe UI",sans-serif}
+.tray-title{fill:#f5fbff;font:800 14px "Segoe UI",sans-serif;letter-spacing:1.1px}
+.tray-caption{fill:#9fb9c8;font:600 10px "Segoe UI",sans-serif;letter-spacing:.8px}
 body.active .edge-arc{animation:edge-in .55s ease-out both}
 body.active .magnetic-path{animation:path-on 1.9s ease-out both}
 body.active .tray{animation:tray-arrive .35s 1.72s ease-out both}
@@ -68,9 +71,12 @@ body.active .tray{animation:tray-arrive .35s 1.72s ease-out both}
     <path class="file-line" d="M -14 -8 H 13 M -14 2 H 13 M -14 12 H 7"/>
     <text class="file-label" x="0" y="27" text-anchor="middle">FILE</text>
   </g>
-  <g class="tray" transform="translate(965 618)">
-    <circle class="tray-ring" r="27"/>
-    <text class="tray-a" text-anchor="middle" dominant-baseline="central">A</text>
+  <g class="tray" transform="translate(850 620)">
+    <rect class="tray-panel" x="-132" y="-36" width="264" height="72" rx="22"/>
+    <circle class="tray-icon-bg" cx="-96" cy="0" r="22"/>
+    <text class="tray-a" x="-96" y="1" text-anchor="middle" dominant-baseline="central">A</text>
+    <text class="tray-title" x="-62" y="-4">AIRLING</text>
+    <text class="tray-caption" x="-62" y="16">FILE INCOMING</text>
   </g>
 </svg>
 <script src="/edge-flash.js"></script>
