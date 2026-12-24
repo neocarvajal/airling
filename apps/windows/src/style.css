@@ -6234,6 +6234,7 @@ body { overflow-x: hidden; }
   box-shadow: none !important;
 }
 .host-control-heading { display: none !important; }
+.host-control-card > .history-entry-row { display: none !important; }
 .history-entry-row { border: 0 !important; border-radius: 14px !important; background: var(--air-surface-2) !important; color: var(--air-text) !important; }
 .host-send-panel {
   margin: 0 !important;
