@@ -2000,6 +2000,60 @@ class MainActivity : AppCompatActivity() {
             )
             isFocusableInTouchMode = true
         }
+        val ambientBackdrop = object : View(this) {
+            private val gridPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(17, 95, 224, 222)
+                strokeWidth = dp(1).toFloat()
+            }
+            private val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            private val railPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = dp(2).toFloat()
+                strokeCap = android.graphics.Paint.Cap.ROUND
+            }
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val w = width.toFloat()
+                val h = height.toFloat()
+                val step = dp(28).toFloat()
+                var x = 0f
+                while (x <= w) {
+                    canvas.drawLine(x, 0f, x, h, gridPaint)
+                    x += step
+                }
+                var y = 0f
+                while (y <= h) {
+                    canvas.drawLine(0f, y, w, y, gridPaint)
+                    y += step
+                }
+                val accentColor = themeColor(R.color.accent)
+                glowPaint.shader = android.graphics.RadialGradient(
+                    w * .5f, h * .48f, w * .72f,
+                    intArrayOf(Color.argb(38, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+                        Color.argb(0, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))),
+                    null, android.graphics.Shader.TileMode.CLAMP
+                )
+                canvas.drawRect(0f, 0f, w, h, glowPaint)
+                glowPaint.shader = null
+                val railTop = h * .16f
+                val railBottom = h * .84f
+                listOf(dp(13).toFloat(), w - dp(13).toFloat()).forEach { railX ->
+                    railPaint.color = Color.argb(90, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                    canvas.drawLine(railX, railTop, railX, railBottom, railPaint)
+                    glowPaint.color = Color.argb(125, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                    canvas.drawCircle(railX, h * .5f, dp(3).toFloat(), glowPaint)
+                    canvas.drawCircle(railX, h * .5f, dp(10).toFloat(), glowPaint.apply { alpha = 35 })
+                }
+                glowPaint.alpha = 255
+                for (index in 0..5) {
+                    val dotY = h * (.24f + index * .105f)
+                    glowPaint.color = Color.argb(70, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                    canvas.drawCircle(dp(28).toFloat(), dotY, dp(1.5f).toFloat(), glowPaint)
+                    canvas.drawCircle(w - dp(28).toFloat(), dotY, dp(1.5f).toFloat(), glowPaint)
+                }
+            }
+        }.apply { isClickable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        root.addView(ambientBackdrop, FrameLayout.LayoutParams(-1, -1))
         val instruction = TextView(this).apply {
             text = "EDGE TRANSFER"
             textSize = 11f
@@ -2057,10 +2111,13 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(25), dp(22), dp(25), dp(22))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.argb(218, 255, 255, 255))
-                cornerRadius = dp(26).toFloat()
-                setStroke(dp(1), Color.argb(225, 255, 255, 255))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(themeColor(R.color.surface_alt), themeColor(R.color.surface))
+            ).apply {
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), Color.argb(135, Color.red(themeColor(R.color.accent)),
+                    Color.green(themeColor(R.color.accent)), Color.blue(themeColor(R.color.accent))))
             }
             elevation = dp(18).toFloat()
         }
