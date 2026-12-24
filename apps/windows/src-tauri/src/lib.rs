@@ -1004,12 +1004,20 @@ fn update_edge_aura(app: &AppHandle, y: f32, progress: f32) {
     let Some(window) = app.get_webview_window("edge-flash") else { return; };
     let y = y.clamp(0.0, 1.0);
     let progress = progress.clamp(0.0, 1.0);
+    let generation = EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let _ = window.show();
     let _ = window.eval(&format!("window.updateEdgeAura && window.updateEdgeAura({y:.4}, {progress:.4})"));
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(650)).await;
+        if EDGE_AURA_GENERATION.load(Ordering::Relaxed) == generation {
+            let _ = window.hide();
+        }
+    });
 }
 
 fn cancel_edge_aura(app: &AppHandle) {
     let Some(window) = app.get_webview_window("edge-flash") else { return; };
+    EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed);
     let _ = window.eval("window.cancelEdgeAura && window.cancelEdgeAura()");
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(220)).await;
@@ -1020,12 +1028,15 @@ fn cancel_edge_aura(app: &AppHandle) {
 fn trigger_edge_flash(app: &AppHandle, y: f32) {
     let Some(window) = app.get_webview_window("edge-flash") else { return; };
     let y = y.clamp(0.0, 1.0);
+    let generation = EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let _ = window.show();
     let _ = window.eval(&format!("window.dropEdgeAura && window.dropEdgeAura({y:.4})"));
     let _ = window.eval("window.restartEdgeFlash && window.restartEdgeFlash()");
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(2300)).await;
-        let _ = window.hide();
+        if EDGE_AURA_GENERATION.load(Ordering::Relaxed) == generation {
+            let _ = window.hide();
+        }
     });
 }
 
