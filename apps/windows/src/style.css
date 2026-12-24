@@ -2084,3 +2084,86 @@ button, input, textarea, select, summary {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Iteration 1 — arrange the Windows app as a desktop workspace. */
+@media (min-width: 1040px) {
+  .shell {
+    display: grid;
+    grid-template-columns: minmax(238px, 286px) minmax(0, 1fr);
+    grid-template-areas:
+      "topbar topbar"
+      "feedback feedback"
+      "settings workspace"
+      "devices workspace"
+      ". pairing"
+      "footer footer";
+    grid-template-rows: auto auto auto minmax(180px, auto) auto auto;
+    column-gap: 24px;
+    row-gap: 16px;
+    align-content: start;
+  }
+  .topbar { grid-area: topbar; }
+  .app-feedback-slot { grid-area: feedback; margin: 0; }
+  .quick-settings {
+    grid-area: settings;
+    align-self: start;
+    position: sticky;
+    top: 12px;
+    padding: 15px;
+    border: 1px solid var(--airling-border);
+    border-radius: 14px;
+    background: rgba(17, 26, 43, .88);
+  }
+  .host-control-card {
+    grid-area: workspace;
+    grid-row: 3 / span 2;
+    align-self: start;
+    min-width: 0;
+    margin: 0;
+  }
+  .devices {
+    grid-area: devices;
+    align-self: start;
+    min-width: 0;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--airling-border);
+  }
+  .devices-heading {
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .devices-heading .scan { margin-top: 0; }
+  .pairing-panel {
+    grid-area: pairing;
+    min-width: 0;
+    margin: 0;
+  }
+  .shell > footer { grid-area: footer; }
+  .host-switch-row {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .host-switch-copy strong { font-size: 12px; }
+  .host-switch-copy small { line-height: 1.5; }
+  .host-service-footer {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    line-height: 1.45;
+  }
+  .host-control-heading {
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .host-control-heading > div:first-child { min-width: 0; }
+  .host-qr-frame { width: 248px; height: 248px; }
+}
+@media (min-width: 1040px) and (max-width: 1180px) {
+  .shell { grid-template-columns: minmax(220px, 248px) minmax(0, 1fr); column-gap: 18px; }
+  .host-qr-layout { gap: 16px; }
+  .host-qr-frame { width: 208px; height: 208px; }
+}
+@media (max-width: 1039px) {
+  .shell { display: flex; flex-direction: column; }
+}
