@@ -192,6 +192,7 @@ export default function App() {
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
   const [hostPairingClosing, setHostPairingClosing] = useState(false);
   const [hostIncomingTransfer, setHostIncomingTransfer] = useState<TransferMetadata | null>(null);
+  const [edgeArrivalPulse, setEdgeArrivalPulse] = useState(false);
   const [closingIncomingTransferId, setClosingIncomingTransferId] = useState("");
   const [hostTransfers, setHostTransfers] = useState<TransferMetadata[]>([]);
   const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
@@ -361,6 +362,8 @@ export default function App() {
       // outgoing transfer, not a file received by this PC.
       if (hostOutgoingTransferRef.current) return;
       playFileReceivedSound();
+      setEdgeArrivalPulse(true);
+      window.setTimeout(() => setEdgeArrivalPulse(false), 1250);
       setHostIncomingTransfer(payload.transfer);
       setClosingIncomingTransferId("");
       void refreshHostTransfers();
@@ -1072,6 +1075,11 @@ export default function App() {
 
   return (
     <main className={"shell " + (fileDropActive ? "file-drop-active" : "")}>
+      {edgeArrivalPulse && (
+        <div className="edge-arrival-pulse" aria-hidden="true">
+          <span className="edge-arrival-arc" />
+        </div>
+      )}
       {fileDropActive && (
         <div className="file-drop-overlay" aria-live="polite" aria-label="File drop zone active">
           <div className="file-drop-card">
