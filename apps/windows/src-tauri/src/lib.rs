@@ -1006,7 +1006,9 @@ fn update_edge_aura(app: &AppHandle, y: f32, progress: f32, side: &str) {
     let progress = progress.clamp(0.0, 1.0);
     EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed);
     let _ = window.show();
-    let side = if side == "left" { "left" } else { "right" };
+    // Android reports the edge the file was dragged toward. The Windows
+    // overlay must appear on the opposite side of the receiving display.
+    let side = if side == "left" { "right" } else { "left" };
     let _ = window.eval(&format!("window.updateEdgeAura && window.updateEdgeAura({y:.4}, {progress:.4}, '{side}')"));
     // Keep the aura window alive for the entire drag. It is hidden only
     // after an explicit cancel or after the drop animation completes.
@@ -1029,7 +1031,9 @@ fn trigger_edge_flash(app: &AppHandle, y: f32, side: &str) {
     let y = y.clamp(0.0, 1.0);
     let generation = EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let _ = window.show();
-    let side = if side == "left" { "left" } else { "right" };
+    // Mirror the mobile drag direction so the file enters Windows from
+    // the edge opposite to the one used on the phone.
+    let side = if side == "left" { "right" } else { "left" };
     let _ = window.eval(&format!("window.dropEdgeAura && window.dropEdgeAura({y:.4}, '{side}')"));
     let _ = window.eval("window.restartEdgeFlash && window.restartEdgeFlash()");
     tauri::async_runtime::spawn(async move {
