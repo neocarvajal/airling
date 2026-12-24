@@ -2133,7 +2133,6 @@ class MainActivity : AppCompatActivity() {
                     view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(170).start()
                     halo.active = false
                     halo.invalidate()
-                    edgeSignalSent = false
                     true
                 }
                 else -> true
