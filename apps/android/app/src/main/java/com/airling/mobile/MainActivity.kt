@@ -167,6 +167,8 @@ class MainActivity : AppCompatActivity() {
     private val transferRefreshPending = AtomicBoolean(false)
     private val locallyUploadedTransferIds = mutableSetOf<String>()
     private var lastArrivedTransferId: String? = null
+    private var latestReceivedTransfer: AirlingTransfer? = null
+    private var latestPreviewGeneration = 0
     private var receivingEnabled = true
     private var activityResumed = false
 
@@ -265,6 +267,13 @@ class MainActivity : AppCompatActivity() {
         receiveAnimationIcon = findViewById(R.id.receiveAnimationIcon)
         receiveAnimationPreview = findViewById(R.id.receiveAnimationPreview)
         receiveAnimationLabel = findViewById(R.id.receiveAnimationLabel)
+        findViewById<Button>(R.id.receiveViewButton).setOnClickListener { latestReceivedTransfer?.let(::openReceivedTransfer) }
+        findViewById<Button>(R.id.receiveSaveButton).setOnClickListener {
+            latestReceivedTransfer?.let { transfer ->
+                pendingDownload = transfer
+                downloadPicker.launch(transfer.fileName)
+            }
+        }
         receiveSwitch = findViewById(R.id.receiveSwitch)
         receivingEnabled = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
             .getBoolean("receiving_enabled", true)
@@ -1217,7 +1226,8 @@ class MainActivity : AppCompatActivity() {
                         if (entry.optString("action") == "Sent to PC") entry.optString("transferId") else null
                     }.toSet()
                 }
-                val items = client.listTransfers().filter { it.id !in sentIds && it.id !in locallyUploadedTransferIds }
+                val pinnedId = latestReceivedTransfer?.id
+                val items = client.listTransfers().filter { it.id != pinnedId && it.id !in sentIds && it.id !in locallyUploadedTransferIds }
                 runOnUiThread {
                     transferList.removeAllViews()
                     transferStatus.text = if (items.isEmpty()) {
@@ -1269,7 +1279,8 @@ class MainActivity : AppCompatActivity() {
                         if (entry.optString("action") == "Sent to PC") entry.optString("transferId") else null
                     }.toSet()
                 }
-                val items = client.listTransfers().filter { it.id !in sentIds && it.id !in locallyUploadedTransferIds }
+                val pinnedId = latestReceivedTransfer?.id
+                val items = client.listTransfers().filter { it.id != pinnedId && it.id !in sentIds && it.id !in locallyUploadedTransferIds }
                 runOnUiThread {
                     if (!dialog.isShowing) return@runOnUiThread
                     list.removeAllViews()
@@ -1449,6 +1460,48 @@ class MainActivity : AppCompatActivity() {
             transferProgressDetails.visibility = View.GONE
             cancelTransferButton.visibility = View.GONE
             cancelTransferButton.isEnabled = true
+        }
+    }
+
+    private fun showLatestReceivedTransfer(transfer: AirlingTransfer) {
+        latestReceivedTransfer = transfer
+        latestPreviewGeneration += 1
+        val generation = latestPreviewGeneration
+        receiveAnimationPanel.visibility = View.VISIBLE
+        findViewById<Button>(R.id.receiveViewButton).visibility = View.VISIBLE
+        findViewById<Button>(R.id.receiveSaveButton).visibility = View.VISIBLE
+        showIncomingFileBounce(transfer.fileName, "New file · Preparing preview…")
+        receiveAnimationPanel.alpha = 0f
+        receiveAnimationPanel.translationY = 12f
+        receiveAnimationPanel.animate().alpha(1f).translationY(0f).setDuration(260).start()
+
+        val client = transferClient ?: return
+        networkExecutor.execute {
+            val previewFile = java.io.File(cacheDir, "airling-preview-\${transfer.id}.part")
+            try {
+                client.download(transfer, previewFile) { _, _ -> }
+                val bitmap = createReceivePreview(previewFile)
+                mainHandler.post {
+                    if (generation != latestPreviewGeneration || latestReceivedTransfer?.id != transfer.id) {
+                        previewFile.delete()
+                        return@post
+                    }
+                    if (bitmap != null) {
+                        receiveAnimationPreview.setImageBitmap(bitmap)
+                        receiveAnimationPreview.visibility = View.VISIBLE
+                        receiveAnimationIcon.visibility = View.GONE
+                    }
+                    receiveAnimationLabel.text = "\${transfer.fileName} · Ready to view or save"
+                }
+                previewFile.delete()
+            } catch (_: Exception) {
+                previewFile.delete()
+                mainHandler.post {
+                    if (generation == latestPreviewGeneration && latestReceivedTransfer?.id == transfer.id) {
+                        receiveAnimationLabel.text = "\${transfer.fileName} · Ready to view or save"
+                    }
+                }
+            }
         }
     }
 
@@ -2897,7 +2950,7 @@ class MainActivity : AppCompatActivity() {
                         playFileReceivedSound()
                         lastArrivedTransferId = transfer.id
                         recordActivity("Received from PC", transfer)
-                        showIncomingFileBounce(transfer.fileName, "Ready to open or save", immersive = true)
+                        showLatestReceivedTransfer(transfer)
                         transferStatus.text = "Received from your PC: ${transfer.fileName}"
                     }
                     refreshTransfers()
