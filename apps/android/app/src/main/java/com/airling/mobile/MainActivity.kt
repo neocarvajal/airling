@@ -1798,79 +1798,132 @@ class MainActivity : AppCompatActivity() {
         val fileName = selectedFileName(uri)
         val extension = fileName.substringAfterLast('.', "FILE").uppercase().take(5)
         val accent = when (extension.lowercase()) {
-            "pdf" -> Color.rgb(226, 58, 63)
-            "xls", "xlsx", "csv" -> Color.rgb(33, 145, 91)
-            "jpg", "jpeg", "png", "webp" -> Color.rgb(73, 157, 224)
-            else -> Color.rgb(85, 210, 190)
+            "pdf" -> Color.rgb(218, 61, 70)
+            "xls", "xlsx", "csv" -> Color.rgb(31, 139, 91)
+            "jpg", "jpeg", "png", "webp" -> Color.rgb(67, 139, 215)
+            else -> Color.rgb(29, 157, 151)
         }
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.argb(238, 7, 13, 20))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(246, 250, 253), Color.rgb(231, 241, 247), Color.rgb(240, 247, 249))
+            )
             isFocusableInTouchMode = true
         }
         val instruction = TextView(this).apply {
             text = "EDGE TRANSFER"
             textSize = 11f
-            letterSpacing = .18f
+            letterSpacing = .2f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(141, 229, 212))
+            setTextColor(Color.rgb(20, 126, 128))
         }
         val subtitle = TextView(this).apply {
-            text = "Drag the file to the left edge to send it to your PC"
+            text = "Drag the file to the glowing edge to send it to your PC"
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(190, 205, 214))
+            setTextColor(Color.rgb(75, 99, 119))
             setPadding(dp(28), dp(8), dp(28), dp(8))
         }
-        val halo = TextView(this).apply {
-            text = ")"
-            textSize = 112f
-            gravity = Gravity.CENTER
-            setTextColor(Color.argb(35, 111, 239, 218))
-            setShadowLayer(dp(28).toFloat(), dp(8).toFloat(), 0f, Color.rgb(91, 244, 218))
-            alpha = .65f
-        }
+        val halo = object : View(this) {
+            var active = false
+            private val glow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+            }
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val w = width.toFloat()
+                val h = height.toFloat()
+                val strength = if (active) 1f else .28f
+                val paths = listOf(
+                    Triple(w * .06f, w * .78f, 5.5f),
+                    Triple(w * .02f, w * .62f, 3.5f),
+                    Triple(w * .12f, w * .92f, 2f)
+                )
+                paths.forEachIndexed { index, (startX, controlX, stroke) ->
+                    val path = android.graphics.Path().apply {
+                        moveTo(startX, h * .08f)
+                        cubicTo(controlX, h * .25f, controlX, h * .75f, startX, h * .92f)
+                    }
+                    glow.color = Color.argb(
+                        ((if (index == 0) 105 else 70) * strength).toInt().coerceIn(0, 255),
+                        30, 177, 161
+                    )
+                    glow.strokeWidth = dp(stroke).toFloat()
+                    glow.setShadowLayer(dp(if (active) 24 else 12).toFloat(), 0f, 0f,
+                        Color.argb((if (active) 150 else 55), 42, 198, 178))
+                    canvas.drawPath(path, glow)
+                }
+            }
+        }.apply { setLayerType(View.LAYER_TYPE_SOFTWARE, null) }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(24), dp(22), dp(24), dp(22))
+            setPadding(dp(25), dp(22), dp(25), dp(22))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(23, 37, 48))
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.argb(150, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                setColor(Color.argb(218, 255, 255, 255))
+                cornerRadius = dp(26).toFloat()
+                setStroke(dp(1), Color.argb(225, 255, 255, 255))
             }
             elevation = dp(18).toFloat()
         }
-        val badge = TextView(this).apply {
-            text = extension
-            textSize = 23f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(accent)
-                cornerRadius = dp(14).toFloat()
+        val document = object : View(this) {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val w = width.toFloat()
+                val h = height.toFloat()
+                val page = android.graphics.RectF(w * .18f, h * .04f, w * .82f, h * .96f)
+                paint.style = android.graphics.Paint.Style.FILL
+                paint.color = Color.WHITE
+                paint.setShadowLayer(dp(10).toFloat(), 0f, dp(5).toFloat(), Color.argb(45, 31, 61, 84))
+                canvas.drawRoundRect(page, dp(11).toFloat(), dp(11).toFloat(), paint)
+                paint.clearShadowLayer()
+                paint.color = Color.argb(255, Color.red(accent), Color.green(accent), Color.blue(accent))
+                val fold = android.graphics.Path().apply {
+                    moveTo(page.right - dp(22), page.top)
+                    lineTo(page.right, page.top + dp(22))
+                    lineTo(page.right - dp(22), page.top + dp(22))
+                    close()
+                }
+                canvas.drawPath(fold, paint)
+                paint.color = Color.argb(24, Color.red(accent), Color.green(accent), Color.blue(accent))
+                canvas.drawRoundRect(page.left + dp(9), page.top + dp(37), page.right - dp(9), page.bottom - dp(12), dp(6).toFloat(), dp(6).toFloat(), paint)
+                paint.color = accent
+                paint.textAlign = android.graphics.Paint.Align.CENTER
+                paint.typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
+                paint.textSize = dp(13).toFloat()
+                canvas.drawText(extension, page.centerX(), page.top + dp(29), paint)
+                paint.color = Color.argb(90, 60, 84, 103)
+                paint.strokeWidth = dp(2).toFloat()
+                val lineLeft = page.left + dp(17)
+                val lineRight = page.right - dp(17)
+                canvas.drawLine(lineLeft, page.top + dp(53), lineRight, page.top + dp(53), paint)
+                canvas.drawLine(lineLeft, page.top + dp(63), lineRight - dp(10), page.top + dp(63), paint)
+                canvas.drawLine(lineLeft, page.top + dp(73), lineRight - dp(18), page.top + dp(73), paint)
             }
-            setPadding(dp(16), dp(13), dp(16), dp(13))
         }
         val name = TextView(this).apply {
             text = fileName
             textSize = 15f
             maxLines = 2
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setPadding(0, dp(14), 0, dp(5))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(39, 60, 78))
+            setPadding(0, dp(13), 0, dp(5))
         }
         val meta = TextView(this).apply {
-            text = "Hold and drag toward the glowing edge"
+            text = "Drag toward the left edge"
             textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(151, 171, 184))
+            setTextColor(Color.rgb(105, 126, 143))
         }
-        card.addView(badge)
-        card.addView(name, LinearLayout.LayoutParams(dp(240), -2))
+        card.addView(document, LinearLayout.LayoutParams(dp(112), dp(126)))
+        card.addView(name, LinearLayout.LayoutParams(dp(244), -2))
         card.addView(meta)
-        root.addView(halo, FrameLayout.LayoutParams(dp(180), dp(260), Gravity.LEFT or Gravity.CENTER_VERTICAL))
+        root.addView(halo, FrameLayout.LayoutParams(dp(112), dp(320), Gravity.LEFT or Gravity.CENTER_VERTICAL))
         root.addView(instruction, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(70)
         })
@@ -1891,46 +1944,57 @@ class MainActivity : AppCompatActivity() {
         var downRawX = 0f
         var startX = 0f
         var sending = false
+        var edgeSignalSent = false
         card.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
                     startX = view.x
-                    view.animate().scaleX(1.04f).scaleY(1.04f).setDuration(120).start()
+                    view.animate().scaleX(1.035f).scaleY(1.035f).setDuration(100).start()
                     true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     val delta = event.rawX - downRawX
                     view.x = (startX + delta).coerceIn(0f, (root.width - view.width).toFloat())
-                    val nearEdge = view.x < dp(110)
-                    halo.animate().alpha(if (nearEdge) 1f else .65f)
-                        .setDuration(100).start()
-                    if (nearEdge) {
-                        halo.setTextColor(Color.argb(105, 111, 239, 218))
-                        halo.setShadowLayer(dp(36).toFloat(), dp(9).toFloat(), 0f, Color.rgb(91, 244, 218))
-                    } else {
-                        halo.setTextColor(Color.argb(35, 111, 239, 218))
-                        halo.setShadowLayer(dp(28).toFloat(), dp(8).toFloat(), 0f, Color.rgb(91, 244, 218))
+                    val nearEdge = view.x < dp(118)
+                    if (halo.active != nearEdge) {
+                        halo.active = nearEdge
+                        halo.animate().alpha(if (nearEdge) 1f else .62f).setDuration(90).start()
+                        halo.invalidate()
                     }
+                    if (nearEdge && !edgeSignalSent) {
+                        edgeSignalSent = true
+                        val client = transferClient
+                        if (client != null) networkExecutor.execute {
+                            try { client.notifyEdgeTransferStarted(fileName) } catch (_: Exception) { }
+                        }
+                    }
+                    meta.text = if (nearEdge) "Release to send to your PC" else "Drag toward the left edge"
                     true
                 }
                 android.view.MotionEvent.ACTION_UP -> {
                     val crossed = view.x <= dp(42)
                     if (crossed && !sending) {
                         sending = true
-                        halo.animate().scaleX(1.34f).scaleY(1.2f).alpha(1f).setDuration(480).start()
-                        view.animate().alpha(0f).scaleX(.55f).scaleY(.55f).setDuration(260).withEndAction {
+                        halo.animate().alpha(1f).setDuration(100).start()
+                        view.animate().alpha(0f).scaleX(.72f).scaleY(.72f).setDuration(180).withEndAction {
                             dialog.dismiss()
                             uploadSelectedFile(uri, edgeTransfer = true)
                         }.start()
                     } else {
-                        view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(260)
-                            .setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
+                        view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(240)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(1.08f)).start()
+                        halo.active = false
+                        halo.invalidate()
+                        edgeSignalSent = false
                     }
                     true
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
-                    view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(180).start()
+                    view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(170).start()
+                    halo.active = false
+                    halo.invalidate()
+                    edgeSignalSent = false
                     true
                 }
                 else -> true
@@ -2389,9 +2453,6 @@ class MainActivity : AppCompatActivity() {
             try {
                 val preparationSample = TransferRateSample()
                 val transferSample = TransferRateSample()
-                if (edgeTransfer) {
-                    try { client.notifyEdgeTransferStarted(fileName) } catch (_: Exception) { /* Keep the file transfer available if the visual cue cannot be signalled. */ }
-                }
                 val uploaded = client.upload(
                     this,
                     uri,
