@@ -5249,3 +5249,24 @@ html[data-theme] .theme-select-wrap { display: inline-flex; align-items: center;
 @media (max-width: 560px) {
   html[data-theme] .theme-select { min-width: 104px; min-height: 44px; }
 }
+
+html[data-theme] .topbar-status,
+html[data-theme] .host-status-indicator {
+  color: var(--air-muted);
+  border-color: var(--air-line);
+  background: color-mix(in srgb,var(--air-surface) 84%,transparent);
+}
+html[data-theme] .host-service-footer { color: var(--air-muted); }
+html[data-theme] .compact-pairing-trigger,
+html[data-theme] .compact-pairing-chevron { color: var(--air-accent); }
+html[data-theme] .compact-pairing-trigger { border-color: var(--air-line); }
+html[data-theme] .host-gesture-row,
+html[data-theme] .host-dropzone {
+  color: var(--air-text);
+  border-color: var(--air-line);
+  background: color-mix(in srgb,var(--air-surface) 86%,transparent);
+}
+html[data-theme] .quick-settings .error,
+html[data-theme] .host-control-card .error { color: #B42318 !important; }
+html[data-theme="dark"] .quick-settings .error,
+html[data-theme="dark"] .host-control-card .error { color: #FFB4A8 !important; }
