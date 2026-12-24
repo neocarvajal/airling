@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke, isTauri } from "@tauri-apps/api/core";
