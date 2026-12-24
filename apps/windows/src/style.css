@@ -4585,8 +4585,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .host-gesture-meter span, .air-grab-meter span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#35c2b0,#168f99); transition:width .12s linear; }
 .host-camera-preview { position:relative; flex:0 0 64px; width:64px; height:64px; overflow:hidden; border:1px solid rgba(19,143,140,.18); border-radius:15px; background:rgba(19,143,140,.07); }
 .host-camera-preview video, .host-camera-preview canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-.host-file-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:15px; }
-.host-file-actions .host-send-now { min-width:120px; }
+.host-file-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:10px; margin-top:15px; }
+.host-file-actions .host-send-now,
+.host-file-actions .host-cancel-selection { width:100%; min-width:0; min-height:44px; margin:0; }
 .host-file-actions .host-cancel-selection { color:#5f7487; border-color:rgba(103,133,154,.22); background:rgba(255,255,255,.7); }
 .host-file-stage { position:relative; display:grid; min-height:165px; place-items:center; margin:14px 0; overflow:hidden; border:1px solid rgba(255,255,255,.9); border-radius:18px; background:radial-gradient(ellipse at 50% 48%,rgba(105,210,196,.17),transparent 60%),rgba(255,255,255,.45); }
 .host-floating-file { display:grid; place-items:center; animation:airling-file-float 3s ease-in-out infinite; }
