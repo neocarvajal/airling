@@ -2087,6 +2087,15 @@ class MainActivity : AppCompatActivity() {
         var downRawX = 0f
         var startX = 0f
         var sending = false
+        var lastAuraUpdateAt = 0L
+        var lastAuraProgress = 0f
+        var lastAuraY = 0.5f
+        fun queueAuraUpdate(phase: String, y: Float, progress: Float) {
+            val client = transferClient ?: return
+            networkExecutor.execute {
+                runCatching { client.notifyEdgeTransferUpdate(fileName, y, progress, phase) }
+            }
+        }
         card.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
