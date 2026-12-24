@@ -1355,7 +1355,7 @@ pub fn run() {
             // A tiny transparent edge overlay lives independently from the main
             // window so incoming files can animate at the laptop's right edge while
             // the dashboard is hidden in the system tray.
-            let monitor = app.primary_monitor()?.or_else(|| {
+            let monitor = app.primary_monitor().ok().flatten().or_else(|| {
                 app.get_webview_window("main").and_then(|window| window.current_monitor().ok().flatten())
             });
             let (edge_x, edge_y) = if let Some(monitor) = monitor {
@@ -1369,7 +1369,7 @@ pub fn run() {
             } else {
                 (0.0, 0.0)
             };
-            let _edge_overlay = WebviewWindowBuilder::new(
+            if let Err(error) = WebviewWindowBuilder::new(
                 app,
                 "edge-flash",
                 WebviewUrl::App("edge-flash.html".into()),
@@ -1384,7 +1384,10 @@ pub fn run() {
             .visible(false)
             .inner_size(160.0, 280.0)
             .position(edge_x, edge_y)
-            .build()?;
+            .build()
+            {
+                eprintln!("Could not create the Edge Transfer screen overlay: {error}");
+            }
 
             // Host preferences are persisted so sharing/discovery switches retain their
             // state across desktop restarts. A host startup failure does not block transfers
