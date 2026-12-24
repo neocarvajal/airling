@@ -30,8 +30,8 @@ body.active .tray{animation:tray-arrive .35s 1.72s ease-out both}
 @keyframes edge-in{0%{opacity:0;stroke-width:1}35%{opacity:1;stroke-width:8}100%{opacity:.55;stroke-width:3}}
 @keyframes path-on{0%{opacity:0;stroke-dashoffset:160}22%{opacity:1}85%{opacity:.65;stroke-dashoffset:0}100%{opacity:0}}
 @keyframes file-magnet{
-  0%{opacity:0;transform:translate(0,0) scale(.58) rotate(-12deg)}
-  12%{opacity:1;transform:translate(90px,0) scale(1) rotate(5deg)}
+  0%{opacity:0;transform:translate(0,var(--drop-offset, 0px)) scale(.58) rotate(-12deg)}
+  12%{opacity:1;transform:translate(90px,var(--drop-offset, 0px)) scale(1) rotate(5deg)}
   48%{opacity:1;transform:translate(38vw,-4vh) scale(.88) rotate(-5deg)}
   78%{opacity:1;transform:translate(72vw,24vh) scale(.62) rotate(12deg)}
   100%{opacity:0;transform:translate(calc(100vw - 110px),calc(100vh - 82px)) scale(.12) rotate(28deg)}
