@@ -141,6 +141,22 @@ function fileTypeIcon(fileName: string): string {
   return extension ? extension.slice(0, 4).toUpperCase() : "FILE";
 }
 
+function formatTransferEta(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds)) return "Calculating time…";
+  if (seconds >= 3600) {
+    return `${Math.floor(seconds / 3600)}h ${Math.ceil((seconds % 3600) / 60)}m left`;
+  }
+  if (seconds >= 60) {
+    return `${Math.floor(seconds / 60)}m ${Math.ceil(seconds % 60)}s left`;
+  }
+  return `${Math.ceil(seconds)}s left`;
+}
+
+function formatTransferRate(speedBytesPerSecond: number, etaSeconds: number | null): string {
+  if (speedBytesPerSecond <= 0) return "Calculating speed…";
+  return `${(speedBytesPerSecond / 1024 / 1024).toFixed(1)} MB/s · ${formatTransferEta(etaSeconds)}`;
+}
+
 function fileTypeTone(fileName: string): string {
   const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
   if (extension === "pdf") return "pdf";
@@ -1098,9 +1114,7 @@ export default function App() {
                     <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB / {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
                     <small>{transferProgress.transferredBytes >= transferProgress.totalBytes && transferProgress.totalBytes > 0
                       ? "Verifying integrity…"
-                      : transferProgress.speedBytesPerSecond > 0
-                        ? `${(transferProgress.speedBytesPerSecond / 1024 / 1024).toFixed(1)} MB/s · ${transferProgress.etaSeconds === null ? "Calculating time…" : transferProgress.etaSeconds >= 3600 ? `${Math.floor(transferProgress.etaSeconds / 3600)}h ${Math.ceil((transferProgress.etaSeconds % 3600) / 60)}m left` : transferProgress.etaSeconds >= 60 ? `${Math.floor(transferProgress.etaSeconds / 60)}m ${Math.ceil(transferProgress.etaSeconds % 60)}s left` : `${Math.ceil(transferProgress.etaSeconds)}s left`}`
-                        : "Calculating speed…"}</small>
+                      : formatTransferRate(transferProgress.speedBytesPerSecond, transferProgress.etaSeconds)}</small>
                   </div>
                   {transferProgress.transferredBytes < transferProgress.totalBytes && (
                     <button className="select-device transfer-cancel" type="button" onClick={cancelActiveTransfer}>Cancel transfer</button>
@@ -1253,9 +1267,7 @@ export default function App() {
        <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB of {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
        <small>{transferProgress.transferredBytes >= transferProgress.totalBytes && transferProgress.totalBytes > 0
          ? "Verifying integrity…"
-         : transferProgress.speedBytesPerSecond > 0
-           ? `${(transferProgress.speedBytesPerSecond / 1024 / 1024).toFixed(1)} MB/s · ${transferProgress.etaSeconds === null ? "Calculating time…" : `${Math.ceil(transferProgress.etaSeconds)}s left`}`
-           : "Calculating transfer speed…"}</small>
+         : formatTransferRate(transferProgress.speedBytesPerSecond, transferProgress.etaSeconds)}</small>
      </div>
      {transferProgress.transferredBytes < transferProgress.totalBytes && (
        <button className="select-device transfer-cancel" type="button" onClick={cancelActiveTransfer}>
