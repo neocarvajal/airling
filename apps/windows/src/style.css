@@ -6632,7 +6632,6 @@ html[data-theme] main.shell > .app-sidebar {
   margin: 0 !important;
 }
 html[data-theme] main.shell > :not(.app-sidebar):not(.file-drop-overlay) {
-  display: revert;
   position: relative;
   box-sizing: border-box;
   width: 100% !important;
