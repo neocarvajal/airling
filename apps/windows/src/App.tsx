@@ -257,6 +257,37 @@ export default function App() {
 
 
   useEffect(() => {
+    if (!gestureModalOpen) return;
+    const dialog = document.querySelector<HTMLElement>(".air-grab-modal");
+    const focusable = () => dialog?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    dialog?.querySelector<HTMLElement>(".air-grab-cancel")?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      if (!items?.length) {
+        event.preventDefault();
+        dialog?.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [gestureModalOpen]);
+
+  useEffect(() => {
     if (!historyOpen) return;
     const dialog = document.querySelector<HTMLElement>(".history-window");
     const focusable = () => dialog?.querySelectorAll<HTMLElement>(
@@ -1656,7 +1687,7 @@ export default function App() {
         </div>
       )}
       {pendingHostFile && gestureModalOpen && (
-        <div className={"air-grab-modal" + (gestureModalClosing ? " is-closing" : "")} role="dialog" aria-modal="true" aria-label="Air Grab file capture">
+        <div className={"air-grab-modal" + (gestureModalClosing ? " is-closing" : "")} role="dialog" aria-modal="true" aria-labelledby="air-grab-file-name" aria-describedby="air-grab-instruction">
           <div className={"air-grab-modal-card file-tone-" + fileTypeTone(pendingHostFile.fileName)}>
             <div className="air-grab-modal-heading">
               <span className="air-grab-kicker">AIRLING · AIR GRAB</span>
@@ -1666,8 +1697,8 @@ export default function App() {
               <span>{fileTypeIcon(pendingHostFile.fileName)}</span>
               <b>{pendingHostFile.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</b>
             </div>
-            <strong className="air-grab-file-name">{pendingHostFile.fileName}</strong>
-            <small className="air-grab-instruction">{gestureStatus}</small>
+            <strong id="air-grab-file-name" className="air-grab-file-name">{pendingHostFile.fileName}</strong>
+            <small id="air-grab-instruction" className="air-grab-instruction" aria-live="polite">{gestureStatus}</small>
             <div className="air-grab-meter"><span style={{ width: (gestureProgress * 100) + "%" }} /></div>
             <small className="air-grab-hint">Close your fist to capture, then move it away from the camera to pull the file out.</small>
             <button className="select-device air-grab-cancel" type="button" onClick={cancelHostFileSelection}>Cancel selection</button>
