@@ -2113,6 +2113,16 @@ class MainActivity : AppCompatActivity() {
                         halo.animate().alpha(if (nearEdge) 1f else .62f).setDuration(90).start()
                         halo.invalidate()
                     }
+                    val edgeDistance = dp(300).toFloat().coerceAtLeast(1f)
+                    val progress = ((view.x + view.width - (root.width - edgeDistance)) / edgeDistance).coerceIn(0f, 1f)
+                    val y = ((view.y + view.height / 2f) / root.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    lastAuraY = y
+                    lastAuraProgress = progress
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastAuraUpdateAt >= 33L) {
+                        lastAuraUpdateAt = now
+                        queueAuraUpdate(if (progress > 0.02f) "drag" else "cancel", y, progress)
+                    }
                     meta.text = if (nearEdge) "Release to send to your PC" else "Drag toward the right edge"
                     true
                 }
