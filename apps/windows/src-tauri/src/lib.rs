@@ -1000,13 +1000,14 @@ struct HostWebSocketTaskState {
     connection_id: Mutex<Option<String>>,
 }
 
-fn update_edge_aura(app: &AppHandle, y: f32, progress: f32) {
+fn update_edge_aura(app: &AppHandle, y: f32, progress: f32, side: &str) {
     let Some(window) = app.get_webview_window("edge-flash") else { return; };
     let y = y.clamp(0.0, 1.0);
     let progress = progress.clamp(0.0, 1.0);
     let generation = EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let _ = window.show();
-    let _ = window.eval(&format!("window.updateEdgeAura && window.updateEdgeAura({y:.4}, {progress:.4})"));
+    let side = if side == "left" { "left" } else { "right" };
+    let _ = window.eval(&format!("window.updateEdgeAura && window.updateEdgeAura({y:.4}, {progress:.4}, '{side}')"));
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(650)).await;
         if EDGE_AURA_GENERATION.load(Ordering::Relaxed) == generation {
@@ -1027,12 +1028,13 @@ fn cancel_edge_aura(app: &AppHandle) {
     });
 }
 
-fn trigger_edge_flash(app: &AppHandle, y: f32) {
+fn trigger_edge_flash(app: &AppHandle, y: f32, side: &str) {
     let Some(window) = app.get_webview_window("edge-flash") else { return; };
     let y = y.clamp(0.0, 1.0);
     let generation = EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let _ = window.show();
-    let _ = window.eval(&format!("window.dropEdgeAura && window.dropEdgeAura({y:.4})"));
+    let side = if side == "left" { "left" } else { "right" };
+    let _ = window.eval(&format!("window.dropEdgeAura && window.dropEdgeAura({y:.4}, '{side}')"));
     let _ = window.eval("window.restartEdgeFlash && window.restartEdgeFlash()");
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(2300)).await;
@@ -1075,13 +1077,14 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
                                     )
                                 {
                                     match payload.get("type").and_then(Value::as_str) {
-                                        Some("edge.transfer.started") => trigger_edge_flash(&app, 0.5),
+                                        Some("edge.transfer.started") => trigger_edge_flash(&app, 0.5, "right"),
                                         Some("edge.transfer.update") => {
                                             let y = payload.get("y").and_then(Value::as_f64).unwrap_or(0.5) as f32;
                                             let progress = payload.get("progress").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                                            let side = payload.get("side").and_then(Value::as_str).unwrap_or("right");
                                             match payload.get("phase").and_then(Value::as_str) {
-                                                Some("drag") => update_edge_aura(&app, y, progress),
-                                                Some("drop") => trigger_edge_flash(&app, y),
+                                                Some("drag") => update_edge_aura(&app, y, progress, side),
+                                                Some("drop") => trigger_edge_flash(&app, y, side),
                                                 Some("cancel") => cancel_edge_aura(&app),
                                                 _ => {}
                                             }
