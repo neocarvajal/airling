@@ -1823,7 +1823,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(28), dp(8), dp(28), dp(8))
         }
         val halo = TextView(this).apply {
-            text = "◖"
+            text = ")"
             textSize = 112f
             gravity = Gravity.CENTER
             setTextColor(Color.argb(35, 111, 239, 218))
@@ -1918,6 +1918,7 @@ class MainActivity : AppCompatActivity() {
                     val crossed = view.x <= dp(42)
                     if (crossed && !sending) {
                         sending = true
+                        halo.animate().scaleX(1.28f).scaleY(1.16f).alpha(1f).setDuration(220).start()
                         view.animate().alpha(0f).scaleX(.55f).scaleY(.55f).setDuration(180).withEndAction {
                             dialog.dismiss()
                             uploadSelectedFile(uri, edgeTransfer = true)
