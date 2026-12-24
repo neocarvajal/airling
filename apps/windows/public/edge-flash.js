@@ -1,6 +1,10 @@
 const outer = document.getElementById("aura-ring-outer");
 const inner = document.getElementById("aura-ring-inner");
 const core = document.getElementById("aura-core");
+const motionPath = document.getElementById("file-motion-path");
+const fileMotion = document.getElementById("file-motion");
+const fileOpacity = document.getElementById("file-opacity");
+const fileScale = document.getElementById("file-scale");
 
 function normalizedSide(value) {
   return value === "left" ? "left" : "right";
@@ -34,10 +38,9 @@ window.dropEdgeAura = (y, side = "right") => {
   const normalized = Math.max(0, Math.min(1, Number(y)));
   const edge = normalizedSide(side);
   const offset = Math.max(-18, Math.min(18, (normalized - 0.5) * 36));
+  motionPath.setAttribute("href", edge === "left" ? "#route-from-left" : "#route-from-right");
+  motionPath.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", edge === "left" ? "#route-from-left" : "#route-from-right");
   document.documentElement.style.setProperty("--drop-offset", `${offset}vh`);
-  document.documentElement.style.setProperty("--center-offset", `${-offset * 0.55}vh`);
-  document.documentElement.style.setProperty("--start-x", edge === "left" ? "0px" : "calc(100vw - 70px)");
-  document.documentElement.style.setProperty("--start-step", edge === "left" ? "10vw" : "-10vw");
   document.body.classList.remove("from-left", "from-right");
   document.body.classList.add(edge === "left" ? "from-left" : "from-right");
   window.updateEdgeAura(normalized, 1, edge);
@@ -47,4 +50,9 @@ window.restartEdgeFlash = () => {
   document.body.classList.remove("active");
   void document.body.offsetWidth;
   document.body.classList.add("active");
+  for (const animation of [fileMotion, fileOpacity, fileScale]) {
+    if (!animation) continue;
+    try { animation.endElement(); } catch (_) { /* No previous run to end. */ }
+    animation.beginElement();
+  }
 };
