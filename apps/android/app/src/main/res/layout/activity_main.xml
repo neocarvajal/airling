@@ -56,7 +56,7 @@
                 android:backgroundTint="@color/accent"
                 android:contentDescription="Appearance theme"
                 android:entries="@array/theme_modes"
-                android:popupBackground="@color/surface"
+                android:popupBackground="@drawable/panel_surface"
                 android:spinnerMode="dropdown" />
         </LinearLayout>
 
