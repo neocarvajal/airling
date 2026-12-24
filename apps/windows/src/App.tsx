@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -185,7 +185,7 @@ export default function InteractivePairingQr({
   const [pointer, setPointer] = useState({ x: 50, y: 50, tiltX: 0, tiltY: 0, active: false });
   const [pressed, setPressed] = useState(false);
 
-  function moveGlass(event: React.PointerEvent<HTMLDivElement>) {
+  function moveGlass(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.pointerType === "touch") return;
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - bounds.left) / bounds.width;
