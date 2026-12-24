@@ -154,11 +154,9 @@
                     android:layout_height="wrap_content" android:checked="true"
                     android:contentDescription="Available to receive files" />
             </LinearLayout>
-            <ScrollView android:layout_width="match_parent" android:layout_height="320dp"
-                android:fillViewport="true">
-                <LinearLayout android:id="@+id/transferList" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:orientation="vertical" />
-            </ScrollView>
+            <LinearLayout android:id="@+id/transferList" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical"
+                android:importantForAccessibility="yes" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="To send a file to Windows, attach it here. Air Grab will open the camera and guide you through the hand gesture."
