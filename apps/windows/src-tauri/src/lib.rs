@@ -4,7 +4,10 @@ use mdns_sd::{ServiceDaemon, ServiceEvent};
 use native_tls::{Certificate as TlsCertificate, TlsConnector as NativeTlsConnector};
 use reqwest::Client;
 use serde_json::Value;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+
+static EDGE_AURA_GENERATION: AtomicU64 = AtomicU64::new(0);
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tokio_tungstenite::{connect_async_tls_with_config, tungstenite::{client::IntoClientRequest, http::header::{HeaderValue, SEC_WEBSOCKET_PROTOCOL}, Message}, Connector};
 use serde::{Deserialize, Serialize};
