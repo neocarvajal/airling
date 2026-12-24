@@ -85,6 +85,19 @@
                 android:lineSpacingExtra="3dp" />
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="14dp"
+            android:padding="12dp"
+            android:background="@drawable/panel_surface"
+            android:accessibilityLiveRegion="polite"
+            android:text="Ready to scan the Airling QR code or enter a pairing code."
+            android:textColor="#A0AEC8"
+            android:textSize="12sp" />
+
         <FrameLayout
             android:id="@+id/scannerContainer"
             android:layout_width="match_parent"
@@ -293,17 +306,7 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/statusText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="13dp"
-                android:layout_marginBottom="14dp"
-                android:padding="12dp"
-                android:background="@drawable/panel_surface"
-                android:text="Securely paired with Airling"
-                android:textColor="#8DE5D4"
-                android:textSize="12sp" />
+
 
             <LinearLayout
                 android:layout_width="match_parent"
