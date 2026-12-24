@@ -9,8 +9,8 @@ android {
         applicationId = "com.airling.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1007
-        versionName = "0.1.7"
+        versionCode = 1008
+        versionName = "0.1.8"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

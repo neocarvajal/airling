@@ -1,7 +1,7 @@
 {
   "name": "airling",
   "private": true,
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Gesture-powered local file transfer between Windows and Android.",
   "scripts": {
     "typecheck": "pnpm -r --if-present typecheck",
