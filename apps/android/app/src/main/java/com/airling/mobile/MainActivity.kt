@@ -1070,6 +1070,9 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ))
         }
+        container.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
+        )
         val dialog = AlertDialog.Builder(this)
             .setTitle("Shared files")
             .setView(container)
@@ -1117,7 +1120,7 @@ class MainActivity : AppCompatActivity() {
                         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                         scroll.addView(list)
                         container.addView(scroll, LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
                         ))
                         val arrivedId = lastArrivedTransferId
                         items.forEach { transfer ->
