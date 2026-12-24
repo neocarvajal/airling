@@ -7209,3 +7209,54 @@ html[data-theme] .activity-search > span {
 html[data-theme] .files-page {
   gap: 16px !important;
 }
+
+
+/* Live receive state shown while the host is still writing and verifying a file. */
+.host-arrival-banner.is-uploading {
+  border-color: color-mix(in srgb, var(--file-accent, var(--air-accent-strong)) 58%, transparent);
+  background:
+    radial-gradient(ellipse at 9% 50%, var(--file-accent-soft, rgba(85,230,223,.12)), transparent 44%),
+    var(--air-surface-raised, #17243a);
+  animation: airling-receive-pulse 2.2s ease-in-out infinite;
+}
+.host-arrival-banner.is-uploading .host-arrival-file {
+  animation: airling-receive-file 1.8s ease-in-out infinite;
+}
+.host-arrival-banner.is-uploading .host-arrival-details > strong {
+  color: var(--air-text, #eaf0fc);
+}
+.host-receive-progress {
+  width: 100%;
+  height: 6px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--file-accent, #55e6df) 16%, transparent);
+}
+.host-receive-progress > span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--file-accent, var(--air-accent-strong, #55e6df));
+  box-shadow: 0 0 12px var(--file-accent-glow, rgba(85,230,223,.35));
+  transition: width 140ms linear;
+}
+.host-arrival-banner .host-receive-percent {
+  display: block;
+  margin-top: 2px;
+  color: var(--air-muted, #a0aec8);
+  font-size: 10px;
+}
+@keyframes airling-receive-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--file-accent, #55e6df) 0%, transparent); }
+  50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--file-accent, #55e6df) 10%, transparent); }
+}
+@keyframes airling-receive-file {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-arrival-banner.is-uploading,
+  .host-arrival-banner.is-uploading .host-arrival-file { animation: none; }
+}
