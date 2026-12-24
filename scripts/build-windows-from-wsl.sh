@@ -30,7 +30,8 @@ PREVIOUS_VERSION="$(node -p "require('$REPO_ROOT/package.json').version")"
 BUILD_SUCCEEDED=0
 VERSION_BUMPED=0
 PATCH_FILE="$(mktemp)"
-cleanup_build_patch() { rm -f "$PATCH_FILE"; }
+BUILD_PATCH_FILE="$(mktemp)"
+cleanup_build_patch() { rm -f "$PATCH_FILE" "$BUILD_PATCH_FILE"; }
 restore_version_on_failure() {
   local status=$?
   cleanup_build_patch
@@ -75,8 +76,25 @@ if [[ -e "$BUILD_DIR" ]]; then
   # NTFS mounted through WSL may report every file as executable when the
   # shared repository config has core.filemode=true. Ignore mode-only noise
   # for this dedicated Windows worktree without changing the source repo config.
-  if [[ -n "$(git -c core.filemode=false -C "$BUILD_DIR" status --porcelain --untracked-files=no)" ]]; then
-    echo "ERROR: The dedicated Windows build worktree contains tracked content changes beyond its generated version fields."
+  BUILD_HEAD="$(git -C "$BUILD_DIR" rev-parse HEAD)"
+  if [[ "$BUILD_HEAD" == "$SOURCE_COMMIT" ]]; then
+    # A previous interrupted build can leave the exact same tracked patch in
+    # both worktrees. Compare the complete binary patches before synchronizing.
+    # Only when they match byte-for-byte is it safe to reset tracked files here;
+    # untracked Cargo/Tauri build outputs are deliberately left untouched.
+    git -c core.filemode=false -C "$BUILD_DIR" diff --binary HEAD > "$BUILD_PATCH_FILE"
+    if cmp -s "$PATCH_FILE" "$BUILD_PATCH_FILE"; then
+      if [[ -s "$BUILD_PATCH_FILE" ]]; then
+        echo "Dedicated worktree contains the exact source patch; preserving it during synchronization."
+        git -c core.filemode=false -C "$BUILD_DIR" reset --hard "$SOURCE_COMMIT"
+      fi
+    elif [[ -n "$(git -c core.filemode=false -C "$BUILD_DIR" status --porcelain --untracked-files=no)" ]]; then
+      echo "ERROR: The dedicated Windows build worktree contains tracked changes that differ from the source repository."
+      echo "Review them manually; nothing was reset or cleaned."
+      exit 1
+    fi
+  elif [[ -n "$(git -c core.filemode=false -C "$BUILD_DIR" status --porcelain --untracked-files=no)" ]]; then
+    echo "ERROR: The dedicated Windows build worktree has tracked changes and is not at the source commit."
     echo "Review them manually; nothing was reset or cleaned."
     exit 1
   fi
