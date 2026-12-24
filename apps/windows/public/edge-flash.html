@@ -11,15 +11,15 @@ body{pointer-events:none}
 #edge-shader{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;mix-blend-mode:screen;transition:opacity .28s ease;mask-image:radial-gradient(circle 280px at 100% 50%,rgba(0,0,0,.95) 0%,rgba(0,0,0,.42) 48%,transparent 100%);-webkit-mask-image:radial-gradient(circle 280px at 100% 50%,rgba(0,0,0,.95) 0%,rgba(0,0,0,.42) 48%,transparent 100%)}
 body.aura-active #edge-shader{opacity:.68}
 body.active #edge-shader{opacity:.88;animation:shader-burst 1.9s ease-out both}
-.lightning-arc{fill:none;stroke:#9efeff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:0;filter:drop-shadow(0 0 10px rgba(85,230,223,.95)) drop-shadow(0 0 22px rgba(130,145,255,.75))}
-body.active .lightning-arc{animation:lightning-flash .55s ease-out both}
+.lightning-arc{display:none!important}
 .from-left #lightning-right,.from-right #lightning-left{display:none}
 svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .path{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0}
-.magnetic-path{stroke:rgba(86,231,218,.48);stroke-width:3;stroke-dasharray:3 13;filter:drop-shadow(0 0 7px rgba(78,232,213,.55))}
-.edge-arc{stroke:rgba(91,241,221,.7);stroke-width:3;filter:drop-shadow(0 0 10px rgba(85,230,223,.7))}
+.magnetic-path{stroke:none;opacity:0!important}
+.edge-arc{display:none!important}
 .from-left #edge-arc-right,.from-left #route-from-right,
 .from-right #edge-arc-left,.from-right #route-from-left{display:none}
+.lightning-arc{display:none!important}
 .edge-glass{opacity:0;transform-box:fill-box;transform-origin:center;filter:url(#edge-glass-blur);transition:opacity .16s ease,filter .2s ease}
 .edge-glass-body{fill:url(#edge-glass-fill);stroke:url(#edge-glass-stroke);stroke-width:1.5}
 .edge-glass-highlight{fill:none;stroke:rgba(255,255,255,.82);stroke-width:2;stroke-linecap:round;filter:drop-shadow(0 0 8px rgba(175,244,255,.9))}
@@ -29,20 +29,15 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 body.aura-active .edge-glass{filter:url(#edge-glass-blur) drop-shadow(0 0 18px rgba(83,220,238,.34))}
 body.active .edge-glass{animation:edge-glass-arrive .52s cubic-bezier(.2,.8,.2,1) both}
 @keyframes edge-glass-arrive{0%{opacity:0;filter:blur(9px)}100%{opacity:1;filter:blur(0)}}
-.aura-ring{fill:none;stroke:url(#aura-rainbow);stroke-width:1.6;opacity:0;filter:drop-shadow(0 0 6px rgba(85,230,223,.52));transition:opacity .2s ease,stroke-width .2s ease}
-.aura-core{fill:#fff;opacity:0;filter:drop-shadow(0 0 12px #fff);transition:opacity .16s ease}
-body.aura-active #aura-ring-outer{animation:aura-ripple 1.65s ease-out infinite}\nbody.aura-active #aura-ring-inner{animation:aura-orbit 1.25s ease-in-out infinite}
-body.aura-active .aura-core{animation:core-glow .8s ease-in-out infinite alternate}
+.aura-ring{display:none!important}
+.aura-core{display:none!important}
 .file{opacity:0}
 .file-shadow{fill:rgba(0,0,0,.2);filter:blur(9px)}
 .file-paper{fill:#f7fbff;stroke:rgba(255,255,255,.95);stroke-width:1.5}
 .file-fold{fill:#d8e8f2}
 .file-line{stroke:#83a1b6;stroke-width:2.5;stroke-linecap:round}
 .file-label{font:800 10px "Segoe UI",sans-serif;fill:#1d3552}
-.arrival-flash{opacity:0;transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 0 10px rgba(85,230,223,.9))}
-.arrival-flash-ring{fill:none;stroke:#8ffff0;stroke-width:3;stroke-linecap:round}
-.arrival-flash-core{fill:#fff;filter:drop-shadow(0 0 9px #55e6df)}
-.arrival-flash-rays{stroke:#b9fff5;stroke-width:3;stroke-linecap:round}
+.arrival-flash{display:none!important}
 .notice{opacity:0;filter:drop-shadow(0 7px 16px rgba(0,0,0,.22))}
 .notice-panel{fill:rgba(12,20,32,.96);stroke:rgba(130,167,187,.4);stroke-width:1.2}
 .notice-accent{fill:#55e6df}

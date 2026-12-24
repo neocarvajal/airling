@@ -7,6 +7,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button } from "@radix-ui/themes";
 import airlingLogo from "../../../docs/airling-logo.png";
 import { FolderReceive } from "./components/ui/folder-receive";
+import { CrystalSelect } from "./components/ui/crystal-select";
 
 interface DiscoveredServer {
   serviceName: string;
@@ -1476,13 +1477,16 @@ export default function App() {
               <strong>Appearance</strong>
               <small>Choose how Airling looks on this PC.</small>
             </div>
-            <label className="theme-select-wrap">
-              <select aria-label="Appearance theme" className="theme-select" value={themeMode} onChange={(event) => setThemeMode(event.target.value as "system" | "light" | "dark")}>
-                <option value="system">System</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-              </select>
-            </label>
+            <CrystalSelect
+              ariaLabel="Appearance theme"
+              value={themeMode}
+              onChange={(next) => setThemeMode(next)}
+              options={[
+                { value: "system", label: "System", description: "Match Windows", icon: "◐" },
+                { value: "light", label: "Light", description: "Crystal ice", icon: "☀" },
+                { value: "dark", label: "Dark", description: "Obsidian glow", icon: "☾" },
+              ]}
+            />
           </div>
         </div>
         <div className="host-service-footer">

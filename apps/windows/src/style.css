@@ -7751,3 +7751,379 @@ html[data-theme] .files-page {
 @media (prefers-reduced-motion: reduce) {
   .host-qr-refraction { animation-duration: 1ms; }
 }
+
+/* ============================================================================
+   Airling Crystal Design System — Windows & Android unified Light/Dark palette
+   Inspired by React Bits (spotlight/glow), Animate UI (spring tabs),
+   Rare UI (layered depth/folder), and BadtzUI (energy accents).
+   ============================================================================ */
+:root,
+html[data-theme="light"] {
+  --air-bg: #EAF0F9;
+  --air-surface: rgba(247, 250, 255, 0.88);
+  --air-surface-2: #EEF3FC;
+  --air-control: #E1E8F5;
+  --air-text: #111827;
+  --air-muted: #4F5D75;
+  --air-accent: #0891B2;
+  --air-accent-dark: #0E7490;
+  --air-accent-glow: #55E6DF;
+  --air-accent-alt: #5B5CE6;
+  --air-on-accent: #FFFFFF;
+  --air-line: rgba(8, 145, 178, 0.16);
+  --air-line-strong: rgba(8, 145, 178, 0.36);
+  --air-glass-highlight: rgba(255, 255, 255, 0.90);
+  --air-card-shadow:
+    0 20px 48px rgba(18, 42, 78, 0.09),
+    0 2px 8px rgba(8, 145, 178, 0.05),
+    inset 0 1px 0 var(--air-glass-highlight);
+}
+
+html[data-theme="dark"] {
+  --air-bg: #0A0E17;
+  --air-surface: rgba(19, 26, 41, 0.82);
+  --air-surface-2: #182135;
+  --air-control: #1E2940;
+  --air-text: #F0F5FF;
+  --air-muted: #9FB0C9;
+  --air-accent: #55E6DF;
+  --air-accent-dark: #2CC4C0;
+  --air-accent-glow: #9EFEFF;
+  --air-accent-alt: #9AA5FF;
+  --air-on-accent: #062028;
+  --air-line: rgba(85, 230, 223, 0.18);
+  --air-line-strong: rgba(85, 230, 223, 0.38);
+  --air-glass-highlight: rgba(160, 240, 255, 0.16);
+  --air-card-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.38),
+    0 0 28px rgba(85, 230, 223, 0.06),
+    inset 0 1px 0 var(--air-glass-highlight);
+}
+
+/* Surface glass cards (unified 24px radius + top specular highlight) */
+html[data-theme] .host-control-card,
+html[data-theme] .host-send-panel,
+html[data-theme] .quick-settings,
+html[data-theme] .devices,
+html[data-theme] .pairing-panel,
+html[data-theme] .diagnostics-panel {
+  border: 1px solid var(--air-line) !important;
+  border-radius: 24px !important;
+  background:
+    linear-gradient(155deg, color-mix(in srgb, var(--air-surface) 96%, var(--air-accent) 4%), var(--air-surface)) !important;
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: var(--air-card-shadow) !important;
+  transition: border-color 220ms ease, box-shadow 260ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme] .host-control-card:hover,
+html[data-theme] .host-send-panel:hover {
+  border-color: var(--air-line-strong) !important;
+}
+
+/* Spotlight dropzone (React Bits inspired) */
+html[data-theme] .host-dropzone {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px dashed var(--air-line-strong) !important;
+  border-radius: 20px !important;
+  background:
+    radial-gradient(circle at 20% 0%, color-mix(in srgb, var(--air-accent) 12%, transparent), transparent 58%),
+    radial-gradient(circle at 85% 100%, color-mix(in srgb, var(--air-accent-alt) 10%, transparent), transparent 58%),
+    var(--air-surface-2) !important;
+  color: var(--air-text) !important;
+  box-shadow: inset 0 1px 0 var(--air-glass-highlight);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 240ms ease;
+}
+
+html[data-theme] .host-dropzone:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--air-accent) !important;
+  box-shadow:
+    0 14px 34px color-mix(in srgb, var(--air-accent) 18%, transparent),
+    inset 0 1px 0 var(--air-glass-highlight);
+}
+
+html[data-theme] .host-dropzone-icon {
+  background: color-mix(in srgb, var(--air-accent) 16%, transparent) !important;
+  color: var(--air-accent) !important;
+  border: 1px solid var(--air-line-strong) !important;
+  border-radius: 14px !important;
+}
+
+html[data-theme] .host-dropzone-action {
+  background: var(--air-accent) !important;
+  color: var(--air-on-accent) !important;
+  border-radius: 999px !important;
+  padding: 8px 14px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--air-accent) 28%, transparent);
+}
+
+/* Primary & secondary buttons with guaranteed contrast in both themes */
+html[data-theme] .download-transfer.primary,
+html[data-theme] .host-control-card button.primary {
+  background: linear-gradient(135deg, var(--air-accent), var(--air-accent-dark)) !important;
+  color: var(--air-on-accent) !important;
+  border: 1px solid transparent !important;
+  border-radius: 12px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--air-accent) 26%, transparent);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease, box-shadow 220ms ease;
+}
+
+html[data-theme] .download-transfer.primary:hover:not(:disabled),
+html[data-theme] .host-control-card button.primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--air-accent) 34%, transparent);
+}
+
+html[data-theme] .download-transfer:not(.primary) {
+  background: var(--air-control) !important;
+  color: var(--air-text) !important;
+  border: 1px solid var(--air-line) !important;
+  border-radius: 12px !important;
+  font-weight: 600 !important;
+  transition: background 180ms ease, border-color 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme] .download-transfer:not(.primary):hover:not(:disabled) {
+  border-color: var(--air-line-strong) !important;
+  transform: translateY(-1px);
+}
+
+/* Arrival & receiving crystal banners */
+html[data-theme] .host-arrival-banner,
+html[data-theme] .host-receive-banner {
+  border: 1px solid var(--air-line-strong) !important;
+  border-radius: 22px !important;
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--air-accent) 12%, var(--air-surface)), var(--air-surface)) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--air-card-shadow) !important;
+  color: var(--air-text) !important;
+}
+
+html[data-theme] .host-arrival-details strong,
+html[data-theme] .host-receive-copy strong {
+  color: var(--air-text) !important;
+}
+
+html[data-theme] .host-arrival-details small,
+html[data-theme] .host-receive-copy small {
+  color: var(--air-muted) !important;
+}
+
+/* Activity search & history cards */
+html[data-theme] .activity-search {
+  border: 1px solid var(--air-line) !important;
+  border-radius: 14px !important;
+  background: var(--air-surface-2) !important;
+  color: var(--air-text) !important;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+html[data-theme] .activity-search:focus-within {
+  border-color: var(--air-accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--air-accent) 18%, transparent);
+}
+
+html[data-theme] .activity-item {
+  border: 1px solid var(--air-line) !important;
+  border-radius: 16px !important;
+  background: var(--air-surface) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: border-color 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+}
+
+html[data-theme] .activity-item:hover {
+  border-color: var(--air-line-strong) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--air-accent) 10%, transparent);
+}
+
+/* Ensure eyebrow kickers match unified crystal accent */
+html[data-theme] .eyebrow,
+html[data-theme] .host-qr-kicker {
+  color: var(--air-accent) !important;
+}
+
+/* High-contrast crystal QR button label */
+html[data-theme] .host-qr-crystal-trigger {
+  background: var(--air-control) !important;
+  color: var(--air-text) !important;
+  border: 1px solid var(--air-line-strong) !important;
+  border-radius: 999px !important;
+}
+
+/* CrystalSelect — animated glass dropdown (Animate UI / Rare UI inspired) */
+.crystal-select {
+  position: relative;
+  display: inline-flex;
+  z-index: 20;
+}
+
+.crystal-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 132px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1px solid var(--air-line-strong);
+  background: var(--air-control);
+  color: var(--air-text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--air-glass-highlight);
+  transition: border-color 180ms ease, box-shadow 220ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.crystal-select-trigger:hover:not(:disabled) {
+  border-color: var(--air-accent);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--air-accent) 16%, transparent), inset 0 1px 0 var(--air-glass-highlight);
+}
+
+.crystal-select.is-open .crystal-select-trigger {
+  border-color: var(--air-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--air-accent) 18%, transparent);
+}
+
+.crystal-select-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crystal-select-icon {
+  display: inline-grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--air-accent);
+}
+
+.crystal-select-chevron {
+  color: var(--air-muted);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
+}
+
+.crystal-select.is-open .crystal-select-chevron {
+  transform: rotate(180deg);
+  color: var(--air-accent);
+}
+
+.crystal-select-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 196px;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--air-line-strong);
+  background: color-mix(in srgb, var(--air-surface) 94%, transparent);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24), inset 0 1px 0 var(--air-glass-highlight);
+  display: grid;
+  gap: 4px;
+  transform-origin: top right;
+  animation: crystal-menu-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.crystal-select-menu[hidden] {
+  display: none !important;
+}
+
+.crystal-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--air-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.crystal-select-option:hover {
+  background: var(--air-control);
+  transform: translateX(2px);
+}
+
+.crystal-select-option.is-selected {
+  background: color-mix(in srgb, var(--air-accent) 14%, transparent);
+  border-color: var(--air-line-strong);
+}
+
+.crystal-select-option-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.crystal-select-option-text {
+  display: grid;
+  gap: 1px;
+}
+
+.crystal-select-option-text strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--air-text);
+}
+
+.crystal-select-option-text small {
+  font-size: 10px;
+  color: var(--air-muted);
+}
+
+.crystal-select-check {
+  color: var(--air-accent);
+  flex: 0 0 auto;
+}
+
+@keyframes crystal-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Diagnostics accordion polish */
+html[data-theme] .diagnostics-panel summary {
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+  color: var(--air-text);
+  padding: 4px 2px;
+  transition: color 180ms ease;
+}
+
+html[data-theme] .diagnostics-panel summary:hover {
+  color: var(--air-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .host-dropzone,
+  html[data-theme] .download-transfer,
+  html[data-theme] .activity-item {
+    transition: none !important;
+    transform: none !important;
+  }
+}

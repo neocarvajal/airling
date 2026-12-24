@@ -9,7 +9,7 @@
     <color name="surface_control">#E1E8F5</color>
     <color name="surface_alt">#EEF3FC</color>
     <color name="surface_error">#FDECEB</color>
-    <color name="accent_soft_text">#0E7490</color>
+    <color name="accent_soft_text">#FFFFFF</color>
     <color name="accent_dark">#0E7490</color>
     <color name="overlay_camera_caption">#D9080E18</color>
     <color name="text_hint">#6C7A93</color>

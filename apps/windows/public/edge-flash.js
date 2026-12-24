@@ -122,7 +122,6 @@ window.updateEdgeAura = (y, progress, side = "right") => {
   const strength = Math.max(0, Math.min(1, Number(progress)));
   const active = strength > 0.02;
   document.body.classList.toggle("aura-active", active);
-  const visibleStrength = active ? Math.max(0.24, strength) : 0;
   const edge = normalizedSide(side);
   const centerX = edge === "left" ? 0 : 1000;
   const centerY = 180 + normalized * 340;
@@ -131,17 +130,13 @@ window.updateEdgeAura = (y, progress, side = "right") => {
   glass.style.opacity = String(active ? 0.48 + strength * 0.48 : 0);
   glass.style.transform = `translateY(${centerY - 350}px) scale(${0.92 + strength * 0.1})`;
   inactiveGlass.style.opacity = "0";
+  // Keep concentric rings hidden; only show the glass edge portal and shader.
   for (const ring of [outer, inner, core]) {
+    if (!ring) continue;
     ring.setAttribute("cx", String(centerX));
     ring.setAttribute("cy", String(centerY));
+    ring.style.opacity = "0";
   }
-  outer.setAttribute("r", String(24 + strength * 32));
-  inner.setAttribute("r", String(13 + strength * 18));
-  outer.style.opacity = String(visibleStrength * 0.62);
-  inner.style.opacity = String(visibleStrength * 0.78);
-  core.style.opacity = String(visibleStrength * 0.86);
-  outer.style.strokeWidth = String(1.3 + strength * 1.2);
-  inner.style.strokeWidth = String(1.2 + strength * 0.9);
   updateShaderMask(edge, normalized, strength);
   if (active) {
     startShaderLoop();
