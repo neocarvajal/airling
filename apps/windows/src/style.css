@@ -6859,3 +6859,144 @@ html[data-theme="light"] .files-page {
   .files-page-header h1 { font-size: 22px; }
   .files-page-header { gap: 10px; }
 }
+
+
+/* Unified dark palette and accessible controls — shared visual language. */
+html[data-theme="dark"] {
+  --air-bg: #111318 !important;
+  --air-surface: #1A1D23 !important;
+  --air-surface-raised: #22262E !important;
+  --air-surface-soft: #292E37 !important;
+  --air-text: #F2F3F5 !important;
+  --air-muted: #B0B5BE !important;
+  --air-accent: #B85B53 !important;
+  --air-accent-strong: #C46B62 !important;
+  --air-on-accent: #FFFFFF !important;
+  --air-line: rgba(235,238,242,.11) !important;
+  --air-line-strong: rgba(235,238,242,.19) !important;
+  --air-success: #79B995 !important;
+  --air-danger: #E49A91 !important;
+}
+html[data-theme="dark"] :is(button, [role="button"], .button, a.button) {
+  color: var(--air-text);
+  border-color: var(--air-line-strong);
+  background: var(--air-surface-soft);
+  font-weight: 650;
+  text-decoration: none;
+  text-shadow: none;
+}
+html[data-theme="dark"] :is(.scan, .host-send-now, .host-pairing .pair, .host-send-panel .pair, .host-dropzone-action) {
+  color: #FFFFFF !important;
+  border: 1px solid var(--air-accent) !important;
+  background: var(--air-accent) !important;
+  box-shadow: 0 5px 16px rgba(0,0,0,.18) !important;
+}
+html[data-theme="dark"] :is(.scan, .host-send-now, .host-pairing .pair, .host-send-panel .pair, .host-dropzone-action):hover:not(:disabled) {
+  color: #FFFFFF !important;
+  border-color: #CA7168 !important;
+  background: #CA7168 !important;
+}
+html[data-theme="dark"] :is(.select-device, .download-transfer, .recent-open, .recent-view-all, .pair-device-cta, .host-cancel-selection, .theme-select) {
+  color: var(--air-text) !important;
+  border: 1px solid var(--air-line-strong) !important;
+  background: var(--air-surface-soft) !important;
+}
+html[data-theme="dark"] :is(.select-device, .download-transfer, .recent-open, .recent-view-all, .pair-device-cta, .host-cancel-selection, .theme-select):hover:not(:disabled) {
+  color: #FFFFFF !important;
+  border-color: var(--air-accent) !important;
+  background: color-mix(in srgb, var(--air-accent) 18%, var(--air-surface-soft)) !important;
+}
+html[data-theme="dark"] :is(button, a, [role="button"], input, select, textarea):focus-visible {
+  outline: 2px solid #D58A80 !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 4px rgba(196,107,98,.22) !important;
+}
+html[data-theme="dark"] :is(input, select, textarea, .activity-search) {
+  color: var(--air-text) !important;
+  border-color: var(--air-line-strong) !important;
+  background: var(--air-surface-raised) !important;
+}
+html[data-theme="dark"] :is(input, textarea, select)::placeholder { color: #9299A4 !important; opacity: 1; }
+html[data-theme="dark"] .recent-activity,
+html[data-theme="dark"] .files-page,
+html[data-theme="dark"] .quick-settings,
+html[data-theme="dark"] .host-control-card,
+html[data-theme="dark"] .devices,
+html[data-theme="dark"] .pairing-panel,
+html[data-theme="dark"] .diagnostics-panel {
+  color: var(--air-text) !important;
+  border-color: var(--air-line) !important;
+  background: var(--air-surface) !important;
+}
+html[data-theme="dark"] .recent-heading :is(h2, strong),
+html[data-theme="dark"] .recent-file-copy strong,
+html[data-theme="dark"] .files-page :is(h1,h2,h3,strong),
+html[data-theme="dark"] .host-control-heading h2,
+html[data-theme="dark"] .host-switch-copy strong,
+html[data-theme="dark"] .section-heading h2 { color: var(--air-text) !important; }
+html[data-theme="dark"] .recent-file-copy small,
+html[data-theme="dark"] .recent-empty,
+html[data-theme="dark"] .files-page p,
+html[data-theme="dark"] .host-control-heading p,
+html[data-theme="dark"] .host-switch-copy small { color: var(--air-muted) !important; }
+html[data-theme="dark"] .recent-list > li,
+html[data-theme="dark"] .files-page-list .transfer-item {
+  border-color: var(--air-line) !important;
+  background: var(--air-surface-raised) !important;
+}
+html[data-theme="dark"] .recent-file-copy { min-width: 0; }
+html[data-theme="dark"] .recent-file-copy strong {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+html[data-theme="dark"] .recent-file-copy small {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+html[data-theme="dark"] .recent-open,
+html[data-theme="dark"] .recent-view-all { white-space: nowrap; flex: 0 0 auto; }
+html[data-theme="dark"] .transfer-info strong { color: var(--air-text) !important; }
+html[data-theme="dark"] .transfer-info small,
+html[data-theme="dark"] .transfer-hash { color: var(--air-muted) !important; }
+html[data-theme="dark"] .arrival-label,
+html[data-theme="dark"] .connection-state.connected {
+  color: var(--air-success) !important;
+  border-color: color-mix(in srgb, var(--air-success) 35%, var(--air-line)) !important;
+  background: color-mix(in srgb, var(--air-success) 10%, var(--air-surface)) !important;
+}
+html[data-theme="dark"] .host-arrival-banner,
+html[data-theme="dark"] .transfer-progress {
+  color: var(--air-text) !important;
+  border-color: var(--air-line) !important;
+  background: var(--air-surface-raised) !important;
+}
+html[data-theme="dark"] .host-arrival-banner :is(strong,small),
+html[data-theme="dark"] .transfer-progress :is(strong,small,span) { color: var(--air-text) !important; }
+html[data-theme="dark"] .host-dropzone {
+  color: var(--air-text) !important;
+  border-color: var(--air-line-strong) !important;
+  background: var(--air-surface-raised) !important;
+}
+html[data-theme="dark"] .host-dropzone-copy :is(strong,small) { color: var(--air-text) !important; }
+html[data-theme="dark"] .host-dropzone-action { color: #FFFFFF !important; }
+html[data-theme="dark"] .app-nav-item.active {
+  color: #F0B0A8 !important;
+  background: rgba(184,91,83,.16) !important;
+}
+html[data-theme="dark"] .app-nav-item.active > span:first-child { color: #F0B0A8 !important; }
+html[data-theme="dark"] .topbar-status.is-ready {
+  color: var(--air-success) !important;
+}
+html[data-theme="dark"] :is(.host-pairing-details, .host-send-panel, .host-control-card .host-pairing) {
+  color: var(--air-text);
+  border-color: var(--air-line);
+  background: var(--air-surface-raised);
+}
+html[data-theme="dark"] .host-pairing-details :is(strong,small,textarea),
+html[data-theme="dark"] .host-send-panel :is(strong,small) { color: var(--air-text) !important; }
+html[data-theme="dark"] .host-pairing-details textarea { background: var(--air-bg) !important; }
+html[data-theme="dark"] :is(button, .scan, .pair, .select-device, .download-transfer):disabled {
+  color: #8D949E !important;
+  border-color: var(--air-line) !important;
+  background: var(--air-surface-soft) !important;
+  opacity: .72 !important;
+  box-shadow: none !important;
+}
