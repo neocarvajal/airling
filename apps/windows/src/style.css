@@ -1977,3 +1977,110 @@ footer { padding-top: 14px; }
   .host-arrival-banner.is-dismissing,
   .host-arrival-banner.is-dismissing .host-arrival-file { animation: none; }
 }
+
+
+/* Iteration 1 — desktop workspace foundation and accessible interaction states. */
+:root {
+  color-scheme: dark;
+  --airling-surface: #111a2b;
+  --airling-surface-raised: #17243a;
+  --airling-border: rgba(143, 168, 204, .16);
+  --airling-muted: #a0aec8;
+}
+html, body, #root {
+  min-width: 320px;
+  min-height: 100%;
+}
+body {
+  background:
+    radial-gradient(ellipse at 78% 0%, rgba(40, 103, 104, .13), transparent 38%),
+    #0b1020;
+}
+.shell {
+  width: min(1160px, 100%);
+  min-height: 100vh;
+  padding: clamp(18px, 3vw, 34px) clamp(18px, 4vw, 46px) 20px;
+  gap: 0;
+}
+.topbar {
+  min-height: 42px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--airling-border);
+}
+.brand-mark {
+  border: 1px solid rgba(85, 230, 223, .22);
+}
+.host-control-card,
+.quick-settings,
+.devices,
+.pairing-panel {
+  min-width: 0;
+}
+.host-control-card {
+  border-color: var(--airling-border);
+  background: linear-gradient(145deg, rgba(25, 39, 32, .96), rgba(17, 26, 48, .98) 72%);
+}
+.quick-settings,
+.devices,
+.pairing-panel {
+  border-color: var(--airling-border);
+}
+button, input, textarea, select, summary {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, input, textarea, select, summary, [role="switch"]):focus-visible {
+  outline: 2px solid #8af4eb;
+  outline-offset: 3px;
+}
+.host-gesture-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.host-camera-preview {
+  position: fixed !important;
+  top: 0 !important;
+  left: -10000px !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.host-gesture-copy {
+  min-width: 0;
+}
+.app-feedback-slot {
+  min-width: 0;
+}
+.app-feedback-slot .error,
+.app-feedback-slot .notice,
+.host-service-footer,
+.host-switch-copy small,
+.device-info small {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1000px) and (min-height: 680px) {
+  body { height: 100vh; overflow: hidden; }
+  #root { height: 100vh; overflow: hidden; }
+  .shell {
+    height: 100vh;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #344362 transparent;
+  }
+}
+@media (max-width: 760px) {
+  .shell { padding: 18px 18px 16px; }
+  .host-control-card { padding: 16px; }
+  .host-status-indicator { align-self: flex-start; }
+  .device { align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
