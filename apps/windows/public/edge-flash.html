@@ -28,7 +28,7 @@ body.active .magnetic-path{animation:path-on 1.9s .18s ease-out both}
 body.active .file{animation:file-magnet 1.9s .12s cubic-bezier(.2,.72,.2,1) both}
 body.active .tray{animation:tray-arrive .35s 1.72s ease-out both}
 .from-left .edge-arc{transform:translateX(0)}
-.from-right .edge-arc{transform:translateX(1000px) scaleX(-1)}
+.from-right .edge-arc{transform-origin:0 0;transform:translateX(100vw) scaleX(-1)}
 @keyframes edge-in{0%{opacity:0;stroke-width:1}35%{opacity:1;stroke-width:8}100%{opacity:.55;stroke-width:3}}
 @keyframes path-on{0%{opacity:0;stroke-dashoffset:180}22%{opacity:1}85%{opacity:.65;stroke-dashoffset:0}100%{opacity:0}}
 @keyframes file-magnet{
