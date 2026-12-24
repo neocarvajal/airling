@@ -748,11 +748,10 @@ fn open_host_transfer(app: AppHandle, transfer_id: String) -> Result<String, Str
     fs::copy(&source, &open_path)
         .map_err(|_| "Could not prepare the received file for its default application.".to_string())?;
 
+    // Ask Explorer to open the named file through its registered association.
+    // This avoids spawning a visible console window just to invoke "start".
     #[cfg(target_os = "windows")]
-    let result = std::process::Command::new("cmd.exe")
-        .arg("/C")
-        .arg("start")
-        .arg("")
+    let result = std::process::Command::new("explorer.exe")
         .arg(&open_path)
         .spawn();
     #[cfg(target_os = "macos")]
