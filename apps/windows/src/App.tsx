@@ -173,7 +173,75 @@ function fileTypeTone(fileName: string): string {
   return "generic";
 }
 
-export default function App() {
+export default function InteractivePairingQr({
+  qrSvg,
+  onRefresh,
+  disabled,
+}: {
+  qrSvg: string;
+  onRefresh: () => void;
+  disabled: boolean;
+}) {
+  const [pointer, setPointer] = useState({ x: 50, y: 50, tiltX: 0, tiltY: 0, active: false });
+  const [pressed, setPressed] = useState(false);
+
+  function moveGlass(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "touch") return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width;
+    const y = (event.clientY - bounds.top) / bounds.height;
+    setPointer({
+      x: Math.max(0, Math.min(100, x * 100)),
+      y: Math.max(0, Math.min(100, y * 100)),
+      tiltX: (0.5 - y) * 13,
+      tiltY: (x - 0.5) * 13,
+      active: true,
+    });
+  }
+
+  function resetGlass() {
+    setPointer((current) => ({ ...current, tiltX: 0, tiltY: 0, active: false }));
+    setPressed(false);
+  }
+
+  return (
+    <div
+      className={"host-qr-glass" + (pointer.active ? " is-interactive" : "") + (pressed ? " is-pressed" : "")}
+      onPointerMove={moveGlass}
+      onPointerLeave={resetGlass}
+      onPointerDown={() => setPressed(true)}
+      onPointerUp={() => setPressed(false)}
+      style={{
+        transform: `perspective(900px) rotateX(${pointer.tiltX}deg) rotateY(${pointer.tiltY}deg)`,
+        background: `radial-gradient(circle at ${pointer.x}% ${pointer.y}%, rgba(255,255,255,.42), transparent 38%), linear-gradient(145deg, rgba(255,255,255,.2), rgba(110,160,255,.07) 48%, rgba(100,225,220,.12))`,
+      }}
+    >
+      <div className="host-qr-glass-rim" aria-hidden="true" />
+      <div className="host-qr-frame">
+        <img
+          className="host-pairing-qr"
+          src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(qrSvg)}
+          alt="Secure Airling device pairing QR code"
+          draggable={false}
+        />
+        <button
+          className="host-qr-crystal-trigger"
+          type="button"
+          aria-label="Generate a new secure pairing QR code"
+          title="Generate a new QR code"
+          disabled={disabled}
+          onClick={onRefresh}
+        >
+          <span aria-hidden="true">A</span>
+        </button>
+      </div>
+      <div className="host-qr-glass-sheen" aria-hidden="true" />
+      <div className="host-qr-glass-edge" aria-hidden="true" />
+    </div>
+  );
+}
+
+function App() {
   const [themeMode, setThemeMode] = useState<"system" | "light" | "dark">(() => {
     try {
       const saved = window.localStorage.getItem("airling-theme");
@@ -1592,13 +1660,11 @@ export default function App() {
                       <>
                         <div className={"host-pairing-details pairing-modal-details" + (hostPairingClosing ? " is-closing" : "")}>
                           <div className="host-qr-layout">
-                            <div className="host-qr-frame">
-                              <img
-                                className="host-pairing-qr"
-                                src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(hostPairingInfo.qrSvg)}
-                                alt="Secure Airling device pairing QR code"
-                              />
-                            </div>
+                            <InteractivePairingQr
+                              qrSvg={hostPairingInfo.qrSvg}
+                              onRefresh={createHostPairing}
+                              disabled={creatingHostPairing || updatingHostSettings || !hostServerStatus.discoverable}
+                            />
                             <div className="host-qr-copy">
                               <span className="host-qr-kicker">SCAN TO CONNECT</span>
                               <strong>Open Airling on your phone</strong>
