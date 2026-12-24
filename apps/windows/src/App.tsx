@@ -1119,10 +1119,10 @@ export default function App() {
       <aside className="app-sidebar" aria-label="Primary navigation">
         <div className="sidebar-brand"><img className="brand-mark" src="/airling-icon.png" alt="Airling" /></div>
         <button type="button" className={"sidebar-link " + (activePage === "transfer" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("transfer"); }} aria-current={activePage === "transfer" ? "page" : undefined} title="Transfer">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg><span>Transfer</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg><span>Transfer</span>
         </button>
         <button type="button" className={"sidebar-link " + (historyOpen ? "active" : "")} onClick={openTransferCenter} aria-haspopup="dialog" aria-expanded={historyOpen} aria-controls="history-window" title="Files">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 10h16"/></svg><span>Files</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M3 10h18"/></svg><span>Files</span>
         </button>
         <button type="button" className={"sidebar-link " + (activePage === "settings" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("settings"); }} aria-current={activePage === "settings" ? "page" : undefined} title="Settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"/></svg><span>Settings</span>
