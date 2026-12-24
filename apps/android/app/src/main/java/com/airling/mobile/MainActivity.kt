@@ -1495,7 +1495,7 @@ class MainActivity : AppCompatActivity() {
                 gravity = android.view.Gravity.CENTER
                 setPadding(dp(28), dp(30), dp(28), dp(26))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.themeColor(R.color.screen_background))
+                    setColor(themeColor(R.color.screen_background))
                     cornerRadius = dp(28).toFloat()
                     setStroke(dp(1), android.graphics.Color.argb(190, android.graphics.Color.red(accent), android.graphics.Color.green(accent), android.graphics.Color.blue(accent)))
                 }
@@ -1505,7 +1505,7 @@ class MainActivity : AppCompatActivity() {
                 text = "AIRLING · FILE RECEIVED"
                 textSize = 10f
                 letterSpacing = .16f
-                setTextColor(android.graphics.themeColor(R.color.accent))
+                setTextColor(themeColor(R.color.accent))
                 gravity = android.view.Gravity.CENTER
             }
             val document = android.widget.LinearLayout(this).apply {
@@ -1513,7 +1513,7 @@ class MainActivity : AppCompatActivity() {
                 gravity = android.view.Gravity.CENTER
                 setPadding(dp(18), dp(16), dp(18), dp(16))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.themeColor(R.color.surface))
+                    setColor(themeColor(R.color.surface))
                     cornerRadius = dp(22).toFloat()
                     setStroke(dp(2), accent)
                 }
@@ -1552,14 +1552,14 @@ class MainActivity : AppCompatActivity() {
                 textSize = 17f
                 maxLines = 3
                 gravity = android.view.Gravity.CENTER
-                setTextColor(android.graphics.themeColor(R.color.text_primary))
+                setTextColor(themeColor(R.color.text_primary))
                 setPadding(0, dp(16), 0, 0)
             }
         val status = TextView(this).apply {
                 text = message
                 textSize = 14f
                 gravity = android.view.Gravity.CENTER
-                setTextColor(android.graphics.themeColor(R.color.text_secondary))
+                setTextColor(themeColor(R.color.text_secondary))
                 setPadding(0, dp(12), 0, 0)
             }
             document.addView(fileGlyph, android.widget.LinearLayout.LayoutParams(dp(142), dp(126)))
@@ -2034,11 +2034,11 @@ class MainActivity : AppCompatActivity() {
                     }
                     glow.color = Color.argb(
                         ((if (index == 0) 105 else 70) * strength).toInt().coerceIn(0, 255),
-                        30, 177, 161
+                        Color.red(themeColor(R.color.accent)), Color.green(themeColor(R.color.accent)), Color.blue(themeColor(R.color.accent))
                     )
                     glow.strokeWidth = dp(stroke.toInt()).toFloat()
                     glow.setShadowLayer(dp(if (active) 24 else 12).toFloat(), 0f, 0f,
-                        Color.argb((if (active) 150 else 55), 42, 198, 178))
+                        Color.argb((if (active) 150 else 55), Color.red(themeColor(R.color.accent)), Color.green(themeColor(R.color.accent)), Color.blue(themeColor(R.color.accent))))
                     canvas.drawPath(leftPath, glow)
                     canvas.drawPath(rightPath, glow)
                 }
