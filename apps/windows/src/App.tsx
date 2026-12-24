@@ -1107,7 +1107,7 @@ export default function App() {
   return (
     <main className={"shell " + (fileDropActive ? "file-drop-active" : "")} data-theme={themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : themeMode}>
       {fileDropActive && (
-        <div className="file-drop-overlay" aria-live="polite" aria-label="File drop zone active">
+        <div className="file-drop-overlay" role="status" aria-live="polite" aria-label="File drop zone active">
           <div className="file-drop-card">
             <span className="file-drop-orbit" aria-hidden="true"><i /></span>
             <div className="file-drop-document" aria-hidden="true"><span>＋</span></div>
@@ -1131,7 +1131,7 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-title"><strong>{activePage === "settings" ? "Settings" : "Airling"}</strong><small>{activePage === "settings" ? "Manage your Airling PC" : "Private file transfer"}</small></div>
         <div className="topbar-meta">
-          <span className={"topbar-status " + (hostServerStatus.status === "running" ? "is-ready" : hostServerStatus.status === "error" ? "is-error" : "")}>
+          <span role="status" aria-live="polite" className={"topbar-status " + (hostServerStatus.status === "running" ? "is-ready" : hostServerStatus.status === "error" ? "is-error" : "")}>
             <i /> {hostServerStatus.status === "running" ? "PC ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Service issue"}
           </span>
         </div>
@@ -1451,7 +1451,7 @@ export default function App() {
           <ul className="recent-list">
             {hostTransfers.slice(0, 3).map((transfer) => (
               <li key={transfer.id}>
-                <span className={"recent-file-icon file-tone-" + fileTypeTone(transfer.fileName)}>{fileTypeIcon(transfer.fileName)}</span>
+                <span className={"recent-file-icon file-tone-" + fileTypeTone(transfer.fileName)} aria-hidden="true">{fileTypeIcon(transfer.fileName)}</span>
                 <span className="recent-file-copy"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></span>
                 <button type="button" className="recent-open" onClick={() => void viewHostTransfer(transfer)}>View</button>
               </li>
