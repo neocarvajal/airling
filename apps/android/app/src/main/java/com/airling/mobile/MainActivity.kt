@@ -1475,9 +1475,16 @@ class MainActivity : AppCompatActivity() {
         receiveAnimationPanel.translationY = 12f
         receiveAnimationPanel.animate().alpha(1f).translationY(0f).setDuration(260).start()
 
+        val extension = transfer.fileName.substringAfterLast('.', "").lowercase()
+        if (transfer.size > 20L * 1024L * 1024L ||
+            extension !in setOf("pdf", "png", "jpg", "jpeg", "webp", "bmp", "gif")
+        ) {
+            receiveAnimationLabel.text = "${transfer.fileName} · Ready to view or save"
+            return
+        }
         val client = transferClient ?: return
         networkExecutor.execute {
-            val previewFile = java.io.File(cacheDir, "airling-preview-\${transfer.id}.part")
+            val previewFile = java.io.File(cacheDir, "airling-preview-${transfer.id}.part")
             try {
                 client.download(transfer, previewFile) { _, _ -> }
                 val bitmap = createReceivePreview(previewFile)
@@ -1491,14 +1498,14 @@ class MainActivity : AppCompatActivity() {
                         receiveAnimationPreview.visibility = View.VISIBLE
                         receiveAnimationIcon.visibility = View.GONE
                     }
-                    receiveAnimationLabel.text = "\${transfer.fileName} · Ready to view or save"
+                    receiveAnimationLabel.text = "${transfer.fileName} · Ready to view or save"
                 }
                 previewFile.delete()
             } catch (_: Exception) {
                 previewFile.delete()
                 mainHandler.post {
                     if (generation == latestPreviewGeneration && latestReceivedTransfer?.id == transfer.id) {
-                        receiveAnimationLabel.text = "\${transfer.fileName} · Ready to view or save"
+                        receiveAnimationLabel.text = "${transfer.fileName} · Ready to view or save"
                     }
                 }
             }
@@ -2934,14 +2941,13 @@ class MainActivity : AppCompatActivity() {
                     // network worker. Defer the list refresh instead of dropping
                     // the event and leaving the transfer list stale.
                     if (transferBusy.get()) {
-                        // An active download/open operation must not hide a new
-                        // arrival from the activity log. During our own upload,
-                        // however, the server echoes that upload back to this
-                        // client, so do not mislabel it as received from the PC.
+                        // Ignore the host echo of this phone's own upload.
                         if (!uploadInProgress && transfer.id !in locallyUploadedTransferIds) {
                             playFileReceivedSound()
                             lastArrivedTransferId = transfer.id
                             recordActivity("Received from PC", transfer)
+                            showLatestReceivedTransfer(transfer)
+                            transferStatus.text = "Received from your PC: ${transfer.fileName}"
                         }
                         transferRefreshPending.set(true)
                         return@post
