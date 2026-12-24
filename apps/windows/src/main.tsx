@@ -7,6 +7,7 @@ import "@fontsource/doto/400.css";
 import App from "./App";
 import "./style.css";
 import "./components/ui/velora-effects.css";
+import "./components/ui/velora-shell.css";
 
 const initialTheme = (() => {
   try {

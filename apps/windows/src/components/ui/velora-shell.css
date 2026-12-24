@@ -1,0 +1,333 @@
+/* ============================================================================
+   AIRLING WINDOWS — VELORA BENTO CRYSTAL SHELL
+   Loaded LAST in main.tsx so it cleanly supersedes legacy style.css layers.
+   Zero functional changes: preserves all Tauri IPC, QR, camera, gestures,
+   Edge Transfer, and accessibility hooks.
+   ============================================================================ */
+
+/* --- Unified Design Tokens --- */
+:root,
+html[data-theme="light"] {
+  --v-bg: #e3ecf7;
+  --v-mesh-1: rgba(8, 145, 178, 0.16);
+  --v-mesh-2: rgba(91, 92, 230, 0.14);
+  --v-mesh-3: rgba(85, 230, 223, 0.15);
+  --v-surface: rgba(255, 255, 255, 0.72);
+  --v-surface-strong: rgba(255, 255, 255, 0.88);
+  --v-surface-soft: rgba(235, 242, 252, 0.72);
+  --v-control: rgba(220, 230, 245, 0.76);
+  --v-text: #0f172a;
+  --v-muted: #475569;
+  --v-accent: #0891b2;
+  --v-accent-2: #5b5ce6;
+  --v-accent-bright: #06b6d4;
+  --v-on-accent: #ffffff;
+  --v-border: rgba(255, 255, 255, 0.78);
+  --v-border-subtle: rgba(15, 23, 42, 0.08);
+  --v-border-glow: rgba(8, 145, 178, 0.34);
+  --v-shadow: 0 22px 54px rgba(15, 38, 72, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --v-shadow-sm: 0 10px 26px rgba(15, 38, 72, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+html[data-theme="dark"] {
+  --v-bg: #060a13;
+  --v-mesh-1: rgba(85, 230, 223, 0.13);
+  --v-mesh-2: rgba(123, 136, 255, 0.14);
+  --v-mesh-3: rgba(14, 165, 233, 0.10);
+  --v-surface: rgba(16, 23, 39, 0.66);
+  --v-surface-strong: rgba(20, 29, 49, 0.84);
+  --v-surface-soft: rgba(13, 19, 34, 0.72);
+  --v-control: rgba(30, 42, 68, 0.78);
+  --v-text: #f1f5ff;
+  --v-muted: #93a6c3;
+  --v-accent: #55e6df;
+  --v-accent-2: #8b95ff;
+  --v-accent-bright: #9efeff;
+  --v-on-accent: #052028;
+  --v-border: rgba(130, 220, 255, 0.16);
+  --v-border-subtle: rgba(148, 163, 184, 0.14);
+  --v-border-glow: rgba(85, 230, 223, 0.42);
+  --v-shadow: 0 26px 64px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(160, 240, 255, 0.14);
+  --v-shadow-sm: 0 12px 30px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(160, 240, 255, 0.10);
+}
+
+/* --- Ambient Mesh Canvas --- */
+html[data-theme],
+html[data-theme] body,
+html[data-theme] #root,
+html[data-theme] .radix-themes {
+  background:
+    radial-gradient(ellipse 60% 48% at 10% 0%, var(--v-mesh-1), transparent 68%),
+    radial-gradient(ellipse 52% 46% at 92% 10%, var(--v-mesh-2), transparent 68%),
+    radial-gradient(ellipse 48% 40% at 50% 100%, var(--v-mesh-3), transparent 72%),
+    var(--v-bg) !important;
+  color: var(--v-text) !important;
+  min-height: 100vh;
+}
+
+/* --- Floating Bento Shell Spacing --- */
+html[data-theme] .shell {
+  background: transparent !important;
+  color: var(--v-text) !important;
+  padding: 16px 20px 24px 16px !important;
+  gap: 18px !important;
+}
+
+/* --- Floating Glass Dock Sidebar (.app-sidebar) --- */
+html[data-theme] .app-sidebar {
+  background: var(--v-surface) !important;
+  backdrop-filter: blur(26px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(165%) !important;
+  border: 1px solid var(--v-border) !important;
+  border-radius: 26px !important;
+  box-shadow: var(--v-shadow) !important;
+  padding: 16px 10px !important;
+  gap: 8px !important;
+}
+
+html[data-theme] .app-sidebar .sidebar-brand {
+  margin-bottom: 10px !important;
+  padding: 8px !important;
+  border-radius: 18px !important;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--v-accent) 16%, transparent), color-mix(in srgb, var(--v-accent-2) 12%, transparent)) !important;
+  border: 1px solid var(--v-border) !important;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--v-accent) 18%, transparent) !important;
+}
+
+html[data-theme] .app-sidebar .sidebar-link {
+  position: relative !important;
+  border-radius: 16px !important;
+  border: 1px solid transparent !important;
+  color: var(--v-muted) !important;
+  background: transparent !important;
+  font-weight: 700 !important;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 200ms ease,
+    border-color 200ms ease,
+    color 180ms ease,
+    box-shadow 220ms ease !important;
+}
+
+html[data-theme] .app-sidebar .sidebar-link:hover {
+  color: var(--v-text) !important;
+  background: var(--v-control) !important;
+  transform: translateY(-1px) scale(1.02) !important;
+}
+
+html[data-theme] .app-sidebar .sidebar-link.active {
+  color: var(--v-on-accent) !important;
+  background: linear-gradient(135deg, var(--v-accent), var(--v-accent-2)) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--v-accent) 34%, transparent) !important;
+}
+
+html[data-theme] .app-sidebar .sidebar-link.active svg {
+  stroke: var(--v-on-accent) !important;
+}
+
+/* --- Floating Glass Topbar --- */
+html[data-theme] .topbar {
+  background: var(--v-surface) !important;
+  backdrop-filter: blur(24px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+  border: 1px solid var(--v-border) !important;
+  border-radius: 22px !important;
+  padding: 14px 22px !important;
+  box-shadow: var(--v-shadow-sm) !important;
+}
+
+html[data-theme] .topbar-title strong {
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.04em !important;
+  background: linear-gradient(120deg, var(--v-text) 20%, var(--v-accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
+
+html[data-theme] .topbar-title small {
+  color: var(--v-muted) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+
+html[data-theme] .topbar-status {
+  padding: 7px 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--v-border-glow) !important;
+  background: color-mix(in srgb, var(--v-accent) 12%, var(--v-surface-strong)) !important;
+  color: var(--v-text) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--v-accent) 14%, transparent) !important;
+}
+
+html[data-theme] .topbar-status.is-ready i {
+  background: var(--v-accent-bright) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--v-accent) 24%, transparent), 0 0 12px var(--v-accent) !important;
+  animation: velora-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes velora-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.22); opacity: 0.78; }
+}
+
+/* --- Bento Glass Cards (all main sections) --- */
+html[data-theme] .host-control-card,
+html[data-theme] .host-send-panel,
+html[data-theme] .quick-settings,
+html[data-theme] .diagnostics-panel,
+html[data-theme] .files-page,
+html[data-theme] .pairing-panel,
+html[data-theme] .devices {
+  background: var(--v-surface) !important;
+  backdrop-filter: blur(26px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(160%) !important;
+  border: 1px solid var(--v-border) !important;
+  border-radius: 28px !important;
+  box-shadow: var(--v-shadow) !important;
+  color: var(--v-text) !important;
+}
+
+html[data-theme] .host-control-card,
+html[data-theme] .host-send-panel,
+html[data-theme] .quick-settings {
+  padding: 24px !important;
+}
+
+html[data-theme] .host-control-card,
+html[data-theme] .quick-settings,
+html[data-theme] .host-switch-row,
+html[data-theme] .host-switch-list {
+  overflow: visible !important;
+}
+
+/* --- Hero Dropzone --- */
+html[data-theme] .host-dropzone {
+  min-height: 164px !important;
+  border-radius: 24px !important;
+  border: 1.5px dashed var(--v-border-glow) !important;
+  background:
+    radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--v-accent) 18%, transparent), transparent 56%),
+    radial-gradient(circle at 86% 80%, color-mix(in srgb, var(--v-accent-2) 16%, transparent), transparent 58%),
+    var(--v-surface-soft) !important;
+  padding: 28px !important;
+  gap: 18px !important;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 260ms ease !important;
+}
+
+html[data-theme] .host-dropzone:hover:not(:disabled) {
+  transform: translateY(-3px) scale(1.005) !important;
+  border-color: var(--v-accent) !important;
+  box-shadow: 0 22px 48px color-mix(in srgb, var(--v-accent) 22%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+}
+
+html[data-theme] .host-dropzone-icon {
+  width: 56px !important;
+  height: 56px !important;
+  border-radius: 18px !important;
+  font-size: 24px !important;
+  background: linear-gradient(135deg, var(--v-accent), var(--v-accent-2)) !important;
+  color: var(--v-on-accent) !important;
+  border: 0 !important;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--v-accent) 34%, transparent) !important;
+}
+
+html[data-theme] .host-dropzone-copy strong {
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.025em !important;
+  color: var(--v-text) !important;
+}
+
+html[data-theme] .host-dropzone-copy small {
+  font-size: 12.5px !important;
+  color: var(--v-muted) !important;
+}
+
+html[data-theme] .host-dropzone-action {
+  padding: 10px 18px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, var(--v-accent), var(--v-accent-2)) !important;
+  color: var(--v-on-accent) !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--v-accent) 32%, transparent) !important;
+}
+
+/* --- Modern Linear-style Switches --- */
+html[data-theme] .host-switch-row {
+  padding: 14px 16px !important;
+  border-radius: 18px !important;
+  border: 1px solid var(--v-border-subtle) !important;
+  background: var(--v-surface-soft) !important;
+  transition: border-color 180ms ease, background 180ms ease !important;
+}
+
+html[data-theme] .host-switch-row:hover {
+  border-color: var(--v-border-glow) !important;
+}
+
+html[data-theme] .toggle-switch {
+  background: var(--v-control) !important;
+  border: 1px solid var(--v-border-subtle) !important;
+  transition: background 220ms ease, box-shadow 220ms ease !important;
+}
+
+html[data-theme] .toggle-switch.on {
+  background: linear-gradient(135deg, var(--v-accent), var(--v-accent-2)) !important;
+  border-color: transparent !important;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--v-accent) 38%, transparent) !important;
+}
+
+/* --- Files Page Header --- */
+html[data-theme] .files-page {
+  padding: 26px !important;
+}
+
+html[data-theme] .files-page-header h1 {
+  font-size: 28px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.04em !important;
+  color: var(--v-text) !important;
+}
+
+html[data-theme] .files-page-count {
+  padding: 6px 14px !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--v-accent) 14%, transparent) !important;
+  border: 1px solid var(--v-border-glow) !important;
+  color: var(--v-accent) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+}
+
+/* --- Global crisp text safety for Light mode --- */
+html[data-theme="light"] .quick-settings strong,
+html[data-theme="light"] .host-control-card strong,
+html[data-theme="light"] .host-control-card h2,
+html[data-theme="light"] .host-control-card h3,
+html[data-theme="light"] .host-send-heading strong {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .quick-settings small,
+html[data-theme="light"] .host-control-card small,
+html[data-theme="light"] .host-send-heading small {
+  color: #475569 !important;
+}
+
+/* --- Reduced motion --- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .topbar-status.is-ready i {
+    animation: none !important;
+  }
+  html[data-theme] .app-sidebar .sidebar-link,
+  html[data-theme] .host-dropzone {
+    transition: none !important;
+    transform: none !important;
+  }
+}
