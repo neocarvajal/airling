@@ -403,3 +403,31 @@ html[data-theme] main.shell {
     padding: 24px 12px 20px !important;
   }
 }
+
+
+/* --- Equal workspace gutters: center every content card between the floating dock and the right edge. --- */
+html[data-theme] main.shell {
+  width: min(1500px, calc(100% - 84px)) !important;
+  margin-left: max(84px, calc((100% - 1500px + 84px) / 2)) !important;
+  margin-right: auto !important;
+  padding-left: 36px !important;
+  padding-right: 36px !important;
+}
+
+@media (max-width: 760px) {
+  html[data-theme] main.shell {
+    width: calc(100% - 84px) !important;
+    margin-left: 84px !important;
+    padding-left: 18px !important;
+    padding-right: 18px !important;
+  }
+}
+
+@media (max-width: 560px) {
+  html[data-theme] main.shell {
+    width: calc(100% - 74px) !important;
+    margin-left: 74px !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+}
