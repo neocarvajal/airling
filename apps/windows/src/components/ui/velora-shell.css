@@ -352,14 +352,14 @@ html[data-theme="light"] .host-send-heading small {
 }
 
 
-/* --- Comfortable window inset and consistent workspace rhythm --- */
+/* --- Centered workspace with a clear inset from the Windows window edges --- */
 html[data-theme] .shell {
   box-sizing: border-box !important;
   width: 100% !important;
-  max-width: 1480px !important;
+  max-width: 1500px !important;
   min-height: 100vh !important;
   margin-inline: auto !important;
-  padding: 26px 30px 30px !important;
+  padding: 40px 36px 34px !important;
   gap: 20px !important;
 }
 
@@ -372,7 +372,7 @@ html[data-theme] .shell > :is(.host-control-card,.host-send-panel,.quick-setting
 
 @media (max-width: 760px) {
   html[data-theme] .shell {
-    padding: 18px 18px 22px !important;
+    padding: 24px 18px 22px !important;
     gap: 16px !important;
   }
 }
