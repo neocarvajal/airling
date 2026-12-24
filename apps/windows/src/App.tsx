@@ -1282,7 +1282,7 @@ export default function App() {
           </div>
           {pendingHostFile && (
             <>
-              <div className={"host-file-stage file-tone-" + fileTypeTone(pendingHostFile.fileName) + (gestureGrabbed ? " is-grabbed" : "")} aria-live="polite">
+              <div className={"host-file-stage file-tone-" + fileTypeTone(pendingHostFile.fileName) + (gestureGrabbed ? " is-grabbed" : "") + (airGrabFlashActive ? " is-flashing" : "")} aria-live="polite">
                 <div
                   key={pendingHostFile.fileName}
                   className={"host-floating-file" + (hostSendCompleted ? " is-sending" : "")}
@@ -1541,11 +1541,6 @@ export default function App() {
               )}
             </div>
           </section>
-        </div>
-      )}
-      {pendingHostFile && airGrabFlashActive && (
-        <div className="air-grab-screen-flash" aria-hidden="true">
-          <div className="air-grab-flash-window" />
         </div>
       )}
       {pendingHostFile && gestureModalOpen && (
