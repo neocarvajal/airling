@@ -170,6 +170,34 @@ function fileTypeTone(fileName: string): string {
 }
 
 export default function App() {
+  const [themeMode, setThemeMode] = useState<"system" | "light" | "dark">(() => {
+    try {
+      const saved = window.localStorage.getItem("airling-theme");
+      return saved === "light" || saved === "dark" ? saved : "system";
+    } catch {
+      return "system";
+    }
+  });
+  const [systemPrefersDark, setSystemPrefersDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setSystemPrefersDark(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const resolved = themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : themeMode;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+    try {
+      window.localStorage.setItem("airling-theme", themeMode);
+    } catch {
+      // Theme selection still applies for the current session if storage is unavailable.
+    }
+  }, [themeMode, systemPrefersDark]);
+
   const [historyOpen, setHistoryOpen] = useState(false);
   const [activitySearch, setActivitySearch] = useState("");
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
@@ -1070,7 +1098,7 @@ export default function App() {
   }
 
   return (
-    <main className={"shell " + (fileDropActive ? "file-drop-active" : "")}>
+    <main className={"shell " + (fileDropActive ? "file-drop-active" : "")} data-theme={themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : themeMode}>
       {fileDropActive && (
         <div className="file-drop-overlay" aria-live="polite" aria-label="File drop zone active">
           <div className="file-drop-card">
@@ -1128,6 +1156,20 @@ export default function App() {
               onClick={() => updateHostDiscoverability(!hostServerStatus.discoverable)}
               disabled={updatingHostSettings || hostServerStatus.status !== "running"}
             ><span /></button>
+          </div>
+          <div className="host-switch-row theme-control-row">
+            <div className="host-switch-copy">
+              <strong>Appearance</strong>
+              <small>Choose how Airling looks on this PC.</small>
+            </div>
+            <label className="theme-select-wrap">
+              <span className="sr-only">Appearance theme</span>
+              <select className="theme-select" value={themeMode} onChange={(event) => setThemeMode(event.target.value as "system" | "light" | "dark")}>
+                <option value="system">System</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </label>
           </div>
         </div>
         <div className="host-service-footer">
