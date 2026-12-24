@@ -1851,7 +1851,7 @@ class MainActivity : AppCompatActivity() {
                         ((if (index == 0) 105 else 70) * strength).toInt().coerceIn(0, 255),
                         30, 177, 161
                     )
-                    glow.strokeWidth = dp(stroke).toFloat()
+                    glow.strokeWidth = dp(stroke.toInt()).toFloat()
                     glow.setShadowLayer(dp(if (active) 24 else 12).toFloat(), 0f, 0f,
                         Color.argb((if (active) 150 else 55), 42, 198, 178))
                     canvas.drawPath(path, glow)
