@@ -18,6 +18,8 @@ import android.os.VibratorManager
 import android.os.Looper
 import android.os.SystemClock
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.view.Gravity
@@ -147,6 +149,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cancelTransferButton: Button
     private lateinit var receiveAnimationPanel: View
     private lateinit var receiveAnimationIcon: TextView
+    private lateinit var receiveAnimationPreview: ImageView
     private lateinit var receiveAnimationLabel: TextView
     private var receiveOverlayDialog: android.app.Dialog? = null
     private var receiveOverlayDismiss: Runnable? = null
@@ -260,6 +263,7 @@ class MainActivity : AppCompatActivity() {
         }
         receiveAnimationPanel = findViewById(R.id.receiveAnimationPanel)
         receiveAnimationIcon = findViewById(R.id.receiveAnimationIcon)
+        receiveAnimationPreview = findViewById(R.id.receiveAnimationPreview)
         receiveAnimationLabel = findViewById(R.id.receiveAnimationLabel)
         receiveSwitch = findViewById(R.id.receiveSwitch)
         receivingEnabled = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
@@ -1448,12 +1452,61 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showIncomingFileBounce(fileName: String, message: String, immersive: Boolean = false) {
+    private fun createReceivePreview(file: java.io.File): Bitmap? {
+        return try {
+            val extension = file.extension.lowercase()
+            if (extension == "pdf") {
+                val descriptor = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                descriptor.use { parcel ->
+                    android.graphics.pdf.PdfRenderer(parcel).use { renderer ->
+                        if (renderer.pageCount == 0) return null
+                        renderer.openPage(0).use { page ->
+                            val scale = minOf(420f / page.width.coerceAtLeast(1), 520f / page.height.coerceAtLeast(1))
+                            val width = (page.width * scale).toInt().coerceAtLeast(1)
+                            val height = (page.height * scale).toInt().coerceAtLeast(1)
+                            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                                bitmap.eraseColor(android.graphics.Color.WHITE)
+                                page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            }
+                        }
+                    }
+                }
+            } else if (extension in setOf("png", "jpg", "jpeg", "webp", "bmp", "gif")) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+                var sample = 1
+                while (bounds.outWidth / sample > 420 || bounds.outHeight / sample > 520) sample *= 2
+                BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                })
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun showIncomingFileBounce(
+        fileName: String,
+        message: String,
+        immersive: Boolean = false,
+        previewBitmap: Bitmap? = null
+    ) {
         if (immersive) {
             showImmersiveReceiveAnimation(fileName, message)
             return
         }
-        receiveAnimationIcon.text = fileTypeIcon(fileName)
+        if (previewBitmap != null) {
+            receiveAnimationPreview.setImageBitmap(previewBitmap)
+            receiveAnimationPreview.visibility = View.VISIBLE
+            receiveAnimationIcon.visibility = View.GONE
+        } else {
+            receiveAnimationPreview.setImageDrawable(null)
+            receiveAnimationPreview.visibility = View.GONE
+            receiveAnimationIcon.visibility = View.VISIBLE
+            receiveAnimationIcon.text = fileTypeIcon(fileName)
+        }
         receiveAnimationLabel.text = "$fileName · $message"
         receiveAnimationPanel.visibility = View.VISIBLE
         receiveAnimationPanel.alpha = 1f
@@ -1918,10 +1971,11 @@ class MainActivity : AppCompatActivity() {
                 contentResolver.openOutputStream(uri, "w")?.use { output ->
                     temporary.inputStream().use { input -> input.copyTo(output) }
                 } ?: throw IllegalStateException("Could not write to the selected destination.")
+                val previewBitmap = createReceivePreview(temporary)
                 temporary.delete()
                 runOnUiThread {
                     recordActivity("Saved to phone", transfer)
-                    showIncomingFileBounce(transfer.fileName, "Received and verified ✓")
+                    showIncomingFileBounce(transfer.fileName, "Received and verified ✓", previewBitmap = previewBitmap)
                     transferStatus.text = "Saved and verified ${transfer.fileName}."
                 }
             } catch (error: Exception) {
