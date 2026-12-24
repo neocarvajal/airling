@@ -191,6 +191,7 @@ export default function App() {
   const [hostServerStatus, setHostServerStatus] = useState<HostServerStatus>({ status: "starting", enabled: true, discoverable: true });
   const [hostPairingInfo, setHostPairingInfo] = useState<HostPairingInfo | null>(null);
   const [hostPairingClosing, setHostPairingClosing] = useState(false);
+  const [pairingPanelOpen, setPairingPanelOpen] = useState(false);
   const [hostIncomingTransfer, setHostIncomingTransfer] = useState<TransferMetadata | null>(null);
   const [closingIncomingTransferId, setClosingIncomingTransferId] = useState("");
   const [hostTransfers, setHostTransfers] = useState<TransferMetadata[]>([]);
@@ -1143,9 +1144,17 @@ export default function App() {
         {hostServerStatus.message && <p className="error" role="alert">{hostServerStatus.message}</p>}
 
         {hostServerStatus.status === "running" && (
-          <details className="compact-pairing">
-            <summary>Pair a new device</summary>
-          <div className="host-pairing">
+          <div className={"compact-pairing" + (pairingPanelOpen ? " is-open" : "")}>
+            <button
+              type="button"
+              className="compact-pairing-trigger"
+              aria-expanded={pairingPanelOpen}
+              onClick={() => setPairingPanelOpen((open) => !open)}
+            >
+              <span>Pair a new device</span>
+              <span className="compact-pairing-chevron" aria-hidden="true">{pairingPanelOpen ? "−" : "+"}</span>
+            </button>
+            {pairingPanelOpen && <div className="host-pairing">
             <div className="host-pairing-intro">
               <div>
                 <strong>Pair a new device</strong>
@@ -1193,8 +1202,8 @@ export default function App() {
                 </div>
               </div>
             )}
+            </div>}
           </div>
-          </details>
         )}
       </section>
 
