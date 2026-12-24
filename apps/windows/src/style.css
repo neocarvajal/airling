@@ -5230,7 +5230,7 @@ html[data-theme="dark"] .app-feedback-slot .notice {
 }
 html[data-theme="dark"] .app-feedback-slot .error {
   color: #FFB4A8;
-  border-color: rgba(255,122,85,.28);
+  border-color: rgba(85,230,223,.32);
   background: #2A1B1A;
 }
 html[data-theme] button:focus-visible,
@@ -5283,34 +5283,34 @@ html[data-theme="dark"] .host-control-card .error { color: #FFB4A8 !important; }
 
 /* Main workspace refinement — phase 2. Keep transfer and pairing behavior unchanged. */
 :root {
-  --air-bg: #ECECEE;
-  --air-surface: #FAFAFB;
+  --air-bg: #EAF0F9;
+  --air-surface: #F7FAFF;
   --air-surface-raised: #FFFFFF;
-  --air-surface-soft: #F1F1F3;
-  --air-text: #141518;
-  --air-muted: #5C5F66;
-  --air-accent: #B83F24;
+  --air-surface-soft: #EEF3FC;
+  --air-text: #111827;
+  --air-muted: #4F5D75;
+  --air-accent: #0891B2;
   --air-on-accent: #FFFFFF;
-  --air-line: rgba(20,21,24,.10);
-  --air-line-strong: rgba(20,21,24,.16);
-  --air-shadow: 0 16px 42px rgba(25,28,34,.07);
-  --air-success: #167A59;
-  --air-danger: #B42318;
+  --air-line: rgba(8,145,178,.14);
+  --air-line-strong: rgba(8,145,178,.28);
+  --air-shadow: 0 16px 42px rgba(18,42,78,.08);
+  --air-success: #0F8A68;
+  --air-danger: #C0262D;
 }
 html[data-theme="dark"] {
-  --air-bg: #0E0F12;
-  --air-surface: #1A1C21;
-  --air-surface-raised: #202329;
-  --air-surface-soft: #24272E;
-  --air-text: #F3F3F5;
-  --air-muted: #A4A7AF;
-  --air-accent: #FF7A55;
-  --air-on-accent: #1A0D09;
-  --air-line: rgba(243,243,245,.10);
-  --air-line-strong: rgba(243,243,245,.16);
-  --air-shadow: 0 18px 48px rgba(0,0,0,.25);
-  --air-success: #78D6B1;
-  --air-danger: #FFB4A8;
+  --air-bg: #0A0E17;
+  --air-surface: #131A29;
+  --air-surface-raised: #182135;
+  --air-surface-soft: #1E2940;
+  --air-text: #F0F5FF;
+  --air-muted: #9FB0C9;
+  --air-accent: #55E6DF;
+  --air-on-accent: #062028;
+  --air-line: rgba(85,230,223,.16);
+  --air-line-strong: rgba(85,230,223,.32);
+  --air-shadow: 0 18px 48px rgba(0,0,0,.32);
+  --air-success: #55E6DF;
+  --air-danger: #FF8A8E;
 }
 html[data-theme] body,
 html[data-theme] #root,
@@ -6878,7 +6878,7 @@ html[data-theme="dark"] {
   --air-surface-soft: #292E37 !important;
   --air-text: #F2F3F5 !important;
   --air-muted: #B0B5BE !important;
-  --air-accent: #B85B53 !important;
+  --air-accent: #55E6DF !important;
   --air-accent-strong: #C46B62 !important;
   --air-on-accent: #FFFFFF !important;
   --air-line: rgba(235,238,242,.11) !important;
