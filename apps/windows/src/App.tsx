@@ -1537,7 +1537,9 @@ export default function App() {
         </div>
       )}
       {pendingHostFile && airGrabFlashActive && (
-        <div className="air-grab-screen-flash" aria-hidden="true" />
+        <div className="air-grab-screen-flash" aria-hidden="true">
+          <div className="air-grab-flash-window" />
+        </div>
       )}
       {pendingHostFile && gestureModalOpen && (
         <div className={"air-grab-modal" + (gestureModalClosing ? " is-closing" : "")} role="dialog" aria-modal="true" aria-label="Air Grab file capture">
