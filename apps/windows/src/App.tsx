@@ -1112,7 +1112,7 @@ export default function App() {
             <span className="file-drop-orbit" aria-hidden="true"><i /></span>
             <div className="file-drop-document" aria-hidden="true"><span>＋</span></div>
             <strong>Drop to add to Airling</strong>
-            <small>Your file will be ready to send to your paired phone.</small>
+            <small>Your file will be ready in the send tray.</small>
           </div>
         </div>
       )}
