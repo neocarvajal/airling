@@ -5110,3 +5110,137 @@ body { min-height:100dvh; height:auto; overflow-x:hidden; overflow-y:auto; }
   24% { opacity:1; transform:scale(1); }
   100% { opacity:0; transform:scale(1.035); }
 }
+
+
+/* Appearance system: scoped tokens for the primary Windows workspace. */
+:root {
+  --air-bg: #ECECEE;
+  --air-surface: #FAFAFB;
+  --air-text: #141518;
+  --air-muted: #5C5F66;
+  --air-accent: #B83F24;
+  --air-on-accent: #FFFFFF;
+  --air-line: rgba(20,21,24,.10);
+  --air-shadow: 0 16px 42px rgba(25,28,34,.08);
+}
+html[data-theme="dark"] {
+  --air-bg: #0E0F12;
+  --air-surface: #1A1C21;
+  --air-text: #F3F3F5;
+  --air-muted: #A4A7AF;
+  --air-accent: #FF7A55;
+  --air-on-accent: #1A0D09;
+  --air-line: rgba(243,243,245,.10);
+  --air-shadow: 0 18px 48px rgba(0,0,0,.24);
+}
+html[data-theme] body,
+html[data-theme] #root,
+html[data-theme] .radix-themes {
+  color: var(--air-text) !important;
+  background: var(--air-bg) !important;
+  color-scheme: light;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] #root,
+html[data-theme="dark"] .radix-themes { color-scheme: dark; }
+html[data-theme] .shell { color: var(--air-text); }
+html[data-theme] .quick-settings,
+html[data-theme] .devices,
+html[data-theme] .pairing-panel,
+html[data-theme] .diagnostics-panel,
+html[data-theme] .host-control-card {
+  color: var(--air-text) !important;
+  border-color: var(--air-line) !important;
+  background: var(--air-surface) !important;
+  box-shadow: var(--air-shadow) !important;
+}
+html[data-theme] .host-control-card {
+  background:
+    radial-gradient(ellipse 75% 42% at 100% 0%, color-mix(in srgb,var(--air-accent) 9%,transparent),transparent 72%),
+    var(--air-surface) !important;
+}
+html[data-theme] .quick-settings :is(strong, h2, label),
+html[data-theme] .devices :is(strong, h2, h3),
+html[data-theme] .pairing-panel :is(strong, h2, h3),
+html[data-theme] .host-control-card :is(h2, h3, strong),
+html[data-theme] .host-switch-copy strong { color: var(--air-text) !important; }
+html[data-theme] .quick-settings :is(small, p),
+html[data-theme] .devices :is(small, p),
+html[data-theme] .pairing-panel :is(small, p),
+html[data-theme] .host-control-card :is(small, p),
+html[data-theme] .status,
+html[data-theme] .intro { color: var(--air-muted) !important; }
+html[data-theme] .app-nav,
+html[data-theme] .host-dropzone,
+html[data-theme] .host-pairing-details,
+html[data-theme] .transfer-progress,
+html[data-theme] .host-arrival-banner,
+html[data-theme] .history-entry-row {
+  color: var(--air-text);
+  border-color: var(--air-line);
+  background: color-mix(in srgb,var(--air-surface) 88%,transparent);
+}
+html[data-theme] .app-nav-item { color: var(--air-muted); }
+html[data-theme] .app-nav-item.active { color: var(--air-accent); }
+html[data-theme] .select-device,
+html[data-theme] .pair,
+html[data-theme] .scan {
+  color: var(--air-on-accent) !important;
+  background: var(--air-accent) !important;
+}
+html[data-theme] .theme-select {
+  min-width: 116px;
+  min-height: 42px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--air-line);
+  border-radius: 12px;
+  color: var(--air-text);
+  background: var(--air-bg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+html[data-theme] .theme-select:focus-visible {
+  outline: 2px solid var(--air-accent);
+  outline-offset: 2px;
+}
+html[data-theme="dark"] .history-window,
+html[data-theme="dark"] .file-drop-card {
+  color: var(--air-text);
+  border-color: var(--air-line);
+  background: rgba(26,28,33,.94);
+}
+html[data-theme="dark"] .history-overlay,
+html[data-theme="dark"] .file-drop-overlay {
+  background: rgba(8,9,11,.78);
+}
+html[data-theme="dark"] .app-feedback-slot .notice {
+  color: #9CE9DE;
+  border-color: rgba(156,233,222,.22);
+  background: #172421;
+}
+html[data-theme="dark"] .app-feedback-slot .error {
+  color: #FFB4A8;
+  border-color: rgba(255,122,85,.28);
+  background: #2A1B1A;
+}
+html[data-theme] button:focus-visible,
+html[data-theme] a:focus-visible,
+html[data-theme] input:focus-visible {
+  outline-color: var(--air-accent);
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme] .quick-settings,
+  html[data-theme] .devices,
+  html[data-theme] .pairing-panel,
+  html[data-theme] .diagnostics-panel,
+  html[data-theme] .host-control-card,
+  html[data-theme] .host-pairing-details,
+  html[data-theme] .transfer-progress,
+  html[data-theme] .host-arrival-banner,
+  html[data-theme] .history-entry-row {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--air-surface) !important;
+  }
+}
