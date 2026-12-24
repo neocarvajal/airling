@@ -1762,11 +1762,19 @@ class MainActivity : AppCompatActivity() {
                 text = label
                 isAllCaps = false
                 textSize = 11f
+                minWidth = 0
+                setPadding(dp(6), 0, dp(6), 0)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(themeColor(R.color.accent))
+                setTextColor(themeColor(R.color.on_accent))
                 setOnClickListener {
                     selectedFilter = key
                     buttons.forEach { (filter, control) ->
                         control.isSelected = filter == selectedFilter
-                        control.alpha = if (control.isSelected) 1f else .68f
+                        control.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                            themeColor(if (control.isSelected) R.color.accent else R.color.surface_control)
+                        )
+                        control.setTextColor(themeColor(if (control.isSelected) R.color.on_accent else R.color.text_primary))
+                        control.alpha = 1f
                     }
                     updateList()
                 }
@@ -2374,7 +2382,7 @@ class MainActivity : AppCompatActivity() {
         )
         panel.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            intArrayOf(themeColor(R.color.screen_background), Color.rgb(20, 29, 51), themeColor(R.color.screen_background))
+            intArrayOf(themeColor(R.color.screen_background), themeColor(R.color.surface), themeColor(R.color.screen_background))
         )
         val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         dialog.setContentView(panel)
