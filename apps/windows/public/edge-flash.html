@@ -14,6 +14,15 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .edge-arc{stroke:rgba(91,241,221,.7);stroke-width:3;filter:drop-shadow(0 0 10px rgba(85,230,223,.7))}
 .from-left #edge-arc-right,.from-left #route-from-right,
 .from-right #edge-arc-left,.from-right #route-from-left{display:none}
+.edge-glass{opacity:0;transform-box:fill-box;transform-origin:center;filter:url(#edge-glass-blur);transition:opacity .16s ease,filter .2s ease}
+.edge-glass-body{fill:url(#edge-glass-fill);stroke:url(#edge-glass-stroke);stroke-width:1.5}
+.edge-glass-highlight{fill:none;stroke:rgba(255,255,255,.82);stroke-width:2;stroke-linecap:round;filter:drop-shadow(0 0 8px rgba(175,244,255,.9))}
+.edge-glass-rim{fill:none;stroke:rgba(104,226,244,.72);stroke-width:1;filter:drop-shadow(0 0 12px rgba(83,220,238,.7))}
+.edge-glass-lens{fill:url(#edge-lens-fill);stroke:rgba(237,255,255,.9);stroke-width:1.4;filter:drop-shadow(0 0 14px rgba(91,226,240,.8))}
+.edge-glass-glint{fill:none;stroke:rgba(255,255,255,.86);stroke-width:2.2;stroke-linecap:round}
+body.aura-active .edge-glass{filter:url(#edge-glass-blur) drop-shadow(0 0 18px rgba(83,220,238,.34))}
+body.active .edge-glass{animation:edge-glass-arrive .52s cubic-bezier(.2,.8,.2,1) both}
+@keyframes edge-glass-arrive{0%{opacity:0;filter:blur(9px)}100%{opacity:1;filter:blur(0)}}
 .aura-ring{fill:none;stroke:url(#aura-rainbow);stroke-width:1.6;opacity:0;filter:drop-shadow(0 0 6px rgba(85,230,223,.52));transition:opacity .2s ease,stroke-width .2s ease}
 .aura-core{fill:#fff;opacity:0;filter:drop-shadow(0 0 12px #fff);transition:opacity .16s ease}
 body.aura-active #aura-ring-outer{animation:aura-ripple 1.65s ease-out infinite}\nbody.aura-active #aura-ring-inner{animation:aura-orbit 1.25s ease-in-out infinite}
@@ -46,7 +55,7 @@ body.active .notice{animation:notice-in .34s .42s cubic-bezier(.2,.8,.2,1) both}
 @keyframes file-arrive{0%{opacity:0}12%{opacity:1}82%{opacity:1}100%{opacity:0}}
 @keyframes arrival-burst{0%{opacity:0;transform:scale(.35)}22%{opacity:1;transform:scale(1.08)}65%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.28)}}
 @keyframes notice-in{0%{opacity:0;transform:translate(-18px,0) scale(.96);filter:blur(3px)}65%{opacity:1;transform:translate(2px,0) scale(1.01);filter:blur(0)}100%{opacity:1;transform:translate(0,0) scale(1);filter:blur(0)}}
-@media(prefers-reduced-motion:reduce){body.active .edge-arc,body.active .magnetic-path,body.active .file,body.active .arrival-flash,body.active .notice,body.aura-active .aura-ring,body.aura-active .aura-core{animation:none!important}}
+@media(prefers-reduced-motion:reduce){body.active .edge-glass{animation:none!important}body.active .edge-arc,body.active .magnetic-path,body.active .file,body.active .arrival-flash,body.active .notice,body.aura-active .aura-ring,body.aura-active .aura-core{animation:none!important}}
 </style>
 </head>
 <body class="from-right">
@@ -63,7 +72,40 @@ body.active .notice{animation:notice-in .34s .42s cubic-bezier(.2,.8,.2,1) both}
       <stop offset="0%" stop-color="#ffffff" stop-opacity=".9"/>
       <stop offset="100%" stop-color="#55e6df" stop-opacity=".08"/>
     </linearGradient>
+    <linearGradient id="edge-glass-fill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity=".38"/>
+      <stop offset="38%" stop-color="#9cecf5" stop-opacity=".13"/>
+      <stop offset="100%" stop-color="#6a8cff" stop-opacity=".04"/>
+    </linearGradient>
+    <linearGradient id="edge-glass-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity=".95"/>
+      <stop offset="48%" stop-color="#79e9f2" stop-opacity=".72"/>
+      <stop offset="100%" stop-color="#a58cff" stop-opacity=".45"/>
+    </linearGradient>
+    <radialGradient id="edge-lens-fill">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity=".55"/>
+      <stop offset="55%" stop-color="#8eeaf5" stop-opacity=".18"/>
+      <stop offset="100%" stop-color="#7b8dff" stop-opacity=".02"/>
+    </radialGradient>
+    <filter id="edge-glass-blur" x="-80%" y="-20%" width="260%" height="140%">
+      <feGaussianBlur stdDeviation="1.6"/>
+    </filter>
   </defs>
+
+  <g id="edge-glass-left" class="edge-glass">
+    <path class="edge-glass-body" d="M 0 188 C 44 205 82 254 86 350 C 82 446 44 495 0 512 Z"/>
+    <path class="edge-glass-rim" d="M 2 196 C 48 218 72 270 76 350 C 72 430 48 482 2 504"/>
+    <path class="edge-glass-highlight" d="M 8 218 C 45 242 60 290 63 337"/>
+    <circle class="edge-glass-lens" cx="46" cy="350" r="34"/>
+    <path class="edge-glass-glint" d="M 31 330 Q 43 318 57 327"/>
+  </g>
+  <g id="edge-glass-right" class="edge-glass">
+    <path class="edge-glass-body" d="M 1000 188 C 956 205 918 254 914 350 C 918 446 956 495 1000 512 Z"/>
+    <path class="edge-glass-rim" d="M 998 196 C 952 218 928 270 924 350 C 928 430 952 482 998 504"/>
+    <path class="edge-glass-highlight" d="M 992 218 C 955 242 940 290 937 337"/>
+    <circle class="edge-glass-lens" cx="954" cy="350" r="34"/>
+    <path class="edge-glass-glint" d="M 969 330 Q 957 318 943 327"/>
+  </g>
 
   <!-- Compact edge aura: deliberately kept close to the screen boundary. -->
   <circle id="aura-ring-outer" class="aura-ring" cx="1000" cy="350" r="42"/>
