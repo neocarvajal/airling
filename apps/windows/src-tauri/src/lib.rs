@@ -1303,13 +1303,40 @@ pub fn run() {
         .manage(ActivityStore::default())
         .manage(TransferCancellationState::default())
         .setup(|app| {
-            // Apply the bundled Airling icon to the live window as well as the
-            // executable and installer resources so the taskbar uses the same artwork.
-            if let (Some(icon), Some(window)) = (
-                app.default_window_icon().cloned(),
-                app.get_webview_window("main"),
-            ) {
-                let _ = window.set_icon(icon);
+            // Apply the bundled Airling icon to the live window and create a
+            // resident tray entry so closing the window does not stop file reception.
+            if let Some(icon) = app.default_window_icon().cloned() {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_icon(icon.clone());
+                }
+                let open = tauri::menu::MenuItem::with_id(app, "open", "Open Airling", true, None::<&str>)?;
+                let quit = tauri::menu::MenuItem::with_id(app, "quit", "Quit Airling", true, None::<&str>)?;
+                let menu = tauri::menu::Menu::with_items(app, &[&open, &quit])?;
+                let _tray = tauri::tray::TrayIconBuilder::new()
+                    .icon(icon)
+                    .tooltip("Airling — ready to receive files")
+                    .menu(&menu)
+                    .on_menu_event(|app, event| match event.id().as_ref() {
+                        "open" => {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.unminimize();
+                                let _ = window.set_focus();
+                            }
+                        }
+                        "quit" => app.exit(0),
+                        _ => {}
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if matches!(event, tauri::tray::TrayIconEvent::DoubleClick { .. }) {
+                            if let Some(window) = tray.app_handle().get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.unminimize();
+                                let _ = window.set_focus();
+                            }
+                        }
+                    })
+                    .build(app)?;
             }
 
             // Host preferences are persisted so sharing/discovery switches retain their
@@ -1351,10 +1378,24 @@ pub fn run() {
         .expect("failed to build Airling desktop application");
 
     app.run(|app_handle, event| {
-        // Stop the embedded Node server as soon as Windows requests application exit.
-        // This releases the bundled node.exe image before NSIS attempts to remove it.
-        if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
-            host_server::stop_embedded_server(&app_handle);
+        match event {
+            tauri::RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::CloseRequested { api, .. },
+                ..
+            } if label == "main" => {
+                // Closing the main window hides it; the host server and event
+                // listener remain alive until the user explicitly quits from tray.
+                api.prevent_close();
+                if let Some(window) = app_handle.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+            }
+            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
+                // Explicit tray Quit still shuts down the embedded server cleanly.
+                host_server::stop_embedded_server(&app_handle);
+            }
+            _ => {}
         }
     });
 }
