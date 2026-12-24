@@ -15,4 +15,11 @@
     <color name="text_hint">#858A94</color>
     <color name="surface_outline">#26F3F3F5</color>
     <color name="surface_glass">#E61A1C21</color>
+
+    <color name="status_success">#78D6B1</color>
+    <color name="status_success_bg">#172A23</color>
+    <color name="status_error">#FFB4A8</color>
+    <color name="status_error_bg">#2A1B1A</color>
+    <color name="status_pending">#C7B4F2</color>
+    <color name="status_pending_bg">#282238</color>
 </resources>
