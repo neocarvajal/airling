@@ -1352,41 +1352,36 @@ pub fn run() {
                     .build(app)?;
             }
 
-            // A tiny transparent edge overlay lives independently from the main
-            // window so incoming files can animate at the laptop's right edge while
-            // the dashboard is hidden in the system tray.
+            // A transparent, click-through overlay animates an incoming file
+            // from the laptop's left edge toward the Windows notification area.
             let monitor = app.primary_monitor().ok().flatten().or_else(|| {
                 app.get_webview_window("main").and_then(|window| window.current_monitor().ok().flatten())
             });
-            let (edge_x, edge_y) = if let Some(monitor) = monitor {
+            if let Some(monitor) = monitor {
                 let scale = monitor.scale_factor();
                 let position = monitor.position();
                 let size = monitor.size();
-                (
-                    (position.x as f64 + size.width as f64) / scale - 160.0,
-                    (position.y as f64 + size.height as f64 / 2.0) / scale - 140.0,
+                if let Ok(window) = WebviewWindowBuilder::new(
+                    app,
+                    "edge-flash",
+                    WebviewUrl::App("edge-flash.html".into()),
                 )
-            } else {
-                (0.0, 0.0)
-            };
-            if let Err(error) = WebviewWindowBuilder::new(
-                app,
-                "edge-flash",
-                WebviewUrl::App("edge-flash.html".into()),
-            )
-            .title("Airling Edge Transfer")
-            .decorations(false)
-            .transparent(true)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .resizable(false)
-            .focused(false)
-            .visible(false)
-            .inner_size(160.0, 280.0)
-            .position(edge_x, edge_y)
-            .build()
-            {
-                eprintln!("Could not create the Edge Transfer screen overlay: {error}");
+                .title("Airling Edge Transfer")
+                .decorations(false)
+                .transparent(true)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .focused(false)
+                .visible(false)
+                .inner_size(size.width as f64 / scale, size.height as f64 / scale)
+                .position(position.x as f64 / scale, position.y as f64 / scale)
+                .build()
+                {
+                    let _ = window.set_ignore_cursor_events(true);
+                } else {
+                    eprintln!("Could not create the Airling Edge Transfer animation overlay.");
+                }
             }
 
             // Host preferences are persisted so sharing/discovery switches retain their
