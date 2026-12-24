@@ -1065,6 +1065,61 @@ export default function App() {
           )}
         </div>
         {hostServerStatus.message && <p className="error" role="alert">{hostServerStatus.message}</p>}
+
+        {hostServerStatus.status === "running" && (
+          <details className="compact-pairing">
+            <summary>Pair a new device</summary>
+          <div className="host-pairing">
+            <div className="host-pairing-intro">
+              <div>
+                <strong>Pair a new device</strong>
+                <small>{hostServerStatus.discoverable
+                  ? "Generate a temporary QR to connect another Airling device securely."
+                  : "Enable local network visibility before creating a pairing QR."}</small>
+              </div>
+              <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || updatingHostSettings || !hostServerStatus.discoverable}>
+                {creatingHostPairing ? "Generating…" : !hostServerStatus.discoverable ? "Enable visibility to pair" : hostPairingInfo ? "New QR" : "Generate QR"}
+              </button>
+            </div>
+            {hostPairingInfo && (
+              <div className={"host-pairing-details" + (hostPairingClosing ? " is-closing" : "")}>
+                <div className="host-qr-layout">
+                  <div className="host-qr-frame">
+                    <img
+                      className="host-pairing-qr"
+                      src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(hostPairingInfo.qrSvg)}
+                      alt="Secure Airling device pairing QR code"
+                    />
+                  </div>
+                  <div className="host-qr-copy">
+                    <span className="host-qr-kicker">SCAN TO CONNECT</span>
+                    <strong>Open Airling on your phone</strong>
+                    <small>Scan once to connect. Airling securely saves the pairing and reconnects automatically after app or PC restarts.</small>
+                    <div className="host-code-row">
+                      <div>
+                        <small>BACKUP PAIRING CODE · 3 MINUTES</small>
+                        <strong className="host-code">{hostPairingInfo.code}</strong>
+                      </div>
+                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy</button>
+                    </div>
+                    <div className="host-code-row">
+                      <div>
+                        <small>THIS PC · LOCAL IP ADDRESS</small>
+                        <strong className="host-code">{hostPairingInfo.hostAddress}</strong>
+                      </div>
+                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.hostAddress, "Host IP address")}>Copy IP</button>
+                    </div>
+                  </div>
+                </div>
+                <div className="host-verification-code">
+                  <small>MANUAL PAIRING · VERIFY THIS NUMBER ON BOTH DEVICES</small>
+                  <strong>{hostPairingInfo.verificationCode}</strong>
+                </div>
+              </div>
+            )}
+          </div>
+          </details>
+        )}
       </section>
 
       <div className="app-feedback-slot" aria-live="polite">
@@ -1180,60 +1235,7 @@ export default function App() {
         )}
 
 
-        {hostServerStatus.status === "running" && (
-          <details className="compact-pairing">
-            <summary>Pair a new device</summary>
-          <div className="host-pairing">
-            <div className="host-pairing-intro">
-              <div>
-                <strong>Pair a new device</strong>
-                <small>{hostServerStatus.discoverable
-                  ? "Generate a temporary QR to connect another Airling device securely."
-                  : "Enable local network visibility before creating a pairing QR."}</small>
-              </div>
-              <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || updatingHostSettings || !hostServerStatus.discoverable}>
-                {creatingHostPairing ? "Generating…" : !hostServerStatus.discoverable ? "Enable visibility to pair" : hostPairingInfo ? "New QR" : "Generate QR"}
-              </button>
-            </div>
-            {hostPairingInfo && (
-              <div className={"host-pairing-details" + (hostPairingClosing ? " is-closing" : "")}>
-                <div className="host-qr-layout">
-                  <div className="host-qr-frame">
-                    <img
-                      className="host-pairing-qr"
-                      src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(hostPairingInfo.qrSvg)}
-                      alt="Secure Airling device pairing QR code"
-                    />
-                  </div>
-                  <div className="host-qr-copy">
-                    <span className="host-qr-kicker">SCAN TO CONNECT</span>
-                    <strong>Open Airling on your phone</strong>
-                    <small>Scan once to connect. Airling securely saves the pairing and reconnects automatically after app or PC restarts.</small>
-                    <div className="host-code-row">
-                      <div>
-                        <small>BACKUP PAIRING CODE · 3 MINUTES</small>
-                        <strong className="host-code">{hostPairingInfo.code}</strong>
-                      </div>
-                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.code, "Pairing code")}>Copy</button>
-                    </div>
-                    <div className="host-code-row">
-                      <div>
-                        <small>THIS PC · LOCAL IP ADDRESS</small>
-                        <strong className="host-code">{hostPairingInfo.hostAddress}</strong>
-                      </div>
-                      <button className="select-device" onClick={() => copyHostValue(hostPairingInfo.hostAddress, "Host IP address")}>Copy IP</button>
-                    </div>
-                  </div>
-                </div>
-                <div className="host-verification-code">
-                  <small>MANUAL PAIRING · VERIFY THIS NUMBER ON BOTH DEVICES</small>
-                  <strong>{hostPairingInfo.verificationCode}</strong>
-                </div>
-              </div>
-            )}
-          </div>
-          </details>
-        )}
+
       </section>
 
       <section className="devices" aria-live="polite">
