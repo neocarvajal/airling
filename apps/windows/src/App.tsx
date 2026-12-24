@@ -1721,7 +1721,7 @@ export default function App() {
                         <span>A temporary QR code and backup pairing details will appear here.</span>
                         <button
                           className="pair"
-                          onClick={createHostPairing}
+                          onClick={() => { void createHostPairing(); }}
                           disabled={creatingHostPairing || updatingHostSettings || !hostServerStatus.discoverable}
                         >
                           {creatingHostPairing ? "Generating…" : !hostServerStatus.discoverable ? "Enable visibility in Settings" : "Generate QR code"}
