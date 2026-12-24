@@ -7533,3 +7533,25 @@ html[data-theme] .files-page {
 @media (prefers-reduced-motion: reduce) {
   .host-qr-glass,.host-qr-glass-sheen,.host-qr-crystal-trigger { transition: none !important; }
 }
+
+/* Preserve the complete low-error-correction QR matrix and its quiet zone. */
+.host-qr-glass { align-content: start; }
+.host-qr-glass .host-qr-frame {
+  width: 278px;
+  height: 278px;
+  margin-top: 4px;
+  align-self: start;
+}
+.host-qr-crystal-trigger {
+  top: auto;
+  bottom: 5px;
+  left: 50%;
+  width: 25px;
+  height: 25px;
+  transform: translateX(-50%);
+}
+.host-qr-crystal-trigger span { font-size: 13px; }
+.host-qr-crystal-trigger:hover:not(:disabled) {
+  transform: translateX(-50%) scale(1.12) rotateY(12deg);
+}
+.host-qr-crystal-trigger:active:not(:disabled) { transform: translateX(-50%) scale(.92); }
