@@ -1469,7 +1469,7 @@ class MainActivity : AppCompatActivity() {
         receiveAnimationPanel.visibility = View.VISIBLE
         findViewById<Button>(R.id.receiveViewButton).visibility = View.VISIBLE
         findViewById<Button>(R.id.receiveSaveButton).visibility = View.VISIBLE
-        showIncomingFileBounce(transfer.fileName, "New file · Preparing preview…")
+        showIncomingFileBounce(transfer.fileName, "Arrived from your PC", immersive = true)
         receiveAnimationPanel.alpha = 0f
         receiveAnimationPanel.translationY = 12f
         receiveAnimationPanel.animate().alpha(1f).translationY(0f).setDuration(260).start()
@@ -1636,17 +1636,79 @@ class MainActivity : AppCompatActivity() {
                 }
                 elevation = dp(14).toFloat()
             }
-            val fileGlyph = TextView(this).apply {
-                text = fileTypeIcon(fileName)
-                textSize = 27f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                gravity = android.view.Gravity.CENTER
-                setTextColor(android.graphics.Color.WHITE)
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(accent)
-                    cornerRadius = dp(18).toFloat()
+            val vectorDocument = object : View(this) {
+                private val paper = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.rgb(248, 250, 255)
+                    style = android.graphics.Paint.Style.FILL
                 }
+                private val outline = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accent
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = 4.5f
+                    strokeJoin = android.graphics.Paint.Join.ROUND
+                }
+                private val foldPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.argb(
+                        48,
+                        android.graphics.Color.red(accent),
+                        android.graphics.Color.green(accent),
+                        android.graphics.Color.blue(accent)
+                    )
+                    style = android.graphics.Paint.Style.FILL
+                }
+                private val detail = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accent
+                    alpha = 175
+                    strokeWidth = 4f
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                }
+                private val badgePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accent
+                    textAlign = android.graphics.Paint.Align.CENTER
+                    textSize = 13f
+                    typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                }
+
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    super.onDraw(canvas)
+                    val checkpoint = canvas.save()
+                    canvas.scale(width / 180f, height / 160f)
+                    val page = android.graphics.Path().apply {
+                        moveTo(43f, 10f)
+                        lineTo(112f, 10f)
+                        lineTo(145f, 43f)
+                        lineTo(145f, 149f)
+                        quadraticTo(145f, 155f, 138f, 155f)
+                        lineTo(43f, 155f)
+                        quadraticTo(36f, 155f, 36f, 148f)
+                        lineTo(36f, 17f)
+                        quadraticTo(36f, 10f, 43f, 10f)
+                        close()
+                    }
+                    canvas.drawPath(page, paper)
+                    canvas.drawPath(page, outline)
+                    val foldedCorner = android.graphics.Path().apply {
+                        moveTo(112f, 11f)
+                        lineTo(112f, 39f)
+                        quadraticTo(112f, 44f, 118f, 44f)
+                        lineTo(144f, 44f)
+                        close()
+                    }
+                    canvas.drawPath(foldedCorner, foldPaint)
+                    canvas.drawLine(112f, 12f, 112f, 38f, outline)
+                    canvas.drawLine(113f, 43f, 143f, 43f, outline)
+                    canvas.drawLine(58f, 69f, 119f, 69f, detail)
+                    canvas.drawLine(58f, 86f, 119f, 86f, detail)
+                    canvas.drawLine(58f, 103f, 105f, 103f, detail)
+                    val badge = android.graphics.RectF(77f, 119f, 132f, 143f)
+                    canvas.drawRoundRect(badge, 7f, 7f, foldPaint)
+                    canvas.drawRoundRect(badge, 7f, 7f, outline)
+                    canvas.drawText(extension.take(5), badge.centerX(), 136f, badgePaint)
+                    canvas.restoreToCount(checkpoint)
+                }
+            }.apply {
                 elevation = dp(8).toFloat()
+                contentDescription = "$extension document"
             }
             val format = TextView(this).apply {
                 text = extension
@@ -1679,7 +1741,22 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(themeColor(R.color.text_secondary))
                 setPadding(0, dp(12), 0, 0)
             }
-            document.addView(fileGlyph, android.widget.LinearLayout.LayoutParams(dp(142), dp(126)))
+            document.addView(vectorDocument, android.widget.LinearLayout.LayoutParams(dp(142), dp(126)))
+            vectorDocument.scaleX = .72f
+            vectorDocument.scaleY = .72f
+            vectorDocument.rotation = -8f
+            vectorDocument.animate()
+                .scaleX(1.08f).scaleY(1.08f).rotation(3f)
+                .setDuration(520)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.35f))
+                .withEndAction {
+                    vectorDocument.animate()
+                        .scaleX(1f).scaleY(1f).rotation(0f)
+                        .setDuration(220)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .start()
+                }
+                .start()
             document.addView(format)
             document.addView(line, android.widget.LinearLayout.LayoutParams(dp(112), dp(1)).apply {
                 topMargin = dp(13)
