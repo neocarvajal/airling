@@ -7348,3 +7348,91 @@ html[data-theme] .files-page {
 @media (prefers-reduced-motion: reduce) {
   .air-grab-screen-flash { animation: none !important; }
 }
+
+
+/* Keep Auto Flash as an in-flow light panel; it must never cover the workspace. */
+.air-grab-screen-flash {
+  position: relative !important;
+  z-index: 0 !important;
+  top: auto !important;
+  left: auto !important;
+  width: min(640px, 100%) !important;
+  height: clamp(64px, 12vh, 104px) !important;
+  min-height: 64px !important;
+  margin: 0 auto 10px !important;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.98);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 100%, #fff, rgba(255,255,255,.9) 58%, rgba(245,251,255,.82)),
+    #fff;
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.9),
+    0 0 30px 12px rgba(255,255,255,.72),
+    0 8px 28px rgba(255,255,255,.42),
+    inset 0 0 36px rgba(255,255,255,.98);
+  transform: none !important;
+  pointer-events: none;
+  animation: air-grab-light-stage-in 180ms ease-out both;
+}
+.air-grab-flash-window {
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(255,255,255,.98);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff, rgba(255,255,255,.82));
+  box-shadow: inset 0 0 28px rgba(255,255,255,.98);
+}
+.air-grab-modal {
+  z-index: 1400 !important;
+  place-items: end center !important;
+  padding: 16px 20px !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.air-grab-modal-card {
+  position: relative;
+  z-index: 1;
+  max-height: min(62vh, 540px) !important;
+}
+.air-grab-modal-card .air-grab-screen-flash {
+  width: 100% !important;
+  height: 76px !important;
+  min-height: 76px !important;
+  margin-bottom: 2px !important;
+}
+.air-grab-cancel {
+  position: sticky;
+  bottom: 0;
+  flex: 0 0 auto;
+  width: min(100%, 320px);
+  margin-top: auto !important;
+  box-shadow: 0 0 0 8px rgba(244,249,251,.76);
+}
+.host-gesture-flash-toggle.is-enabled,
+.air-grab-flash-toggle.is-enabled {
+  color: #08746e;
+  border-color: rgba(8,127,130,.48);
+  background: rgba(216,245,239,.98);
+}
+.host-gesture-flash-toggle.is-active,
+.air-grab-flash-toggle.is-active {
+  color: #fff !important;
+  border-color: #087f82 !important;
+  background: linear-gradient(135deg,#27b5a8,#087f82) !important;
+  box-shadow: 0 0 0 3px rgba(39,181,168,.16), 0 4px 14px rgba(8,127,130,.2);
+}
+@media (max-height: 620px) {
+  .air-grab-modal { padding-bottom: 10px !important; }
+  .air-grab-modal-card { max-height: 64vh !important; padding-block: 14px !important; }
+  .air-grab-modal-card .air-grab-screen-flash { height: 58px !important; min-height: 58px !important; }
+}
+@media (max-width: 560px) {
+  .air-grab-modal { padding: 10px 12px !important; }
+  .air-grab-modal-card { max-height: 66vh !important; }
+  .air-grab-screen-flash { height: 64px !important; min-height: 64px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .air-grab-screen-flash { animation: none !important; }
+}
