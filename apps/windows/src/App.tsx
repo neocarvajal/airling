@@ -1200,9 +1200,11 @@ export default function App() {
               <strong>Send to this Android</strong>
               <small>Choose a file or drop it into this window. Open your hand, then close it to grab and send.</small>
             </div>
-            <Button className="select-device" color="jade" variant="soft" size="2" onClick={chooseHostFile} disabled={launchingHostTransfer || cancelingHostFile || uploading || downloadingTransferId.length > 0}>
-              {pendingHostFile ? "Choose another file" : "Choose file"}
-            </Button>
+            {pendingHostFile && (
+              <Button className="select-device" color="jade" variant="soft" size="2" onClick={chooseHostFile} disabled={launchingHostTransfer || cancelingHostFile || uploading || downloadingTransferId.length > 0}>
+                Choose another file
+              </Button>
+            )}
           </div>
           {pendingHostFile && (
             <>
