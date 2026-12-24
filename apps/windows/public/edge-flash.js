@@ -1,6 +1,8 @@
 const outer = document.getElementById("aura-ring-outer");
 const inner = document.getElementById("aura-ring-inner");
 const core = document.getElementById("aura-core");
+const edgeGlassLeft = document.getElementById("edge-glass-left");
+const edgeGlassRight = document.getElementById("edge-glass-right");
 const motionPath = document.getElementById("file-motion-path");
 const leftRoute = document.getElementById("route-from-left");
 const rightRoute = document.getElementById("route-from-right");
@@ -21,6 +23,11 @@ window.updateEdgeAura = (y, progress, side = "right") => {
   const edge = normalizedSide(side);
   const centerX = edge === "left" ? 0 : 1000;
   const centerY = 180 + normalized * 340;
+  const glass = edge === "left" ? edgeGlassLeft : edgeGlassRight;
+  const inactiveGlass = edge === "left" ? edgeGlassRight : edgeGlassLeft;
+  glass.style.opacity = String(active ? 0.48 + strength * 0.48 : 0);
+  glass.style.transform = `translateY(${centerY - 350}px) scale(${0.92 + strength * 0.1})`;
+  inactiveGlass.style.opacity = "0";
   for (const ring of [outer, inner, core]) {
     ring.setAttribute("cx", String(centerX));
     ring.setAttribute("cy", String(centerY));
