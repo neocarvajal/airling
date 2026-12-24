@@ -1,199 +1,544 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView android:id="@+id/rootScrollView" xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:fillViewport="true" android:background="#0b1020">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="22dp">
-        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical">
-            <ImageView android:layout_width="34dp" android:layout_height="34dp"
-                android:src="@mipmap/ic_launcher" android:contentDescription="Airling logo" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginStart="9dp" android:text="airling" android:textColor="#55E6DF"
-                android:textSize="18sp" android:textStyle="bold" />
+    android:id="@+id/rootScrollView"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#080A0F"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:overScrollMode="never">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="24dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <ImageView
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:contentDescription="Airling logo"
+                android:src="@mipmap/ic_launcher" />
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:letterSpacing="-0.03"
+                android:text="airling"
+                android:textColor="#F4F6FA"
+                android:textSize="21sp"
+                android:textStyle="bold" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/status_pill"
+                android:paddingHorizontal="11dp"
+                android:paddingVertical="7dp"
+                android:text="PRIVATE · LOCAL"
+                android:textColor="#8DE5D4"
+                android:textSize="9sp"
+                android:letterSpacing="0.08"
+                android:textStyle="bold" />
         </LinearLayout>
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="22dp" android:text="Connect your phone"
-            android:textColor="#F3F6FF" android:textSize="30sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="7dp" android:layout_marginBottom="14dp"
-            android:text="Keep your phone and Windows PC on the same Wi-Fi network. Scan the QR shown in Airling on Windows. You only need to pair once."
-            android:textColor="#A0AEC8" android:textSize="14sp" />
-        <FrameLayout android:id="@+id/scannerContainer" android:layout_width="match_parent"
-            android:layout_height="300dp" android:background="#141D33">
-            <androidx.camera.view.PreviewView android:id="@+id/cameraPreview"
-                android:layout_width="match_parent" android:layout_height="match_parent"
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="YOUR PRIVATE FILE SPACE"
+                android:textColor="#8DE5D4"
+                android:textSize="10sp"
+                android:letterSpacing="0.16"
+                android:textStyle="bold" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Move files.\nMove freely."
+                android:textColor="#F4F6FA"
+                android:textSize="34sp"
+                android:lineSpacingExtra="-2dp"
+                android:fontFamily="sans"
+                android:textStyle="bold" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="9dp"
+                android:layout_marginBottom="18dp"
+                android:text="A private connection between your phone and PC. No cloud, no detours."
+                android:textColor="#929BAA"
+                android:textSize="13sp"
+                android:lineSpacingExtra="3dp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/scannerContainer"
+            android:layout_width="match_parent"
+            android:layout_height="292dp"
+            android:background="@drawable/hero_surface"
+            android:clipToOutline="true">
+            <androidx.camera.view.PreviewView
+                android:id="@+id/cameraPreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
                 app:scaleType="fillCenter" />
-            <View android:layout_width="230dp" android:layout_height="230dp"
-                android:layout_gravity="center" android:background="@drawable/scan_frame" />
-            <View android:id="@+id/scanLine" android:layout_width="190dp"
-                android:layout_height="3dp" android:layout_gravity="center"
-                android:background="@drawable/scan_beam" android:visibility="gone" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="14dp"
-                android:paddingHorizontal="12dp" android:paddingVertical="7dp"
-                android:background="#CC0B1020" android:text="Point at the QR code on your PC"
-                android:textColor="#F3F6FF" android:textSize="12sp" />
+            <View
+                android:layout_width="230dp"
+                android:layout_height="230dp"
+                android:layout_gravity="center"
+                android:background="@drawable/scan_frame" />
+            <View
+                android:id="@+id/scanLine"
+                android:layout_width="190dp"
+                android:layout_height="3dp"
+                android:layout_gravity="center"
+                android:background="@drawable/scan_beam"
+                android:visibility="gone" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginBottom="14dp"
+                android:background="#D9080A0F"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="9dp"
+                android:text="Align the QR code inside the frame"
+                android:textColor="#F4F6FA"
+                android:textSize="12sp" />
         </FrameLayout>
-        <LinearLayout android:id="@+id/manualPairingPanel" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical"
-            android:layout_marginTop="16dp" android:padding="14dp" android:background="@drawable/panel_surface">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Can't scan the QR?" android:textColor="#F3F6FF"
-                android:textSize="16sp" android:textStyle="bold" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" android:layout_marginBottom="10dp"
-                android:text="Scan the QR, find the PC automatically, select a nearby device, or enter its local address. Then enter the six-digit code and verify the security number."
-                android:textColor="#A0AEC8" android:textSize="12sp" />
-            <Button android:id="@+id/discoverDevicesButton" android:layout_width="match_parent"
-                android:layout_height="46dp" android:layout_marginBottom="8dp"
-                android:backgroundTint="#253d63" android:text="Find nearby Airling devices"
-                android:textAllCaps="false" android:textColor="#F3F6FF" />
-            <LinearLayout android:id="@+id/discoveredDevicesContainer" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:orientation="vertical" />
-            <EditText android:id="@+id/manualHostAddress" android:layout_width="match_parent"
-                android:layout_height="52dp" android:layout_marginTop="8dp"
-                android:hint="Optional PC address (e.g. 192.168.1.20)"
-                android:inputType="textUri" android:singleLine="true"
-                android:textColor="#F3F6FF" android:textColorHint="#98A8C6"
-                android:backgroundTint="#55E6DF" />
-            <EditText android:id="@+id/manualPairingCode" android:layout_width="match_parent"
-                android:layout_height="52dp" android:hint="6-digit pairing code"
-                android:inputType="number" android:imeOptions="actionDone" android:maxLength="6" android:singleLine="true"
-                android:textColor="#F3F6FF" android:textColorHint="#98A8C6"
-                android:backgroundTint="#55E6DF" />
-            <LinearLayout android:id="@+id/manualVerificationPanel" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:orientation="vertical"
-                android:visibility="gone" android:layout_marginTop="12dp" android:padding="12dp"
-                android:background="#0b1020">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="Security check" android:textColor="#F3F6FF"
-                    android:textSize="15sp" android:textStyle="bold" />
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+
+        <LinearLayout
+            android:id="@+id/manualPairingPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/panel_surface"
+            android:orientation="vertical"
+            android:padding="17dp">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Connect to your PC"
+                android:textColor="#F4F6FA"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:layout_marginBottom="13dp"
+                android:text="Scan the Airling QR code on Windows. You only need to pair once."
+                android:textColor="#929BAA"
+                android:textSize="12sp"
+                android:lineSpacingExtra="2dp" />
+            <Button
+                android:id="@+id/discoverDevicesButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginBottom="8dp"
+                android:backgroundTint="#26333C"
+                android:text="Find nearby Airling devices"
+                android:textAllCaps="false"
+                android:textColor="#F4F6FA" />
+            <LinearLayout
+                android:id="@+id/discoveredDevicesContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+            <EditText
+                android:id="@+id/manualHostAddress"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#65CDBD"
+                android:hint="Optional PC address"
+                android:inputType="textUri"
+                android:singleLine="true"
+                android:textColor="#F4F6FA"
+                android:textColorHint="#778391" />
+            <EditText
+                android:id="@+id/manualPairingCode"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:backgroundTint="#65CDBD"
+                android:hint="6-digit pairing code"
+                android:inputType="number"
+                android:imeOptions="actionDone"
+                android:maxLength="6"
+                android:singleLine="true"
+                android:textColor="#F4F6FA"
+                android:textColorHint="#778391" />
+            <LinearLayout
+                android:id="@+id/manualVerificationPanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/inner_surface"
+                android:orientation="vertical"
+                android:padding="13dp"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Security check"
+                    android:textColor="#F4F6FA"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Make sure this number matches the one shown in Airling on Windows."
-                    android:textColor="#A0AEC8" android:textSize="12sp" />
-                <TextView android:id="@+id/manualVerificationCode" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                    android:text="000000" android:textColor="#55E6DF" android:textSize="28sp"
-                    android:fontFamily="monospace" android:textStyle="bold" android:letterSpacing="0.18" />
-                <Button android:id="@+id/confirmManualPairButton" android:layout_width="match_parent"
-                    android:layout_height="48dp" android:layout_marginTop="8dp"
-                    android:backgroundTint="#55E6DF" android:text="Numbers match — connect"
-                    android:textAllCaps="false" android:textColor="#0b1020" />
-                <Button android:id="@+id/cancelManualPairButton" android:layout_width="match_parent"
-                    android:layout_height="44dp" android:text="Cancel"
-                    android:textAllCaps="false" android:textColor="#F3F6FF"
-                    android:backgroundTint="#253d63" />
+                    android:textColor="#929BAA"
+                    android:textSize="12sp" />
+                <TextView
+                    android:id="@+id/manualVerificationCode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="monospace"
+                    android:letterSpacing="0.18"
+                    android:text="000000"
+                    android:textColor="#8DE5D4"
+                    android:textSize="28sp"
+                    android:textStyle="bold" />
+                <Button
+                    android:id="@+id/confirmManualPairButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:backgroundTint="#8DE5D4"
+                    android:text="Numbers match — connect"
+                    android:textAllCaps="false"
+                    android:textColor="#071014" />
+                <Button
+                    android:id="@+id/cancelManualPairButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:backgroundTint="#26333C"
+                    android:text="Cancel"
+                    android:textAllCaps="false"
+                    android:textColor="#F4F6FA" />
             </LinearLayout>
-            <Button android:id="@+id/manualPairButton" android:layout_width="match_parent"
-                android:layout_height="50dp" android:layout_marginTop="8dp"
-                android:backgroundTint="#253d63" android:text="Pair with code"
-                android:textAllCaps="false" android:textColor="#F3F6FF" />
+            <Button
+                android:id="@+id/manualPairButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#26333C"
+                android:text="Pair with code"
+                android:textAllCaps="false"
+                android:textColor="#F4F6FA" />
         </LinearLayout>
-        <LinearLayout android:id="@+id/transferPanel" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical"
-            android:visibility="gone" android:layout_marginTop="12dp">
-            <TextView android:id="@+id/statusText" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginBottom="12dp"
-                android:padding="12dp" android:background="@drawable/panel_surface"
-                android:text="Securely paired with Airling" android:textColor="#55E6DF"
+
+        <LinearLayout
+            android:id="@+id/transferPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="CONNECTED DEVICE"
+                        android:textColor="#8DE5D4"
+                        android:textSize="9sp"
+                        android:letterSpacing="0.16"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:text="Your space"
+                        android:textColor="#F4F6FA"
+                        android:textSize="29sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <View
+                    android:layout_width="9dp"
+                    android:layout_height="9dp"
+                    android:background="@drawable/online_dot" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="7dp"
+                    android:text="Paired"
+                    android:textColor="#A5E8D8"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="13dp"
+                android:layout_marginBottom="14dp"
+                android:padding="12dp"
+                android:background="@drawable/panel_surface"
+                android:text="Securely paired with Airling"
+                android:textColor="#8DE5D4"
                 android:textSize="12sp" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Your transfers" android:textColor="#F3F6FF" android:textSize="22sp"
-                android:textStyle="bold" android:layout_marginBottom="8dp" />
-            <TextView android:id="@+id/transferStatus" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:text="Loading transfers…"
-                android:textColor="#A0AEC8" android:textSize="13sp" android:layout_marginBottom="12dp" />
-            <ProgressBar android:id="@+id/transferProgressBar" style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent" android:layout_height="7dp"
-                android:max="1000" android:progress="0" android:progressTint="#55E6DF"
-                android:progressBackgroundTint="#25324E" android:visibility="gone"
-                android:layout_marginBottom="5dp" />
-            <TextView android:id="@+id/transferProgressDetails" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:textColor="#55E6DF"
-                android:textSize="11sp" android:visibility="gone"
-                android:layout_marginBottom="10dp" />
-            <Button android:id="@+id/cancelTransferButton" android:layout_width="match_parent"
-                android:layout_height="42dp" android:layout_marginBottom="10dp"
-                android:text="Cancel transfer" android:textAllCaps="false"
-                android:textColor="#F3F6FF" android:backgroundTint="#63364B"
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/hero_surface"
+                android:orientation="vertical"
+                android:padding="18dp">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="SEND TO YOUR PC"
+                    android:textColor="#8DE5D4"
+                    android:textSize="9sp"
+                    android:letterSpacing="0.15"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Anything you need.\nOne private connection."
+                    android:textColor="#F4F6FA"
+                    android:textSize="22sp"
+                    android:lineSpacingExtra="0dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:layout_marginBottom="15dp"
+                    android:text="Choose a file, then use Air Grab to pull it from your screen."
+                    android:textColor="#A0ACB7"
+                    android:textSize="12sp"
+                    android:lineSpacingExtra="2dp" />
+                <Button
+                    android:id="@+id/uploadButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:backgroundTint="#8DE5D4"
+                    android:text="＋   Choose a file"
+                    android:textAllCaps="false"
+                    android:textColor="#071014"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/panel_surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="15dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Ready to receive"
+                        android:textColor="#F4F6FA"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Keep this phone available for files from your PC."
+                        android:textColor="#929BAA"
+                        android:textSize="11sp"
+                        android:lineSpacingExtra="2dp" />
+                </LinearLayout>
+                <Switch
+                    android:id="@+id/receiveSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:contentDescription="Available to receive files"
+                    android:showText="false"
+                    android:thumbTint="#F4F6FA"
+                    android:trackTint="#53616B" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:layout_marginBottom="7dp"
+                android:text="TRANSFER ACTIVITY"
+                android:textColor="#8C9AA7"
+                android:textSize="10sp"
+                android:letterSpacing="0.15"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/transferStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:text="Loading transfers…"
+                android:textColor="#929BAA"
+                android:textSize="12sp" />
+            <ProgressBar
+                android:id="@+id/transferProgressBar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="7dp"
+                android:layout_marginBottom="5dp"
+                android:max="1000"
+                android:progress="0"
+                android:progressTint="#8DE5D4"
+                android:progressBackgroundTint="#28343D"
                 android:visibility="gone" />
-            <FrameLayout android:id="@+id/receiveAnimationPanel" android:layout_width="match_parent"
-                android:layout_height="176dp" android:layout_marginBottom="12dp"
-                android:padding="14dp" android:background="@drawable/panel_surface" android:visibility="gone">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:orientation="vertical" android:gravity="center">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="AIRLING RECEIVE" android:textColor="#55E6DF"
-                        android:textSize="9sp" android:letterSpacing="0.16" android:textStyle="bold" />
-                    <TextView android:id="@+id/receiveAnimationIcon" android:layout_width="76dp"
-                        android:layout_height="76dp" android:layout_marginTop="5dp"
-                        android:gravity="center" android:text="📄" android:textSize="42sp" />
-                    <TextView android:id="@+id/receiveAnimationLabel" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:layout_marginTop="4dp"
-                        android:gravity="center" android:text="Receiving file…" android:textColor="#F3F6FF"
-                        android:textSize="13sp" android:maxLines="2" />
+            <TextView
+                android:id="@+id/transferProgressDetails"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:textColor="#8DE5D4"
+                android:textSize="11sp"
+                android:visibility="gone" />
+            <Button
+                android:id="@+id/cancelTransferButton"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginBottom="10dp"
+                android:backgroundTint="#57303B"
+                android:text="Cancel transfer"
+                android:textAllCaps="false"
+                android:textColor="#F4F6FA"
+                android:visibility="gone" />
+            <FrameLayout
+                android:id="@+id/receiveAnimationPanel"
+                android:layout_width="match_parent"
+                android:layout_height="176dp"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/panel_surface"
+                android:padding="14dp"
+                android:visibility="gone">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="AIRLING RECEIVE"
+                        android:textColor="#8DE5D4"
+                        android:textSize="9sp"
+                        android:letterSpacing="0.16"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/receiveAnimationIcon"
+                        android:layout_width="76dp"
+                        android:layout_height="76dp"
+                        android:layout_marginTop="5dp"
+                        android:gravity="center"
+                        android:text="📄"
+                        android:textSize="42sp" />
+                    <TextView
+                        android:id="@+id/receiveAnimationLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:maxLines="2"
+                        android:text="Receiving file…"
+                        android:textColor="#F4F6FA"
+                        android:textSize="13sp" />
                 </LinearLayout>
             </FrameLayout>
-
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="horizontal" android:gravity="center_vertical"
-                android:padding="12dp" android:layout_marginBottom="10dp" android:background="@drawable/panel_surface">
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-                    android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Available to receive" android:textColor="#F3F6FF"
-                        android:textSize="14sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Listen for files sent from your PC"
-                        android:textColor="#A0AEC8" android:textSize="11sp" />
-                </LinearLayout>
-                <Switch android:id="@+id/receiveSwitch" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:checked="true"
-                    android:contentDescription="Available to receive files" />
-            </LinearLayout>
-            <LinearLayout android:id="@+id/transferList" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:orientation="vertical"
-                android:importantForAccessibility="yes" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:text="To send a file to Windows, attach it here. Air Grab will open the camera and guide you through the hand gesture."
-                android:textColor="#A0AEC8" android:textSize="12sp" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="8dp">
-                <Button android:id="@+id/uploadButton" android:layout_width="0dp"
-                    android:layout_height="52dp" android:layout_weight="1" android:layout_marginEnd="6dp"
-                    android:text="Choose file" android:textAllCaps="false" android:textColor="#0b1020"
-                    android:backgroundTint="#55E6DF" android:textStyle="bold" />
-                <Button android:id="@+id/refreshButton" android:layout_width="0dp"
-                    android:layout_height="52dp" android:layout_weight="1" android:layout_marginStart="6dp"
-                    android:text="Refresh" android:textAllCaps="false" android:textColor="#F3F6FF"
-                    android:backgroundTint="#253d63" />
-            </LinearLayout>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp" android:text="Attach a file to start Air Grab, or use the sent files and activity shortcuts below."
-                android:textColor="#A0AEC8" android:textSize="11sp" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="horizontal" android:gravity="center_vertical">
-                <Button android:id="@+id/sentFilesButton" android:layout_width="0dp"
-                    android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="6dp"
-                    android:text="Sent files" android:textAllCaps="false"
-                    android:textColor="#55E6DF" android:backgroundTint="#192541" />
-                <Button android:id="@+id/activityHistoryButton" android:layout_width="0dp"
-                    android:layout_height="44dp" android:layout_weight="1" android:layout_marginStart="6dp"
-                    android:text="Recent activity" android:textAllCaps="false"
-                    android:textColor="#A0AEC8" android:backgroundTint="#192541" />
+            <LinearLayout
+                android:id="@+id/transferList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="yes"
+                android:orientation="vertical" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/refreshButton"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_marginEnd="5dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#26333C"
+                    android:text="Refresh"
+                    android:textAllCaps="false"
+                    android:textColor="#D6E0E5" />
+                <Button
+                    android:id="@+id/sentFilesButton"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_marginHorizontal="5dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#26333C"
+                    android:text="Sent files"
+                    android:textAllCaps="false"
+                    android:textColor="#D6E0E5" />
+                <Button
+                    android:id="@+id/activityHistoryButton"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#26333C"
+                    android:text="Activity"
+                    android:textAllCaps="false"
+                    android:textColor="#D6E0E5" />
             </LinearLayout>
         </LinearLayout>
-        <TextView android:id="@+id/securityText" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="14dp"
+
+        <TextView
+            android:id="@+id/securityText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
             android:text="Pairing is protected by a verified TLS certificate. Your phone saves the connection securely for next time."
-            android:textColor="#98A8C6" android:textSize="12sp" />
-        <Button android:id="@+id/scanButton" android:layout_width="match_parent"
-            android:layout_height="50dp" android:layout_marginTop="10dp"
-            android:backgroundTint="#55E6DF" android:text="Scan QR again"
-            android:textAllCaps="false" android:textColor="#0b1020" android:textStyle="bold" />
+            android:textColor="#778391"
+            android:textSize="11sp"
+            android:lineSpacingExtra="2dp" />
+        <Button
+            android:id="@+id/scanButton"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="9dp"
+            android:backgroundTint="#26333C"
+            android:text="Scan QR again"
+            android:textAllCaps="false"
+            android:textColor="#D6E0E5" />
     </LinearLayout>
 </ScrollView>
