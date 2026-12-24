@@ -7555,3 +7555,9 @@ html[data-theme] .files-page {
   transform: translateX(-50%) scale(1.12) rotateY(12deg);
 }
 .host-qr-crystal-trigger:active:not(:disabled) { transform: translateX(-50%) scale(.92); }
+
+.host-qr-glass .host-qr-frame {
+  width: calc(100% - 28px);
+  height: auto;
+  aspect-ratio: 1;
+}
