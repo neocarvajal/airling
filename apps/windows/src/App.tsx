@@ -990,6 +990,10 @@ export default function App() {
         <div className="wordmark"><img className="brand-mark" src="/airling-icon.png" alt="" /> airling</div>
       </header>
       <section className="quick-settings" aria-label="Sharing controls">
+        <div className="quick-settings-heading">
+          <strong>PC sharing</strong>
+          <small>Control incoming transfers and local network visibility.</small>
+        </div>
         <div className="host-switch-list">
           <div className="host-switch-row">
             <div className="host-switch-copy">
