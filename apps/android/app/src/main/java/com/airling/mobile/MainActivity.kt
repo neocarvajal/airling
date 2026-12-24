@@ -1935,7 +1935,6 @@ class MainActivity : AppCompatActivity() {
                 else -> true
             }
         }
-        dialog.setOnDismissListener { root.removeCallbacks(null) }
         dialog.show()
         dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
     }
