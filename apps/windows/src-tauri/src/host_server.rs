@@ -461,8 +461,8 @@ pub fn read_host_server_log_tail(app: AppHandle, max_lines: Option<usize>) -> Re
     let start = file_length.saturating_sub(MAX_LOG_BYTES);
     file.seek(SeekFrom::Start(start))
         .map_err(|error| format!("Could not read the Airling server log: {error}"))?;
-    let mut bytes = Vec::with_capacity((file_length - start) as usize);
-    file.read_to_end(&mut bytes)
+    let mut bytes = Vec::with_capacity((file_length - start).min(MAX_LOG_BYTES) as usize);
+    file.take(MAX_LOG_BYTES).read_to_end(&mut bytes)
         .map_err(|error| format!("Could not read the Airling server log: {error}"))?;
     let mut text = String::from_utf8_lossy(&bytes).into_owned();
     if start > 0 {
