@@ -7,7 +7,7 @@ import "./style.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Theme appearance="dark" accentColor="jade" grayColor="slate" radius="large" scaling="100%">
+    <Theme appearance="light" accentColor="jade" grayColor="slate" radius="large" scaling="100%">
       <App />
     </Theme>
   </React.StrictMode>,
