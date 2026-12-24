@@ -211,6 +211,10 @@ export default function App() {
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [serverLog, setServerLog] = useState("");
+  const [serverLogError, setServerLogError] = useState("");
+  const [loadingServerLog, setLoadingServerLog] = useState(false);
+
 
   useEffect(() => {
     if (!historyOpen) return;
@@ -951,6 +955,31 @@ export default function App() {
   }
 
 
+  async function loadServerLog() {
+    if (!isTauri() || loadingServerLog) return;
+    setLoadingServerLog(true);
+    setServerLogError("");
+    try {
+      const content = await invoke<string>("read_host_server_log_tail", { maxLines: 120 });
+      setServerLog(content);
+    } catch (cause) {
+      setServerLogError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setLoadingServerLog(false);
+    }
+  }
+
+  async function copyServerLog() {
+    if (!serverLog) return;
+    try {
+      await navigator.clipboard.writeText(serverLog);
+      setNotice("Server log copied. Review it before sharing.");
+      setError("");
+    } catch {
+      setServerLogError("Could not copy the server log. Check clipboard permissions and try again.");
+    }
+  }
+
   async function copyDiagnostics() {
     const snapshot = [
       "Airling diagnostic snapshot",
@@ -1319,14 +1348,25 @@ export default function App() {
         <div className="diagnostics-content">
           <p>Review the current service and connection state when troubleshooting. No pairing codes, certificates, or session tokens are included.</p>
           <dl>
-            <div><dt>Windows sharing</dt><dd>{hostServerStatus.status}</dd></div>
-            <div><dt>Network visibility</dt><dd>{hostServerStatus.discoverable ? "Visible" : "Hidden"}</dd></div>
+            <div><dt>Windows sharing</dt><dd><span className={`diagnostic-state state-${hostServerStatus.status}`}>{hostServerStatus.status === "running" ? "Ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Needs attention"}</span></dd></div>
+            <div><dt>Network visibility</dt><dd><span className={`diagnostic-state state-${hostServerStatus.discoverable ? "visible" : "hidden"}`}>{hostServerStatus.discoverable ? "Visible" : "Hidden"}</span></dd></div>
             <div><dt>Nearby devices</dt><dd>{servers.length}</dd></div>
             <div><dt>Paired device</dt><dd>{selectedServer?.serviceName ?? "None"}</dd></div>
-            <div><dt>Peer connection</dt><dd>{connectionStatus}</dd></div>
-            <div><dt>Transfer</dt><dd>{transferProgress ? (transferProgress.direction === "upload" ? "Sending" : "Receiving") : "Idle"}</dd></div>
+            <div><dt>Peer connection</dt><dd><span className={`diagnostic-state state-${connectionStatus}`}>{connectionStatus === "connected" ? "Connected" : connectionStatus === "connecting" ? "Connecting" : connectionStatus === "reconnecting" ? "Reconnecting" : "Disconnected"}</span></dd></div>
+            <div><dt>Transfer</dt><dd><span className={`diagnostic-state state-${transferProgress ? "active" : "idle"}`}>{transferProgress ? (transferProgress.direction === "upload" ? "Sending" : "Receiving") : "Idle"}</span></dd></div>
           </dl>
           <button type="button" className="select-device" onClick={() => void copyDiagnostics()}>Copy diagnostic snapshot</button>
+          <section className="server-log-panel" aria-label="Server log">
+            <div className="server-log-heading">
+              <div><strong>Server log</strong><small>Latest 120 lines · up to 64 KB · stored locally on this PC</small></div>
+              <div className="server-log-actions">
+                <button type="button" className="text-action" onClick={() => void loadServerLog()} disabled={loadingServerLog}>{loadingServerLog ? "Loading…" : serverLog ? "Refresh" : "Load log"}</button>
+                <button type="button" className="text-action" onClick={() => void copyServerLog()} disabled={!serverLog}>Copy</button>
+              </div>
+            </div>
+            {serverLogError && <p className="error" role="alert">{serverLogError}</p>}
+            {serverLog ? <pre className="server-log-output" tabIndex={0}>{serverLog}</pre> : <p className="server-log-empty">Load the log when troubleshooting the Windows sharing service.</p>}
+          </section>
         </div>
       </details>
       {historyOpen && (
