@@ -474,7 +474,7 @@ export default function App() {
         return;
       }
       if (payload.type === "transfer.progress" && payload.transferId) {
-        setHostReceivingTransfer((current) => current?.id === payload.transferId
+        setHostReceivingTransfer((current) => current && current.id === payload.transferId
           ? { ...current, receivedBytes: Math.min(current.size, payload.receivedBytes ?? current.receivedBytes) }
           : current);
         return;
@@ -487,9 +487,12 @@ export default function App() {
       if (payload.type !== "transfer.created" || !payload.transfer) return;
       playFileReceivedSound();
       setHostReceivingTransfer((current) => current?.id === payload.transfer?.id ? null : current);
-      setHostIncomingTransfer(payload.transfer as TransferMetadata);
       setClosingIncomingTransferId("");
-      void refreshHostTransfers();
+      void invoke<TransferMetadata[]>("list_host_transfers").then((items) => {
+        setHostTransfers(items);
+        const received = items.find((item) => item.id === payload.transfer?.id);
+        if (received) setHostIncomingTransfer(received);
+      }).catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
       void recordActivity("received_on_pc", payload.transfer.fileName, payload.transfer.size, payload.transfer.id);
     }).then((stop) => {
       if (disposed) stop();
@@ -536,13 +539,9 @@ export default function App() {
               });
             }
             if (payload.type === "transfer.created" && payload.transfer && !uploadingRef.current) {
-              void filterReceivedPeerTransfers([payload.transfer]).then(([received]) => {
-                if (!received) return;
-                setTransfers((current) => [
-                  received,
-                  ...current.filter((item) => item.id !== received.id),
-                ]);
-              }).catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
+              // Event metadata can be partial; refresh from the server for the
+              // complete TransferMetadata before updating the received-files list.
+              void refreshTransfers();
             }
           }),
           listen<ConnectionStatus>("airling-connection-status", ({ payload }) => {
