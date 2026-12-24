@@ -1523,15 +1523,19 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--airling-a
   z-index: 1000;
   inset: 0;
   display: grid;
-  place-items: center;
-  padding: 28px;
-  background: rgba(5,9,18,.78);
-  backdrop-filter: blur(16px) saturate(.8);
+  place-items: end center;
+  padding: 24px;
+  background: transparent;
+  backdrop-filter: none;
+  pointer-events: none;
   animation: air-grab-backdrop-in 220ms ease-out both;
 }
 .air-grab-modal-card {
   display: flex;
-  width: min(460px, 100%);
+  width: min(390px, 100%);
+  max-height: min(68vh, 620px);
+  overflow-y: auto;
+  pointer-events: auto;
   flex-direction: column;
   align-items: center;
   padding: 30px 34px 26px;
@@ -1694,6 +1698,18 @@ footer {
 @keyframes air-grab-card-out {
   0% { opacity: 1; transform: translateY(0) scale(1); }
   100% { opacity: 0; transform: translateY(-34px) scale(.62); }
+}
+@media (max-width: 600px) {
+  .air-grab-flash-window {
+    width: calc(100vw - 20px);
+    height: calc(100vh - 20px);
+    border-radius: 14px;
+  }
+  .air-grab-modal { place-items: end center; padding: 12px; }
+  .air-grab-modal-card { max-height: 58vh; padding: 18px 20px 16px; }
+  .air-grab-file-visual { width: 124px; height: 136px; margin: 12px 0 10px; }
+  .air-grab-file-visual span { width: 76px; height: 68px; font-size: 26px; }
+  .air-grab-instruction { min-height: 48px; margin-top: 8px; padding: 10px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .air-grab-modal.is-closing, .air-grab-modal.is-closing .air-grab-modal-card { animation: none; }
@@ -3533,8 +3549,22 @@ footer{color:#718a90;font-size:8px;letter-spacing:.1em}
   position: fixed;
   z-index: 900;
   inset: 0;
-  background: #fff;
+  overflow: visible;
+  background: transparent;
   pointer-events: none;
+}
+/* Keep the app's central work area visible; illuminate only the space around it. */
+.air-grab-flash-window {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(820px, calc(100vw - 40px));
+  height: calc(100vh - 32px);
+  border: 1px solid rgba(255,255,255,.92);
+  border-radius: 20px;
+  background: transparent;
+  box-shadow: 0 0 0 100vmax #fff;
+  transform: translate(-50%, -50%);
 }
 .host-gesture-row {
   position: relative;
