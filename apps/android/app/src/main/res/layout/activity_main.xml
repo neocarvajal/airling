@@ -624,21 +624,6 @@
                     android:minWidth="0dp"
                     android:paddingHorizontal="2dp" />
                 <Button
-                    android:id="@+id/sentFilesButton"
-                    android:layout_width="0dp"
-                    android:layout_height="46dp"
-                    android:layout_marginHorizontal="5dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/surface_control"
-                    android:text="Sent"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary"
-                    android:textSize="10sp"
-                    android:singleLine="true"
-                    android:ellipsize="end"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="2dp" />
-                <Button
                     android:id="@+id/sharedFilesButton"
                     android:layout_width="0dp"
                     android:layout_height="46dp"
