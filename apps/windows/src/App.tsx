@@ -1386,11 +1386,11 @@ export default function App() {
           <div className={"compact-pairing" + (pairingPanelOpen ? " is-open" : "")}>
             <button
               type="button"
-              className="compact-pairing-trigger"
+              className="compact-pairing-trigger pair-device-cta"
               aria-expanded={pairingPanelOpen}
               onClick={() => setPairingPanelOpen((open) => !open)}
             >
-              <span>Pair a new device</span>
+              <span>Pair device</span>
               <span className="compact-pairing-chevron" aria-hidden="true">{pairingPanelOpen ? "−" : "+"}</span>
             </button>
             {pairingPanelOpen && <div className="host-pairing">
