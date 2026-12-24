@@ -1463,7 +1463,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showLatestReceivedTransfer(transfer: AirlingTransfer) {
+    private fun showLatestReceivedTransfer(transfer: AirlingTransfer, loadPreview: Boolean = true) {
         latestReceivedTransfer = transfer
         latestPreviewGeneration += 1
         val generation = latestPreviewGeneration
@@ -1475,6 +1475,10 @@ class MainActivity : AppCompatActivity() {
         receiveAnimationPanel.translationY = 12f
         receiveAnimationPanel.animate().alpha(1f).translationY(0f).setDuration(260).start()
 
+        if (!loadPreview) {
+            receiveAnimationLabel.text = "${transfer.fileName} · Ready to view or save"
+            return
+        }
         val extension = transfer.fileName.substringAfterLast('.', "").lowercase()
         if (transfer.size > 20L * 1024L * 1024L ||
             extension !in setOf("pdf", "png", "jpg", "jpeg", "webp", "bmp", "gif")
@@ -2946,7 +2950,7 @@ class MainActivity : AppCompatActivity() {
                             playFileReceivedSound()
                             lastArrivedTransferId = transfer.id
                             recordActivity("Received from PC", transfer)
-                            showLatestReceivedTransfer(transfer)
+                            showLatestReceivedTransfer(transfer, loadPreview = false)
                             transferStatus.text = "Received from your PC: ${transfer.fileName}"
                         }
                         transferRefreshPending.set(true)
