@@ -2058,7 +2058,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(13), 0, dp(5))
         }
         val meta = TextView(this).apply {
-            text = "Drag toward the left edge"
+            text = "Drag to either edge"
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(152, 168, 198))
@@ -2090,10 +2090,11 @@ class MainActivity : AppCompatActivity() {
         var lastAuraUpdateAt = 0L
         var lastAuraProgress = 0f
         var lastAuraY = 0.5f
-        fun queueAuraUpdate(phase: String, y: Float, progress: Float) {
+        var lastAuraSide = "right"
+        fun queueAuraUpdate(phase: String, y: Float, progress: Float, side: String = lastAuraSide) {
             val client = transferClient ?: return
             networkExecutor.execute {
-                runCatching { client.notifyEdgeTransferUpdate(fileName, y, progress, phase) }
+                runCatching { client.notifyEdgeTransferUpdate(fileName, y, progress, phase, side) }
             }
         }
         card.setOnTouchListener { view, event ->
@@ -2107,14 +2108,21 @@ class MainActivity : AppCompatActivity() {
                 android.view.MotionEvent.ACTION_MOVE -> {
                     val delta = event.rawX - downRawX
                     view.x = (startX + delta).coerceIn(0f, (root.width - view.width).toFloat())
-                    val nearEdge = view.x + view.width > root.width - dp(118)
+                    val edgeDistance = dp(300).toFloat().coerceAtLeast(1f)
+                    val centerX = view.x + view.width / 2f
+                    val side = if (centerX < root.width / 2f) "left" else "right"
+                    val progress = if (side == "left") {
+                        ((edgeDistance - view.x) / edgeDistance).coerceIn(0f, 1f)
+                    } else {
+                        ((view.x + view.width - (root.width - edgeDistance)) / edgeDistance).coerceIn(0f, 1f)
+                    }
+                    lastAuraSide = side
+                    val nearEdge = progress > 0.58f
                     if (halo.active != nearEdge) {
                         halo.active = nearEdge
                         halo.animate().alpha(if (nearEdge) 1f else .62f).setDuration(90).start()
                         halo.invalidate()
                     }
-                    val edgeDistance = dp(300).toFloat().coerceAtLeast(1f)
-                    val progress = ((view.x + view.width - (root.width - edgeDistance)) / edgeDistance).coerceIn(0f, 1f)
                     val y = ((view.y + view.height / 2f) / root.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                     lastAuraY = y
                     val wasNearEdge = lastAuraProgress > 0.02f
@@ -2122,18 +2130,23 @@ class MainActivity : AppCompatActivity() {
                     val now = android.os.SystemClock.elapsedRealtime()
                     if ((progress > 0.02f || wasNearEdge) && now - lastAuraUpdateAt >= 33L) {
                         lastAuraUpdateAt = now
-                        queueAuraUpdate(if (progress > 0.02f) "drag" else "cancel", y, progress)
+                        queueAuraUpdate(if (progress > 0.02f) "drag" else "cancel", y, progress, side)
                     }
-                    meta.text = if (nearEdge) "Release to send to your PC" else "Drag toward the right edge"
+                    meta.text = if (nearEdge) "Release to send to your PC" else "Drag to either edge";
                     true
                 }
                 android.view.MotionEvent.ACTION_UP -> {
-                    val crossed = view.x + view.width >= root.width - dp(42)
+                    val crossedLeft = view.x <= dp(42)
+                    val crossedRight = view.x + view.width >= root.width - dp(42)
+                    val crossed = crossedLeft || crossedRight
+                    lastAuraSide = if (crossedLeft) "left" else "right"
                     if (crossed && !sending) {
                         sending = true
                         halo.animate().alpha(1f).setDuration(100).start()
-                        queueAuraUpdate("drop", lastAuraY, 1f)
-                        view.animate().translationX((root.width - view.x - view.width).toFloat())
+                        queueAuraUpdate("drop", lastAuraY, 1f, lastAuraSide)
+                        val exitDistance = if (crossedLeft) -view.x - view.width.toFloat()
+                            else root.width - view.x
+                        view.animate().translationX(exitDistance)
                             .alpha(0f).scaleX(.72f).scaleY(.72f).setDuration(180).withEndAction {
                                 dialog.dismiss()
                                 uploadSelectedFile(uri, edgeTransfer = true)
