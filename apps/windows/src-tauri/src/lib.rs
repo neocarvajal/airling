@@ -1004,7 +1004,7 @@ fn update_edge_aura(app: &AppHandle, y: f32, progress: f32, side: &str) {
     let Some(window) = app.get_webview_window("edge-flash") else { return; };
     let y = y.clamp(0.0, 1.0);
     let progress = progress.clamp(0.0, 1.0);
-    let generation = EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
+    EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed);
     let _ = window.show();
     let side = if side == "left" { "left" } else { "right" };
     let _ = window.eval(&format!("window.updateEdgeAura && window.updateEdgeAura({y:.4}, {progress:.4}, '{side}')"));
