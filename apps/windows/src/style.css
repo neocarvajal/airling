@@ -2172,6 +2172,24 @@ button, input, textarea, select, summary {
 
 /* Keep device discovery and pairing together in the Windows sidebar. */
 @media (min-width: 1040px) {
+  .quick-settings .host-pairing-intro {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .quick-settings .host-qr-layout {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .quick-settings .host-qr-frame {
+    width: min(208px, 100%);
+    height: auto;
+    aspect-ratio: 1;
+    margin-inline: auto;
+  }
+  .quick-settings .host-qr-copy {
+    width: 100%;
+  }
   .devices {
     display: block;
     padding: 15px;
