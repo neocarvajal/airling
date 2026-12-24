@@ -1,0 +1,266 @@
+/* ============================================================================
+   Velora UI-inspired components for Airling Windows (zero extra deps)
+   Uses unified Light/Dark crystal tokens (--air-*).
+   ============================================================================ */
+
+/* --- 1. Animated Sidebar enhancement --- */
+html[data-theme] .sidebar {
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), padding 260ms cubic-bezier(0.22, 1, 0.36, 1), background 220ms ease;
+}
+
+html[data-theme] .sidebar-link {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px !important;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease, background 200ms ease, box-shadow 200ms ease;
+}
+
+html[data-theme] .sidebar-link::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--air-accent), var(--air-accent-alt));
+  transform: scaleY(0);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme] .sidebar-link:hover {
+  transform: translateX(3px);
+}
+
+html[data-theme] .sidebar-link.active::before {
+  transform: scaleY(1);
+}
+
+/* --- 2. Border Beam --- */
+.velora-border-beam {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--beam-width, 1.5px);
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  z-index: 2;
+}
+
+.velora-border-beam::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 265deg,
+    var(--beam-from, var(--air-accent)) 315deg,
+    var(--beam-to, var(--air-accent-alt)) 348deg,
+    transparent 360deg
+  );
+  animation: velora-beam-spin var(--beam-duration, 8s) linear infinite;
+}
+
+@keyframes velora-beam-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --- 3. Glowing Effect --- */
+.velora-glow-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.velora-glow-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--glow-opacity, 0);
+  transition: opacity 240ms ease;
+  background: radial-gradient(
+    260px circle at var(--glow-x, 50%) var(--glow-y, 50%),
+    color-mix(in srgb, var(--air-accent) 18%, transparent),
+    transparent 65%
+  );
+  z-index: 0;
+}
+
+/* --- 4. Moving Border button --- */
+.velora-moving-border {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.velora-moving-border:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.velora-moving-border:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.velora-moving-border-ring {
+  position: absolute;
+  inset: -120%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--air-accent) 80deg,
+    var(--air-accent-alt) 150deg,
+    transparent 220deg
+  );
+  animation: velora-beam-spin var(--moving-duration, 4.5s) linear infinite;
+  pointer-events: none;
+}
+
+.velora-moving-border-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: var(--air-surface);
+  color: var(--air-text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* --- 5. Draggable Card --- */
+.velora-draggable-card {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  will-change: transform;
+}
+
+.velora-draggable-card.is-dragging {
+  cursor: grabbing;
+  filter: drop-shadow(0 24px 36px color-mix(in srgb, var(--air-accent) 26%, transparent));
+}
+
+/* --- 6. Focus Cards (Native Files Explorer) --- */
+.velora-focus-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.velora-focus-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid var(--air-line);
+  background: var(--air-surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--air-card-shadow);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease,
+    filter 220ms ease,
+    border-color 200ms ease,
+    box-shadow 220ms ease;
+}
+
+.velora-focus-grid.has-focus .velora-focus-card:not(.is-focused) {
+  opacity: 0.56;
+  filter: blur(1.2px);
+  transform: scale(0.98);
+}
+
+.velora-focus-card.is-focused {
+  border-color: var(--air-accent);
+  transform: translateY(-4px) scale(1.015);
+  box-shadow:
+    0 18px 36px color-mix(in srgb, var(--air-accent) 18%, transparent),
+    inset 0 1px 0 var(--air-glass-highlight);
+}
+
+.velora-focus-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.velora-focus-card-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--air-accent) 14%, transparent);
+  border: 1px solid var(--air-line-strong);
+  color: var(--air-accent);
+  font-size: 16px;
+}
+
+.velora-focus-card-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: var(--air-control);
+  color: var(--air-text);
+  border: 1px solid var(--air-line);
+}
+
+.velora-focus-card-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.velora-focus-card-body strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--air-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.velora-focus-card-body small {
+  font-size: 11px;
+  color: var(--air-muted);
+}
+
+.velora-focus-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .velora-border-beam::before,
+  .velora-moving-border-ring {
+    animation: none !important;
+  }
+  .velora-focus-card,
+  .velora-draggable-card,
+  .sidebar-link {
+    transition: none !important;
+  }
+}

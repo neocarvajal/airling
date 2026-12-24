@@ -8,6 +8,10 @@ import { Button } from "@radix-ui/themes";
 import airlingLogo from "../../../docs/airling-logo.png";
 import { FolderReceive } from "./components/ui/folder-receive";
 import { CrystalSelect } from "./components/ui/crystal-select";
+import { BorderBeam } from "./components/ui/border-beam";
+import { MovingBorderButton } from "./components/ui/moving-border";
+import { DraggableCard } from "./components/ui/draggable-card";
+import { FocusCards } from "./components/ui/focus-cards";
 
 interface DiscoveredServer {
   serviceName: string;
@@ -1560,6 +1564,7 @@ export default function App() {
             role="status"
             aria-live="polite"
           >
+            <BorderBeam duration={6} />
             <FolderReceive
               open={closingIncomingTransferId !== hostIncomingTransfer.id}
               badge={hostIncomingTransfer.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}
@@ -1608,13 +1613,15 @@ export default function App() {
           {pendingHostFile && (
             <>
               <div className={"host-file-stage file-tone-" + fileTypeTone(pendingHostFile.fileName) + (gestureGrabbed ? " is-grabbed" : "") + (airGrabFlashActive ? " is-flashing" : "")} aria-live="polite">
-                <div
-                  key={pendingHostFile.fileName}
-                  className={"host-floating-file" + (hostSendCompleted ? " is-sending" : "")}
-                  aria-label={pendingHostFile.fileName}
-                >
-                  <div className="host-file-document" aria-hidden="true"><div className="host-file-document-head"><span>{fileTypeIcon(pendingHostFile.fileName)}</span><b>{pendingHostFile.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</b></div><i /><i /><i /><strong>{pendingHostFile.fileName}</strong></div>
-                </div>
+                <DraggableCard onLaunch={() => void launchHostTransfer()}>
+                  <div
+                    key={pendingHostFile.fileName}
+                    className={"host-floating-file" + (hostSendCompleted ? " is-sending" : "")}
+                    aria-label={pendingHostFile.fileName}
+                  >
+                    <div className="host-file-document" aria-hidden="true"><div className="host-file-document-head"><span>{fileTypeIcon(pendingHostFile.fileName)}</span><b>{pendingHostFile.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</b></div><i /><i /><i /><strong>{pendingHostFile.fileName}</strong></div>
+                  </div>
+                </DraggableCard>
               </div>
               {launchingHostTransfer && transferProgress && (
                 <div className="transfer-progress" role="status" aria-live="polite">
@@ -1932,9 +1939,9 @@ export default function App() {
             <div><dt>Transfer</dt><dd><span className={`diagnostic-state state-${transferProgress ? "active" : "idle"}`}>{transferProgress ? (transferProgress.direction === "upload" ? "Sending" : "Receiving") : "Idle"}</span></dd></div>
           </dl>
           <div className="diagnostics-actions-bar">
-            <button type="button" className="download-transfer primary diagnostics-copy-btn" onClick={() => void copyDiagnostics()}>
+            <MovingBorderButton onClick={() => void copyDiagnostics()}>
               Copy diagnostic snapshot
-            </button>
+            </MovingBorderButton>
           </div>
           <section className="server-log-panel" aria-label="Server log">
             <div className="server-log-heading">
@@ -1987,18 +1994,35 @@ export default function App() {
                 {filteredHostTransfers.length === 0 ? (
                   <p className="transfer-empty">{normalizedActivitySearch ? "No received files match your search." : "Files you receive will appear here after you view or download them."}</p>
                 ) : (
-                  <ul className="transfer-list">
-                    {filteredHostTransfers.map((transfer) => (
-                      <li key={transfer.id} className="transfer-item">
-                        <span className={"transfer-file-icon file-tone-" + fileTypeTone(transfer.fileName)} aria-hidden="true">{fileTypeIcon(transfer.fileName)}</span>
-                        <div className="transfer-info">
-                          <strong>{transfer.fileName}</strong>
-                          <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
-                        </div>
-                        <button type="button" className="download-transfer" onClick={() => void viewHostTransfer(transfer)} aria-label={`View ${transfer.fileName}`}>View</button>
-                      </li>
-                    ))}
-                  </ul>
+                  <FocusCards
+                    items={filteredHostTransfers.map((transfer) => ({
+                      id: transfer.id,
+                      title: transfer.fileName,
+                      subtitle: `${(transfer.size / 1024 / 1024).toFixed(2)} MB · ${new Date(transfer.createdAt).toLocaleString()}`,
+                      badge: transfer.fileName.split(".").pop()?.toUpperCase() ?? "FILE",
+                      icon: fileTypeIcon(transfer.fileName),
+                      actions: (
+                        <>
+                          <button
+                            type="button"
+                            className="download-transfer"
+                            onClick={() => void viewHostTransfer(transfer)}
+                            aria-label={`View ${transfer.fileName}`}
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            className="download-transfer primary"
+                            onClick={() => void saveHostTransfer(transfer)}
+                            aria-label={`Download ${transfer.fileName}`}
+                          >
+                            Download
+                          </button>
+                        </>
+                      ),
+                    }))}
+                  />
                 )}
               </>
             ) : (

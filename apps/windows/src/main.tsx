@@ -6,6 +6,7 @@ import "@fontsource-variable/manrope/wght.css";
 import "@fontsource/doto/400.css";
 import App from "./App";
 import "./style.css";
+import "./components/ui/velora-effects.css";
 
 const initialTheme = (() => {
   try {
@@ -21,7 +22,7 @@ document.documentElement.style.colorScheme = initialTheme;
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Theme appearance="inherit" accentColor="tomato" grayColor="gray" radius="large" scaling="100%">
+    <Theme appearance="inherit" accentColor="cyan" grayColor="slate" radius="large" scaling="100%">
       <App />
     </Theme>
   </React.StrictMode>,
