@@ -1986,9 +1986,13 @@ class MainActivity : AppCompatActivity() {
                     Triple(w * .12f, w * .92f, 2f)
                 )
                 paths.forEachIndexed { index, (startX, controlX, stroke) ->
-                    val path = android.graphics.Path().apply {
+                    val leftPath = android.graphics.Path().apply {
                         moveTo(startX, h * .08f)
                         cubicTo(controlX, h * .25f, controlX, h * .75f, startX, h * .92f)
+                    }
+                    val rightPath = android.graphics.Path().apply {
+                        moveTo(w - startX, h * .08f)
+                        cubicTo(w - controlX, h * .25f, w - controlX, h * .75f, w - startX, h * .92f)
                     }
                     glow.color = Color.argb(
                         ((if (index == 0) 105 else 70) * strength).toInt().coerceIn(0, 255),
@@ -1997,7 +2001,8 @@ class MainActivity : AppCompatActivity() {
                     glow.strokeWidth = dp(stroke.toInt()).toFloat()
                     glow.setShadowLayer(dp(if (active) 24 else 12).toFloat(), 0f, 0f,
                         Color.argb((if (active) 150 else 55), 42, 198, 178))
-                    canvas.drawPath(path, glow)
+                    canvas.drawPath(leftPath, glow)
+                    canvas.drawPath(rightPath, glow)
                 }
             }
         }.apply { setLayerType(View.LAYER_TYPE_SOFTWARE, null) }
