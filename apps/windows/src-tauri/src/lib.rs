@@ -257,7 +257,9 @@ fn discover_airling_servers_blocking(timeout_ms: Option<u64>) -> Result<Vec<Disc
         let remaining = deadline.saturating_duration_since(Instant::now());
         match receiver.recv_timeout(remaining) {
             Ok(ServiceEvent::ServiceResolved(info)) => {
-                if info.get_property_val_str("deviceType") != Some("android") {
+                if info.get_property_val_str("deviceType") != Some("android")
+                    || info.get_property_val_str("appState") != Some("running")
+                {
                     continue;
                 }
                 let version = info.get_property_val_str("protocolVersion");
