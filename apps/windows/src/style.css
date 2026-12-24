@@ -6088,3 +6088,13 @@ footer { display:none!important; }
 @media (prefers-reduced-motion:reduce) {
  *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; scroll-behavior:auto!important; }
 }
+
+
+.pair-device-cta {
+  width:100%; min-height:46px; padding:0 18px!important;
+  display:flex!important; align-items:center; justify-content:space-between;
+  border:0!important; border-radius:999px!important;
+  color:#fff!important; background:var(--air-accent-strong)!important;
+  font-size:12px; font-weight:700; cursor:pointer;
+}
+.pair-device-cta .compact-pairing-chevron { color:#fff!important; opacity:.85; }
