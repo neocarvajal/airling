@@ -2184,9 +2184,11 @@ button, input, textarea, select, summary {
 .diagnostic-state.state-starting::before,
 .diagnostic-state.state-connecting::before,
 .diagnostic-state.state-reconnecting::before { background: #f4c66a; }
-.diagnostic-state.state-error::before,
+.diagnostic-state.state-error::before { background: #f07d86; }
 .diagnostic-state.state-disconnected::before,
-.diagnostic-state.state-hidden::before { background: #f07d86; }
+.diagnostic-state.state-hidden::before,
+.diagnostic-state.state-stopped::before,
+.diagnostic-state.state-idle::before { background: #8190a8; box-shadow: none; }
 .server-log-panel { display: grid; gap: 10px; min-width: 0; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--airling-border); }
 .server-log-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .server-log-heading > div:first-child { display: grid; gap: 4px; min-width: 0; }
