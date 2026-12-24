@@ -445,11 +445,12 @@ export default function App() {
       if (payload.protocolVersion !== "1") return;
       if (payload.type === "pairing.completed") {
         setHostPairingClosing(true);
-        setNotice("Device paired successfully. The QR code has been closed.");
+        setNotice("Device paired successfully. Airling is ready to transfer files.");
         playPairingSuccessSound();
         window.setTimeout(() => {
           setHostPairingInfo(null);
           setHostPairingClosing(false);
+          setPairingPanelOpen(false);
         }, 650);
         return;
       }
@@ -1458,8 +1459,16 @@ export default function App() {
               aria-expanded={pairingPanelOpen}
               onClick={() => setPairingPanelOpen(true)}
             >
-              <span>Pair device</span>
-              <span className="compact-pairing-chevron" aria-hidden="true">+</span>
+              <span className="pair-device-cta-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h6v2h-6z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/>
+                </svg>
+              </span>
+              <span className="pair-device-cta-copy">
+                <strong>Pair device</strong>
+                <small>Scan a QR code to connect your phone</small>
+              </span>
+              <span className="pair-device-cta-action">Show QR <span aria-hidden="true">→</span></span>
             </button>
             {pairingPanelOpen && (
               <div
