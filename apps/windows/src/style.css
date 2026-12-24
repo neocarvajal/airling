@@ -4095,3 +4095,257 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 @media (prefers-reduced-motion: reduce) {
   .app-nav-item, .host-dropzone { transition: none; }
 }
+
+
+/* Airling Light Glass — Fluent-inspired desktop surface system. */
+:root {
+  color-scheme: light;
+  color: #243447;
+  background: #edf3f8;
+  --airling-glass-text: #243447;
+  --airling-glass-muted: #718096;
+  --airling-glass-border: rgba(255,255,255,.78);
+  --airling-glass-surface: rgba(255,255,255,.64);
+  --airling-glass-surface-strong: rgba(255,255,255,.82);
+  --airling-glass-accent: #159e9a;
+  --airling-glass-shadow: 0 18px 48px rgba(57,83,112,.10), inset 0 1px rgba(255,255,255,.9);
+}
+html, body, #root {
+  color: var(--airling-glass-text);
+  background:
+    radial-gradient(ellipse 70% 54% at 8% 0%, rgba(154,220,232,.52), transparent 68%),
+    radial-gradient(ellipse 62% 58% at 100% 12%, rgba(194,210,255,.54), transparent 70%),
+    radial-gradient(ellipse 60% 70% at 48% 100%, rgba(203,237,228,.62), transparent 72%),
+    linear-gradient(145deg,#f7fafc 0%,#edf3f8 52%,#e9f1f6 100%);
+}
+body { color: var(--airling-glass-text); }
+.shell { color: var(--airling-glass-text); }
+.topbar { color: #23364a; }
+.wordmark { color: #1d3449; }
+.brand-mark { box-shadow: 0 5px 18px rgba(21,158,154,.2); }
+.status { color: #718096; }
+.status i { background: #18a99e; box-shadow: 0 0 12px rgba(24,169,158,.38); }
+.eyebrow, .host-control-heading .eyebrow { color: #159e9a; }
+h1, h2, h3, p, small, strong, label { text-shadow: none; }
+h1 { color: #20364b; }
+h1 em { color: #159e9a; }
+.intro { color: #687d91; }
+.app-nav { color: #536a7f; }
+.app-nav-item {
+  color: #5d7185;
+  border-color: transparent;
+  background: rgba(255,255,255,.35);
+}
+.app-nav-item:hover, .app-nav-item.active {
+  color: #126f70;
+  border-color: rgba(255,255,255,.88);
+  background: rgba(255,255,255,.78);
+  box-shadow: 0 6px 18px rgba(63,92,120,.08), inset 0 1px rgba(255,255,255,.95);
+}
+.topbar-status, .connection-state {
+  color: #5c7185;
+  border-color: rgba(255,255,255,.8);
+  background: rgba(255,255,255,.58);
+}
+.quick-settings, .devices, .host-control-card, .pairing-panel, .diagnostics-panel {
+  color: #26394c;
+  border: 1px solid var(--airling-glass-border);
+  background: var(--airling-glass-surface);
+  box-shadow: var(--airling-glass-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  backdrop-filter: blur(24px) saturate(155%);
+}
+.quick-settings-heading strong, .devices-heading h2, .pairing-panel .section-heading h2,
+.host-control-heading h2, .host-send-heading strong, .host-dropzone-copy strong,
+.host-gesture-copy strong, .transfer-progress-label strong, .history-entry-row strong {
+  color: #26394c;
+}
+.quick-settings-heading small, .quick-settings .host-switch-copy small,
+.quick-settings .host-pairing-intro small, .quick-settings .host-qr-copy > small,
+.quick-settings .host-code-row small, .devices .empty small, .devices .device-info small,
+.devices .version, .host-control-heading p:not(.eyebrow), .host-send-heading small,
+.host-dropzone-copy small, .host-gesture-copy small, .pairing-panel p,
+.diagnostics-content p, .diagnostics-content dt, .host-service-footer,
+.transfer-progress-meta small, .history-entry-row small {
+  color: #718398;
+}
+.quick-settings .host-switch-copy strong { color: #354b60; }
+.quick-settings .host-switch-row, .quick-settings .host-service-footer,
+.quick-settings .host-pairing, .quick-settings .host-pairing .host-pairing-intro,
+.quick-settings .host-pairing .host-qr-layout,
+.devices .device-list, .host-control-heading, .diagnostics-panel > summary {
+  border-color: rgba(100,127,151,.14);
+}
+.quick-settings .toggle-switch {
+  border-color: rgba(107,132,154,.28);
+  background: rgba(127,149,169,.2);
+}
+.quick-settings .toggle-switch span { background: #fff; box-shadow: 0 1px 4px rgba(39,62,83,.18); }
+.quick-settings .toggle-switch.on { border-color: rgba(21,158,154,.48); background: linear-gradient(120deg,#48c4b4,#159e9a); }
+.quick-settings .host-service-footer { color: #718398; }
+.compact-pairing-trigger { color: #168c89; }
+.compact-pairing-trigger:hover { color: #0d6e70; }
+.compact-pairing-chevron {
+  color: #277f80;
+  border-color: rgba(21,158,154,.18);
+  background: rgba(21,158,154,.08);
+}
+.compact-pairing.is-open .compact-pairing-chevron { background: rgba(21,158,154,.15); }
+.quick-settings .host-pairing-intro strong, .quick-settings .host-qr-copy > strong,
+.quick-settings .host-code, .quick-settings .host-verification-code strong { color: #26394c; }
+.quick-settings .host-qr-kicker { color: #168f8d; }
+.quick-settings .host-qr-frame { border-color: rgba(255,255,255,.9); box-shadow: 0 12px 30px rgba(57,83,112,.12); }
+.quick-settings .host-verification-code {
+  border-color: rgba(21,158,154,.17);
+  background: rgba(21,158,154,.065);
+}
+.devices .device {
+  border-color: transparent;
+  background: rgba(255,255,255,.34);
+}
+.devices .device.selected {
+  border-color: rgba(21,158,154,.3);
+  background: rgba(21,158,154,.09);
+}
+.devices .device-icon { color: #168f8d; background: rgba(21,158,154,.11); }
+.devices .device-info strong { color: #30475b; }
+.devices .device-presence-status { color: #168f8d; }
+.devices-heading span { color: #168f8d; background: rgba(21,158,154,.1); }
+.devices-heading .scan, .scan {
+  color: #fff;
+  border: 1px solid rgba(21,158,154,.25);
+  background: linear-gradient(135deg,#27b5a8,#138d91);
+  box-shadow: 0 7px 18px rgba(21,158,154,.2);
+}
+.devices-heading .scan:hover:not(:disabled), .scan:hover:not(:disabled) { background: linear-gradient(135deg,#1ca99e,#117e84); }
+.host-control-card {
+  border-color: rgba(255,255,255,.86);
+  background:
+    radial-gradient(ellipse 70% 52% at 100% 0%,rgba(89,196,197,.2),transparent 72%),
+    rgba(255,255,255,.68);
+}
+.host-status-indicator {
+  color: #647b8e;
+  border-color: rgba(110,139,159,.2);
+  background: rgba(255,255,255,.56);
+}
+.host-status-running { color: #168b77; border-color: rgba(32,174,135,.24); background: rgba(54,190,150,.09); }
+.host-status-running .host-status-dot, .service-light.active { background: #21ad83; box-shadow: 0 0 10px rgba(33,173,131,.35); }
+.host-status-starting { color: #a16b18; border-color: rgba(202,151,61,.25); background: rgba(238,190,94,.12); }
+.host-status-error { color: #b74754; border-color: rgba(210,85,99,.25); background: rgba(222,92,104,.09); }
+.host-send-panel {
+  border-color: rgba(255,255,255,.8);
+  background: rgba(255,255,255,.42);
+}
+.host-send-heading small { color: #718398; }
+.host-dropzone {
+  color: #2b4358;
+  border-color: rgba(21,158,154,.36);
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(91,207,192,.18),transparent 72%),
+    rgba(255,255,255,.44);
+}
+.host-dropzone:hover:not(:disabled) {
+  border-color: rgba(21,158,154,.65);
+  background: rgba(255,255,255,.72);
+  box-shadow: 0 14px 34px rgba(58,94,119,.1), 0 0 24px rgba(69,191,173,.1);
+}
+.host-dropzone-icon {
+  color: #168f8d;
+  border-color: rgba(21,158,154,.22);
+  background: rgba(21,158,154,.09);
+}
+.host-dropzone-copy strong { color: #2c4358; }
+.host-dropzone-copy small { color: #718398; }
+.host-dropzone-action, .select-device, .pair {
+  color: #fff;
+  border-color: rgba(21,158,154,.24);
+  background: linear-gradient(135deg,#27b5a8,#138d91);
+}
+.host-dropzone-action:hover, .select-device:hover, .pair:hover:not(:disabled) { background: linear-gradient(135deg,#1ca99e,#117e84); }
+.host-gesture-row, .transfer-progress, .host-arrival-banner, .history-entry-row {
+  color: #31485d;
+  border-color: rgba(112,142,164,.18);
+  background: rgba(255,255,255,.58);
+  box-shadow: inset 0 1px rgba(255,255,255,.88);
+}
+.host-gesture-copy strong, .transfer-progress-label strong, .history-entry-row strong { color: #30475b; }
+.host-gesture-copy small, .transfer-progress-meta small, .history-entry-row small { color: #718398; }
+.text-action { color: #138d8b; }
+.pairing-panel .section-heading h2 { color: #2b4358; }
+.pairing-panel p { color: #718398; }
+.pairing-panel .pairing-controls input {
+  color: #30475b;
+  border-color: rgba(111,139,160,.25);
+  background: rgba(255,255,255,.72);
+}
+.pairing-panel .pairing-controls input::placeholder { color: #91a1b1; }
+.pairing-panel .pairing-controls input:focus { border-color: #21a9a0; box-shadow: 0 0 0 3px rgba(33,169,160,.1); }
+.diagnostics-panel > summary { color: #647b8e; }
+.diagnostics-panel > summary::after { color: #168f8d; }
+.diagnostics-content dl > div {
+  border-color: rgba(112,142,164,.15);
+  background: rgba(255,255,255,.48);
+}
+.diagnostics-content dd { color: #30475b; }
+footer { color: #8293a3; }
+.app-feedback-slot .error, .app-feedback-slot .notice {
+  border-color: rgba(255,255,255,.84);
+  background: rgba(255,255,255,.68);
+  box-shadow: 0 8px 24px rgba(57,83,112,.07);
+}
+.app-feedback-slot .notice { color: #168b77; }
+.app-feedback-slot .error { color: #b74754; border-color: rgba(210,85,99,.22); background: rgba(255,245,246,.82); }
+.transfer-progress { border-color: rgba(112,142,164,.18); background: rgba(255,255,255,.64); }
+.transfer-progress-label { color: #30475b; }
+.transfer-progress-label span, .transfer-progress small { color: #168f8d; }
+.transfer-progress progress, .transfer-progress progress::-webkit-progress-bar { background: rgba(103,130,151,.16); }
+.transfer-progress progress::-webkit-progress-value, .transfer-progress progress::-moz-progress-bar { background: linear-gradient(90deg,#35c2b0,#168f99); }
+.host-arrival-banner {
+  border-color: rgba(33,173,131,.25);
+  background: linear-gradient(110deg,rgba(222,249,239,.9),rgba(236,250,246,.78));
+}
+.host-arrival-banner strong { color: #237b67; }
+.host-arrival-banner small { color: #718398; }
+.host-arrival-orbit { border-color: #56b99b; }
+.host-arrival-orbit i { background: #25ad87; box-shadow: 0 0 12px rgba(37,173,135,.5); }
+.transfer-item, .device { border-color: rgba(112,142,164,.15); }
+.transfer-info strong { color: #30475b; }
+.transfer-info small, .transfer-hash { color: #718398; }
+.download-transfer {
+  color: #168f8d;
+  border-color: rgba(21,158,154,.25);
+  background: rgba(21,158,154,.08);
+}
+.download-transfer:hover:not(:disabled) { background: rgba(21,158,154,.15); }
+.connection-state.connected { color: #168b77; border-color: rgba(32,174,135,.3); }
+.connection-state.connecting, .connection-state.reconnecting { color: #a16b18; border-color: rgba(202,151,61,.3); }
+.connection-state.disconnected { color: #718398; }
+.host-pairing-details {
+  border-color: rgba(112,142,164,.18);
+  background: rgba(255,255,255,.66);
+}
+.host-code { color: #168f8d; }
+.host-code-row small, .host-pairing-details > small, .host-certificate-heading small { color: #718398; }
+.host-certificate-heading strong { color: #30475b; }
+.host-pairing-details textarea {
+  color: #647b8e;
+  border-color: rgba(111,139,160,.22);
+  background: rgba(248,251,253,.88);
+}
+.host-pairing .section-heading .connection-state { background: rgba(255,255,255,.55); }
+button, input, textarea, select { color-scheme: light; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible,
+.compact-pairing-trigger:focus-visible, .toggle-switch:focus-visible {
+  outline-color: #1aa79f;
+}
+@media (max-width: 1039px) {
+  html, body, #root { background-attachment: fixed; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .quick-settings, .devices, .host-control-card, .pairing-panel, .diagnostics-panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(255,255,255,.96);
+  }
+}
