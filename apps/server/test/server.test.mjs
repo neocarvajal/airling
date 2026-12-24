@@ -441,6 +441,7 @@ test("authenticated Edge Transfer updates reach the resident host overlay", asyn
     body: JSON.stringify({
       fileName: "edge document.pdf",
       phase: "drag",
+      side: "left",
       y: 0.37,
       progress: 0.82
     })
@@ -451,6 +452,7 @@ test("authenticated Edge Transfer updates reach the resident host overlay", asyn
   assert.equal(event.type, "edge.transfer.update");
   assert.equal(event.fileName, "edge document.pdf");
   assert.equal(event.phase, "drag");
+  assert.equal(event.side, "left");
   assert.equal(event.y, 0.37);
   assert.equal(event.progress, 0.82);
 });
