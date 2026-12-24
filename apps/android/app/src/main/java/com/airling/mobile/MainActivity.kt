@@ -1918,8 +1918,8 @@ class MainActivity : AppCompatActivity() {
                     val crossed = view.x <= dp(42)
                     if (crossed && !sending) {
                         sending = true
-                        halo.animate().scaleX(1.28f).scaleY(1.16f).alpha(1f).setDuration(220).start()
-                        view.animate().alpha(0f).scaleX(.55f).scaleY(.55f).setDuration(180).withEndAction {
+                        halo.animate().scaleX(1.34f).scaleY(1.2f).alpha(1f).setDuration(480).start()
+                        view.animate().alpha(0f).scaleX(.55f).scaleY(.55f).setDuration(260).withEndAction {
                             dialog.dismiss()
                             uploadSelectedFile(uri, edgeTransfer = true)
                         }.start()
