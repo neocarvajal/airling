@@ -1017,11 +1017,13 @@ fn update_edge_aura(app: &AppHandle, y: f32, progress: f32) {
 
 fn cancel_edge_aura(app: &AppHandle) {
     let Some(window) = app.get_webview_window("edge-flash") else { return; };
-    EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed);
+    let generation = EDGE_AURA_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let _ = window.eval("window.cancelEdgeAura && window.cancelEdgeAura()");
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(220)).await;
-        let _ = window.hide();
+        if EDGE_AURA_GENERATION.load(Ordering::Relaxed) == generation {
+            let _ = window.hide();
+        }
     });
 }
 
