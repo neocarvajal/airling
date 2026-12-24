@@ -1140,8 +1140,8 @@ export default function App() {
         <div className="host-control-heading">
           <div>
             <p className="eyebrow">YOUR DEVICE</p>
-            <h2>Share with nearby devices</h2>
-            <p>Airling manages the secure transfer service automatically. No terminal or network setup needed.</p>
+            <h2>Your transfer space</h2>
+            <p>Send files from this PC or receive them securely from your phone. Everything stays on your local network.</p>
           </div>
           <div className={"host-status-indicator host-status-" + hostServerStatus.status}>
             <span className="host-status-dot" />
@@ -1180,6 +1180,21 @@ export default function App() {
 
 {hostServerStatus.status === "running" && (
         <section className="host-send-panel">
+          {!pendingHostFile && (
+            <button
+              type="button"
+              className="host-dropzone"
+              onClick={chooseHostFile}
+              disabled={launchingHostTransfer || cancelingHostFile || uploading || downloadingTransferId.length > 0}
+            >
+              <span className="host-dropzone-icon" aria-hidden="true">＋</span>
+              <span className="host-dropzone-copy">
+                <strong>Drop a file here to send</strong>
+                <small>or browse files on your computer · private, local transfers</small>
+              </span>
+              <span className="host-dropzone-action">Browse files <span aria-hidden="true">↗</span></span>
+            </button>
+          )}
           <div className="host-send-heading">
             <div>
               <strong>Send to this Android</strong>
