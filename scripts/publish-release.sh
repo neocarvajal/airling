@@ -111,7 +111,7 @@ shopt -u nullglob
 WINDOWS_ASSETS=()
 for asset in "${WINDOWS_CANDIDATES[@]}"; do
   base="$(basename "$asset")"
-  if [[ "$base" == Airling_${VERSION}_* && "$base" =~ \\.(exe|msi)$ ]]; then
+  if [[ "$base" == Airling_${VERSION}_* && "$base" =~ \.(exe|msi)$ ]]; then
     WINDOWS_ASSETS+=("$asset")
   fi
 done
