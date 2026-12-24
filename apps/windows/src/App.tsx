@@ -1904,25 +1904,44 @@ export default function App() {
       </>
       )}
       {activePage === "settings" && (
-      <details className="diagnostics-panel">
-        <summary>Connection diagnostics</summary>
+      <details className="diagnostics-panel" open>
+        <summary>
+          <span className="diagnostics-summary-main">
+            <span className="diagnostics-summary-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+              </svg>
+            </span>
+            <span className="diagnostics-summary-copy">
+              <strong>Connection diagnostics</strong>
+              <small>Live service health, network visibility, and local server logs</small>
+            </span>
+          </span>
+          <svg className="diagnostics-summary-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </summary>
         <div className="diagnostics-content">
-          <p>Review the current service and connection state when troubleshooting. No pairing codes, certificates, or session tokens are included.</p>
-          <dl>
+          <p className="diagnostics-intro">Review the current service and connection state when troubleshooting. No pairing codes, certificates, or session tokens are included.</p>
+          <dl className="diagnostics-grid">
             <div><dt>Windows sharing</dt><dd><span className={`diagnostic-state state-${hostServerStatus.status}`}>{hostServerStatus.status === "running" ? "Ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Needs attention"}</span></dd></div>
             <div><dt>Network visibility</dt><dd><span className={`diagnostic-state state-${hostServerStatus.discoverable ? "visible" : "hidden"}`}>{hostServerStatus.discoverable ? "Visible" : "Hidden"}</span></dd></div>
-            <div><dt>Nearby devices</dt><dd>{servers.length}</dd></div>
-            <div><dt>Paired device</dt><dd>{selectedServer?.serviceName ?? "None"}</dd></div>
+            <div><dt>Nearby devices</dt><dd className="diagnostic-metric">{servers.length}</dd></div>
+            <div><dt>Paired device</dt><dd className="diagnostic-metric">{selectedServer?.serviceName ?? "None"}</dd></div>
             <div><dt>Peer connection</dt><dd><span className={`diagnostic-state state-${connectionStatus}`}>{connectionStatus === "connected" ? "Connected" : connectionStatus === "connecting" ? "Connecting" : connectionStatus === "reconnecting" ? "Reconnecting" : "Disconnected"}</span></dd></div>
             <div><dt>Transfer</dt><dd><span className={`diagnostic-state state-${transferProgress ? "active" : "idle"}`}>{transferProgress ? (transferProgress.direction === "upload" ? "Sending" : "Receiving") : "Idle"}</span></dd></div>
           </dl>
-          <button type="button" className="select-device" onClick={() => void copyDiagnostics()}>Copy diagnostic snapshot</button>
+          <div className="diagnostics-actions-bar">
+            <button type="button" className="download-transfer primary diagnostics-copy-btn" onClick={() => void copyDiagnostics()}>
+              Copy diagnostic snapshot
+            </button>
+          </div>
           <section className="server-log-panel" aria-label="Server log">
             <div className="server-log-heading">
               <div><strong>Server log</strong><small>Latest 120 lines · up to 64 KB · stored locally on this PC</small></div>
               <div className="server-log-actions">
-                <button type="button" className="text-action" onClick={() => void loadServerLog()} disabled={loadingServerLog}>{loadingServerLog ? "Loading…" : serverLog ? "Refresh" : "Load log"}</button>
-                <button type="button" className="text-action" onClick={() => void copyServerLog()} disabled={!serverLog}>Copy</button>
+                <button type="button" className="download-transfer" onClick={() => void loadServerLog()} disabled={loadingServerLog}>{loadingServerLog ? "Loading…" : serverLog ? "Refresh" : "Load log"}</button>
+                <button type="button" className="download-transfer" onClick={() => void copyServerLog()} disabled={!serverLog}>Copy</button>
               </div>
             </div>
             {serverLogError && <p className="error" role="alert">{serverLogError}</p>}
