@@ -366,6 +366,14 @@ async function receiveTransfer(request, response) {
   const finalPath = join(storageDirectory, id);
   const hash = createHash("sha256");
   let receivedSize = 0;
+  let lastProgressAt = 0;
+
+  // Notify the desktop as soon as a valid incoming upload starts. The final
+  // transfer.created event is intentionally delayed until the file is stored
+  // and its SHA-256 has been verified.
+  publishHostEvent("transfer.receiving", {
+    transfer: { id, fileName, size: expectedSize, receivedBytes: 0 }
+  });
 
   const meter = new Transform({
     transform(chunk, encoding, callback) {
@@ -375,6 +383,13 @@ async function receiveTransfer(request, response) {
         return;
       }
       hash.update(chunk);
+      const now = Date.now();
+      if (now - lastProgressAt >= 120 || receivedSize === expectedSize) {
+        lastProgressAt = now;
+        publishHostEvent("transfer.progress", {
+          transferId: id, receivedBytes: receivedSize, totalBytes: expectedSize
+        });
+      }
       callback(null, chunk);
     }
   });
@@ -411,6 +426,7 @@ async function receiveTransfer(request, response) {
     });
   } catch (error) {
     await rm(temporaryPath, { force: true });
+    publishHostEvent("transfer.failed", { transferId: id, fileName });
     const code = error.code === "HASH_MISMATCH" ? "HASH_MISMATCH" : error.code === "SIZE_MISMATCH" ? "SIZE_MISMATCH" : "UPLOAD_FAILED";
     if (!response.destroyed && !response.writableEnded && !response.headersSent) {
       sendJson(response, code === "UPLOAD_FAILED" ? 500 : 400, { error: { code, message: error.message } });
