@@ -13,7 +13,7 @@ interface DiscoveredServer {
   protocolVersion: string;
   httpPath: string;
   eventsPath: string;
-  scheme: "http" | "https";
+  scheme: "http" | "https" | "local";
 }
 
 type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
@@ -1282,7 +1282,7 @@ export default function App() {
                 <div className="device-icon">⌁</div>
                 <div className="device-info">
                   <strong>{server.serviceName}</strong>
-                  <small>{server.addresses.join(", ") || server.host}:{server.port}</small>
+                  <small>{server.addresses.join(", ") || server.host}</small>
                 </div>
                 <span className="version">Android · nearby</span>
                 <span className="device-presence-status">Airling is running</span>
