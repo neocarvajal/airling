@@ -8,6 +8,12 @@
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent}
 body{pointer-events:none}
+#edge-shader{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;mix-blend-mode:screen;transition:opacity .28s ease;mask-image:radial-gradient(circle 280px at 100% 50%,rgba(0,0,0,.95) 0%,rgba(0,0,0,.42) 48%,transparent 100%);-webkit-mask-image:radial-gradient(circle 280px at 100% 50%,rgba(0,0,0,.95) 0%,rgba(0,0,0,.42) 48%,transparent 100%)}
+body.aura-active #edge-shader{opacity:.68}
+body.active #edge-shader{opacity:.88;animation:shader-burst 1.9s ease-out both}
+.lightning-arc{fill:none;stroke:#9efeff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:0;filter:drop-shadow(0 0 10px rgba(85,230,223,.95)) drop-shadow(0 0 22px rgba(130,145,255,.75))}
+body.active .lightning-arc{animation:lightning-flash .55s ease-out both}
+.from-left #lightning-right,.from-right #lightning-left{display:none}
 svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .path{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0}
 .magnetic-path{stroke:rgba(86,231,218,.48);stroke-width:3;stroke-dasharray:3 13;filter:drop-shadow(0 0 7px rgba(78,232,213,.55))}
@@ -55,10 +61,13 @@ body.active .notice{animation:notice-in .34s .42s cubic-bezier(.2,.8,.2,1) both}
 @keyframes file-arrive{0%{opacity:0}12%{opacity:1}82%{opacity:1}100%{opacity:0}}
 @keyframes arrival-burst{0%{opacity:0;transform:scale(.35)}22%{opacity:1;transform:scale(1.08)}65%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.28)}}
 @keyframes notice-in{0%{opacity:0;transform:translate(-18px,0) scale(.96);filter:blur(3px)}65%{opacity:1;transform:translate(2px,0) scale(1.01);filter:blur(0)}100%{opacity:1;transform:translate(0,0) scale(1);filter:blur(0)}}
-@media(prefers-reduced-motion:reduce){body.active .edge-glass{animation:none!important}body.active .edge-arc,body.active .magnetic-path,body.active .file,body.active .arrival-flash,body.active .notice,body.aura-active .aura-ring,body.aura-active .aura-core{animation:none!important}}
+@keyframes shader-burst{0%{opacity:0}18%{opacity:.95}72%{opacity:.55}100%{opacity:0}}
+@keyframes lightning-flash{0%{opacity:0;stroke-dasharray:180;stroke-dashoffset:180}18%{opacity:1;stroke-dashoffset:0}42%{opacity:.35}58%{opacity:.95}100%{opacity:0;stroke-dashoffset:-60}}
+@media(prefers-reduced-motion:reduce){#edge-shader{display:none!important}body.active .edge-glass{animation:none!important}body.active .edge-arc,body.active .lightning-arc,body.active .magnetic-path,body.active .file,body.active .arrival-flash,body.active .notice,body.aura-active .aura-ring,body.aura-active .aura-core{animation:none!important}}
 </style>
 </head>
 <body class="from-right">
+<canvas id="edge-shader" aria-hidden="true"></canvas>
 <svg viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
   <defs>
     <linearGradient id="aura-rainbow" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -114,6 +123,8 @@ body.active .notice{animation:notice-in .34s .42s cubic-bezier(.2,.8,.2,1) both}
 
   <path id="edge-arc-left" class="path edge-arc" d="M 0 245 C 74 245 74 455 0 455"/>
   <path id="edge-arc-right" class="path edge-arc" d="M 1000 245 C 926 245 926 455 1000 455"/>
+  <path id="lightning-left" class="lightning-arc" d="M 0 265 L 26 298 L 10 326 L 38 352 L 16 382 L 32 414 L 0 442"/>
+  <path id="lightning-right" class="lightning-arc" d="M 1000 265 L 974 298 L 990 326 L 962 352 L 984 382 L 968 414 L 1000 442"/>
   <path id="route-from-left" class="path magnetic-path" d="M 18 350 C 220 285 390 300 540 390 S 745 535 840 620"/>
   <path id="route-from-right" class="path magnetic-path" d="M 982 350 C 900 350 875 420 900 490 S 920 565 840 620"/>
 

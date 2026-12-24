@@ -6,6 +6,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button } from "@radix-ui/themes";
 import airlingLogo from "../../../docs/airling-logo.png";
+import { FolderReceive } from "./components/ui/folder-receive";
 
 interface DiscoveredServer {
   serviceName: string;
@@ -259,20 +260,66 @@ function InteractivePairingQr({
       onPointerDown={pressGlass}
       onPointerUp={() => setPressed(false)}
       style={{
-        transform: `perspective(1000px) rotateX(${pointer.tiltX}deg) rotateY(${pointer.tiltY}deg)`,
-        background: `radial-gradient(circle at ${pointer.x}% ${pointer.y}%, rgba(255,255,255,.48), transparent 36%), linear-gradient(145deg, rgba(255,255,255,.24), rgba(110,160,255,.08) 48%, rgba(100,225,220,.14))`,
+        padding: "14px",
+        borderRadius: "44px",
+        transformStyle: "preserve-3d",
+        transform: `perspective(800px) rotateX(${pointer.tiltX}deg) rotateY(${pointer.tiltY}deg)`,
+        background: `radial-gradient(circle at ${pointer.x}% ${pointer.y}%, rgba(255,255,255,.55), transparent 38%), linear-gradient(145deg, #ffffffcc, #ffffff30 45%, #b9a8ff55)`,
+        boxShadow:
+          "inset 0 1px 2px #fff, inset 0 -8px 18px #6b5cff33, 0 24px 50px #2a1f7a33",
       }}
     >
       <div className="host-qr-glass-rim" aria-hidden="true" />
       <div className="host-qr-glass-sheen" aria-hidden="true" />
       <div className="host-qr-glass-edge" aria-hidden="true" />
-      <div className="host-qr-frame">
+      <div
+        className="host-qr-frame"
+        style={{
+          position: "relative",
+          borderRadius: "32px",
+          transform: "translateZ(24px)",
+          overflow: "hidden",
+          background: "#fff",
+        }}
+      >
         <img
           className="host-pairing-qr"
           src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(qrSvg)}
           alt="Secure Airling device pairing QR code"
           draggable={false}
         />
+        <button
+          type="button"
+          aria-label="Generate a new secure pairing QR code"
+          title="Toca el logo para generar un código nuevo"
+          disabled={disabled || refreshing}
+          onClick={() => void refreshFromCrystal()}
+          style={{
+            position: "absolute",
+            left: "41%",
+            top: "41%",
+            width: "18%",
+            height: "18%",
+            padding: 0,
+            border: 0,
+            borderRadius: "50%",
+            background: "#fff",
+            boxShadow: "0 4px 14px rgba(42, 31, 122, 0.28), inset 0 1px 2px #fff",
+            cursor: disabled || refreshing ? "wait" : "pointer",
+            display: "grid",
+            placeItems: "center",
+            overflow: "hidden",
+            transition: "transform 0.6s cubic-bezier(0.22, 1, 0.36, 1)",
+            transform: refreshing ? "rotateY(360deg) scale(0.92)" : "rotateY(0deg) scale(1)",
+          }}
+        >
+          <img
+            src="/airling-logo.png"
+            alt="Airling"
+            draggable={false}
+            style={{ width: "86%", height: "86%", objectFit: "contain", borderRadius: "50%" }}
+          />
+        </button>
         {lens && (
           <div
             key={lens.id}
@@ -1509,10 +1556,12 @@ export default function App() {
             role="status"
             aria-live="polite"
           >
-            <span className="host-arrival-file" aria-hidden="true">
-              <span className="host-arrival-file-mark">{fileTypeIcon(hostIncomingTransfer.fileName)}</span>
-              <span className="host-arrival-file-extension">{hostIncomingTransfer.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</span>
-            </span>
+            <FolderReceive
+              open={closingIncomingTransferId !== hostIncomingTransfer.id}
+              badge={hostIncomingTransfer.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}
+              size={74}
+              className="host-arrival-folder"
+            />
             <div className="host-arrival-details">
               <strong>File received successfully</strong>
               <small>{hostIncomingTransfer.fileName} · {(hostIncomingTransfer.size / 1024 / 1024).toFixed(2)} MB · verified by Airling</small>

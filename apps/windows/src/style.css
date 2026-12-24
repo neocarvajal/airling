@@ -5112,32 +5112,39 @@ body { min-height:100dvh; height:auto; overflow-x:hidden; overflow-y:auto; }
 }
 
 
-/* Appearance system: scoped tokens for the primary Windows workspace. */
+/* Appearance system: unified crystal tokens for Windows and Android. */
 :root {
-  --air-bg: #ECECEE;
-  --air-surface: #FAFAFB;
-  --air-text: #141518;
-  --air-muted: #5C5F66;
-  --air-accent: #B83F24;
+  --air-bg: #EAF0F9;
+  --air-surface: rgba(247, 250, 255, 0.84);
+  --air-text: #111827;
+  --air-muted: #4F5D75;
+  --air-accent: #0891B2;
+  --air-accent-glow: #55E6DF;
+  --air-accent-alt: #5B5CE6;
   --air-on-accent: #FFFFFF;
-  --air-line: rgba(20,21,24,.10);
-  --air-shadow: 0 16px 42px rgba(25,28,34,.08);
+  --air-line: rgba(17, 24, 39, 0.10);
+  --air-shadow: 0 18px 46px rgba(24, 48, 86, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.88);
 }
 html[data-theme="dark"] {
-  --air-bg: #0E0F12;
-  --air-surface: #1A1C21;
-  --air-text: #F3F3F5;
-  --air-muted: #A4A7AF;
-  --air-accent: #FF7A55;
-  --air-on-accent: #1A0D09;
-  --air-line: rgba(243,243,245,.10);
-  --air-shadow: 0 18px 48px rgba(0,0,0,.24);
+  --air-bg: #0A0E17;
+  --air-surface: rgba(19, 26, 41, 0.80);
+  --air-text: #F0F5FF;
+  --air-muted: #9FB0C9;
+  --air-accent: #55E6DF;
+  --air-accent-glow: #9EFEFF;
+  --air-accent-alt: #8B95FF;
+  --air-on-accent: #062028;
+  --air-line: rgba(85, 230, 223, 0.16);
+  --air-shadow: 0 20px 52px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(160, 240, 255, 0.14);
 }
 html[data-theme] body,
 html[data-theme] #root,
 html[data-theme] .radix-themes {
   color: var(--air-text) !important;
-  background: var(--air-bg) !important;
+  background:
+    radial-gradient(ellipse 68% 42% at 15% 0%, color-mix(in srgb, var(--air-accent) 12%, transparent), transparent 65%),
+    radial-gradient(ellipse 58% 38% at 88% 8%, color-mix(in srgb, var(--air-accent-alt) 11%, transparent), transparent 68%),
+    var(--air-bg) !important;
   color-scheme: light;
 }
 html[data-theme="dark"] body,
@@ -5152,6 +5159,8 @@ html[data-theme] .host-control-card {
   color: var(--air-text) !important;
   border-color: var(--air-line) !important;
   background: var(--air-surface) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   box-shadow: var(--air-shadow) !important;
 }
 html[data-theme] .host-control-card {
@@ -7144,29 +7153,48 @@ html[data-theme="dark"] :is(button, .scan, .pair, .select-device, .download-tran
   gap: 6px;
   width: fit-content;
   max-width: 100%;
-  padding: 4px;
+  padding: 5px;
   border: 1px solid var(--air-line);
-  border-radius: 13px;
-  background: var(--air-surface-2);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--air-surface-2) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .files-view-tabs button {
+  position: relative;
   min-height: 36px;
-  padding: 0 15px;
+  padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 11px;
   color: var(--air-muted);
   background: transparent;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: color .16s ease, background .16s ease, border-color .16s ease;
+  transition: color .22s ease, background .24s ease, border-color .24s ease, transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s ease;
 }
-.files-view-tabs button:hover { color: var(--air-text); background: var(--air-surface); }
+.files-view-tabs button:hover { color: var(--air-text); background: var(--air-surface); transform: translateY(-1px); }
+.files-view-tabs button:active { transform: scale(.97); }
 .files-view-tabs button.active {
   color: var(--air-text);
-  border-color: var(--air-line-strong);
-  background: var(--air-surface);
-  box-shadow: 0 2px 7px rgba(0,0,0,.07);
+  border-color: rgba(85, 230, 223, 0.36);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--air-surface) 95%, #55e6df 5%), var(--air-surface));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .12), 0 0 16px rgba(85, 230, 223, .14);
+}
+.files-view-tabs button.active::after {
+  content: "";
+  position: absolute;
+  left: 24%;
+  right: 24%;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #55e6df, #7a8bff, transparent);
+}
+.host-arrival-folder {
+  flex: 0 0 auto;
+  margin-right: 4px;
 }
 .files-page-list .activity-list { display: grid; gap: 8px; }
 .files-page-list .activity-item { cursor: default; }
