@@ -68,10 +68,10 @@ importers:
 packages:
 
   '@fontsource-variable/manrope@5.3.2':
-    resolution: {tarball: https://registry.npmjs.org/@fontsource-variable/manrope/-/manrope-5.3.2.tgz}
+    resolution: {integrity: sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==, tarball: https://registry.npmjs.org/@fontsource-variable/manrope/-/manrope-5.3.2.tgz}
 
   '@fontsource/doto@5.3.0':
-    resolution: {tarball: https://registry.npmjs.org/@fontsource/doto/-/doto-5.3.0.tgz}
+    resolution: {integrity: sha512-LTsUEUijHxf/0XmRGF8CiS8GyMuSKQSfX5XzzFYjTzWZSG8yPi0p+OV1D3Z4Ra7AfTYZ+Wzra1waw+j/bJBBCw==, tarball: https://registry.npmjs.org/@fontsource/doto/-/doto-5.3.0.tgz}
 
   '@babel/code-frame@7.29.20':
     resolution: {integrity: sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA==}
