@@ -4,6 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button } from "@radix-ui/themes";
+import airlingLogo from "../../../docs/airling-logo.png";
 
 interface DiscoveredServer {
   serviceName: string;
@@ -184,6 +185,7 @@ function InteractivePairingQr({
 }) {
   const [pointer, setPointer] = useState({ x: 50, y: 50, tiltX: 0, tiltY: 0, active: false });
   const [pressed, setPressed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   function moveGlass(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.pointerType === "touch") return;
@@ -193,8 +195,8 @@ function InteractivePairingQr({
     setPointer({
       x: Math.max(0, Math.min(100, x * 100)),
       y: Math.max(0, Math.min(100, y * 100)),
-      tiltX: (0.5 - y) * 13,
-      tiltY: (x - 0.5) * 13,
+      tiltX: (0.5 - y) * 10,
+      tiltY: (x - 0.5) * 10,
       active: true,
     });
   }
@@ -206,8 +208,8 @@ function InteractivePairingQr({
     setPointer({
       x: Math.max(0, Math.min(100, x * 100)),
       y: Math.max(0, Math.min(100, y * 100)),
-      tiltX: event.pointerType === "touch" ? 0 : (0.5 - y) * 13,
-      tiltY: event.pointerType === "touch" ? 0 : (x - 0.5) * 13,
+      tiltX: event.pointerType === "touch" ? 0 : (0.5 - y) * 10,
+      tiltY: event.pointerType === "touch" ? 0 : (x - 0.5) * 10,
       active: true,
     });
     setPressed(true);
@@ -218,19 +220,32 @@ function InteractivePairingQr({
     setPressed(false);
   }
 
+  async function refreshFromCrystal() {
+    if (disabled || refreshing) return;
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+      setPressed(false);
+    }
+  }
+
   return (
     <div
-      className={"host-qr-glass" + (pointer.active ? " is-interactive" : "") + (pressed ? " is-pressed" : "")}
+      className={"host-qr-glass" + (pointer.active ? " is-interactive" : "") + (pressed ? " is-pressed" : "") + (refreshing ? " is-refreshing" : "")}
       onPointerMove={moveGlass}
       onPointerLeave={resetGlass}
       onPointerDown={pressGlass}
       onPointerUp={() => setPressed(false)}
       style={{
-        transform: `perspective(900px) rotateX(${pointer.tiltX}deg) rotateY(${pointer.tiltY}deg)`,
-        background: `radial-gradient(circle at ${pointer.x}% ${pointer.y}%, rgba(255,255,255,.42), transparent 38%), linear-gradient(145deg, rgba(255,255,255,.2), rgba(110,160,255,.07) 48%, rgba(100,225,220,.12))`,
+        transform: `perspective(1000px) rotateX(${pointer.tiltX}deg) rotateY(${pointer.tiltY}deg)`,
+        background: `radial-gradient(circle at ${pointer.x}% ${pointer.y}%, rgba(255,255,255,.48), transparent 36%), linear-gradient(145deg, rgba(255,255,255,.24), rgba(110,160,255,.08) 48%, rgba(100,225,220,.14))`,
       }}
     >
       <div className="host-qr-glass-rim" aria-hidden="true" />
+      <div className="host-qr-glass-sheen" aria-hidden="true" />
+      <div className="host-qr-glass-edge" aria-hidden="true" />
       <div className="host-qr-frame">
         <img
           className="host-pairing-qr"
@@ -244,13 +259,17 @@ function InteractivePairingQr({
         type="button"
         aria-label="Generate a new secure pairing QR code"
         title="Generate a new QR code"
-        disabled={disabled}
-        onClick={onRefresh}
+        disabled={disabled || refreshing}
+        onClick={() => void refreshFromCrystal()}
       >
-        <span aria-hidden="true">A</span>
+        <span className="host-qr-logo-orb" aria-hidden="true">
+          <img src={airlingLogo} alt="" draggable={false} />
+        </span>
+        <span className="host-qr-trigger-copy">
+          {refreshing ? "Creating secure code…" : "Generate new QR"}
+        </span>
+        <span className="host-qr-trigger-spark" aria-hidden="true" />
       </button>
-      <div className="host-qr-glass-sheen" aria-hidden="true" />
-      <div className="host-qr-glass-edge" aria-hidden="true" />
     </div>
   );
 }
