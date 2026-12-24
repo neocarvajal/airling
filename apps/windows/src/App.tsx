@@ -1405,6 +1405,7 @@ export default function App() {
       )}
 
       {activePage === "transfer" && (
+      <>
       <section className="devices" aria-live="polite">
         <div className="section-heading devices-heading">
           <div><h2>Nearby devices</h2><span>{servers.length}</span></div>
@@ -1600,6 +1601,7 @@ export default function App() {
           )}
         </section>
       )}
+      </>
       )}
       {activePage === "settings" && (
       <details className="diagnostics-panel">
