@@ -1920,7 +1920,7 @@ class MainActivity : AppCompatActivity() {
                         sending = true
                         view.animate().alpha(0f).scaleX(.55f).scaleY(.55f).setDuration(180).withEndAction {
                             dialog.dismiss()
-                            uploadSelectedFile(uri)
+                            uploadSelectedFile(uri, edgeTransfer = true)
                         }.start()
                     } else {
                         view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(260)
@@ -2363,7 +2363,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) { }
     }
 
-    private fun uploadSelectedFile(uri: Uri) {
+    private fun uploadSelectedFile(uri: Uri, edgeTransfer: Boolean = false) {
         val client = transferClient
         if (client == null) {
             transferStatus.text = "Not connected to your PC. Pair Airling again before sending."
@@ -2388,6 +2388,9 @@ class MainActivity : AppCompatActivity() {
             try {
                 val preparationSample = TransferRateSample()
                 val transferSample = TransferRateSample()
+                if (edgeTransfer) {
+                    try { client.notifyEdgeTransferStarted(fileName) } catch (_: Exception) { /* Keep the file transfer available if the visual cue cannot be signalled. */ }
+                }
                 val uploaded = client.upload(
                     this,
                     uri,
