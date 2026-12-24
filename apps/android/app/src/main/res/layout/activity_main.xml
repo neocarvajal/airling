@@ -48,11 +48,27 @@
                 android:textSize="9sp"
                 android:letterSpacing="0.08"
                 android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical|end"
+            android:orientation="horizontal">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="10dp"
+                android:letterSpacing="0.12"
+                android:text="APPEARANCE"
+                android:textColor="@color/text_muted"
+                android:textSize="9sp"
+                android:textStyle="bold" />
             <Spinner
                 android:id="@+id/themeSelector"
-                android:layout_width="84dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="4dp"
+                android:layout_width="112dp"
+                android:layout_height="40dp"
                 android:background="@drawable/theme_selector_bg"
                 android:backgroundTint="@null"
                 android:contentDescription="Appearance theme"
