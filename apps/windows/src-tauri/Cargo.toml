@@ -25,4 +25,4 @@ tokio-util = { version = "0.7", features = ["io", "rt"] }
 futures-util = "0.3"
 native-tls = "0.2"
 tokio-tungstenite = { version = "0.26", features = ["native-tls"] }
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
