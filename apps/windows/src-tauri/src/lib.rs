@@ -1363,8 +1363,8 @@ pub fn run() {
                 let position = monitor.position();
                 let size = monitor.size();
                 (
-                    (position.x + size.width) as f64 / scale - 160.0,
-                    (position.y + size.height / 2) as f64 / scale - 140.0,
+                    (position.x as f64 + size.width as f64) / scale - 160.0,
+                    (position.y as f64 + size.height as f64 / 2.0) / scale - 140.0,
                 )
             } else {
                 (0.0, 0.0)
