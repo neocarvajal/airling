@@ -3504,3 +3504,7 @@ footer{color:#718a90;font-size:8px;letter-spacing:.1em}
 @media(max-width:759px){.shell{width:calc(100% - 24px);gap:10px;padding:12px 0}.topbar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px}.app-nav{grid-column:1/-1;grid-row:2;flex-wrap:wrap}.topbar-meta{grid-column:2;grid-row:1}.host-control-card{padding:17px}.host-dropzone{min-height:0;flex-wrap:wrap}.host-dropzone-action{margin-left:0}}
 @media(prefers-reduced-transparency:reduce){.quick-settings,.devices,.pairing-panel,.host-control-card,.diagnostics-panel,.topbar-status,.host-dropzone,.history-entry-row,.host-gesture-row,.transfer-progress,.host-arrival-banner{backdrop-filter:none;-webkit-backdrop-filter:none;background-color:#111d25}}
 @media(prefers-reduced-motion:reduce){.app-nav-item,.host-dropzone{transition:none}}
+
+
+.device-presence-status{display:inline-flex;align-items:center;gap:6px;min-width:0;color:#8de8d8;font-size:9px;white-space:nowrap}.device-presence-status:before{width:6px;height:6px;flex:0 0 6px;border-radius:50%;content:"";background:#70e4c9;box-shadow:0 0 10px rgba(112,228,201,.65)}
+@media(max-width:520px){.devices .device{flex-wrap:wrap}.device-presence-status{margin-left:38px}}
