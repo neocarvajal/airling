@@ -187,6 +187,12 @@ function InteractivePairingQr({
   const [pointer, setPointer] = useState({ x: 50, y: 50, tiltX: 0, tiltY: 0, active: false });
   const [pressed, setPressed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [lens, setLens] = useState<{ x: number; y: number; id: number } | null>(null);
+  const lensSequence = useRef(0);
+
+  function triggerLens(x: number, y: number) {
+    setLens({ x, y, id: ++lensSequence.current });
+  }
 
   function moveGlass(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.pointerType === "touch") return;
@@ -214,6 +220,14 @@ function InteractivePairingQr({
       active: true,
     });
     setPressed(true);
+    const frame = event.currentTarget.querySelector<HTMLElement>(".host-qr-frame");
+    if (frame && event.target instanceof Node && frame.contains(event.target)) {
+      const frameBounds = frame.getBoundingClientRect();
+      triggerLens(
+        Math.max(0, Math.min(100, ((event.clientX - frameBounds.left) / frameBounds.width) * 100)),
+        Math.max(0, Math.min(100, ((event.clientY - frameBounds.top) / frameBounds.height) * 100)),
+      );
+    }
   }
 
   function resetGlass() {
@@ -224,6 +238,7 @@ function InteractivePairingQr({
   async function refreshFromCrystal() {
     if (disabled || refreshing) return;
     setRefreshing(true);
+    triggerLens(50, 50);
     try {
       await onRefresh();
     } finally {
@@ -254,6 +269,21 @@ function InteractivePairingQr({
           alt="Secure Airling device pairing QR code"
           draggable={false}
         />
+        {lens && (
+          <div
+            key={lens.id}
+            className="host-qr-refraction"
+            aria-hidden="true"
+            style={{ left: lens.x + "%", top: lens.y + "%" }}
+            onAnimationEnd={() => setLens(null)}
+          >
+            <img
+              src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(qrSvg)}
+              alt=""
+              draggable={false}
+            />
+          </div>
+        )}
       </div>
       <button
         className="host-qr-crystal-trigger"
