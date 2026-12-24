@@ -2101,7 +2101,7 @@ button, input, textarea, select, summary {
       "feedback feedback"
       "settings workspace"
       "devices workspace"
-      ". pairing"
+      "pairing workspace"
       "footer footer";
     grid-template-rows: auto auto auto minmax(180px, auto) auto auto;
     column-gap: 24px;
@@ -2168,6 +2168,104 @@ button, input, textarea, select, summary {
   .shell { grid-template-columns: minmax(220px, 248px) minmax(0, 1fr); column-gap: 18px; }
   .host-qr-layout { gap: 16px; }
   .host-qr-frame { width: 208px; height: 208px; }
+}
+
+/* Keep device discovery and pairing together in the Windows sidebar. */
+@media (min-width: 1040px) {
+  .devices {
+    display: block;
+    padding: 15px;
+    border: 1px solid var(--airling-border);
+    border-radius: 14px;
+    background: rgba(17, 26, 43, .72);
+  }
+  .devices > .section-heading {
+    padding: 0;
+    margin-bottom: 10px;
+  }
+  .devices > .empty,
+  .devices > .device-list {
+    margin-top: 0;
+  }
+  .devices .empty {
+    min-height: 0;
+    padding: 14px 8px 8px;
+    text-align: center;
+  }
+  .devices .empty .radar {
+    margin: 0 auto 6px;
+  }
+  .devices .empty small {
+    display: block;
+    line-height: 1.5;
+  }
+  .devices .device-list {
+    border-top: 1px solid var(--airling-border);
+  }
+  .devices .device {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 8px 10px;
+    align-items: center;
+    padding: 11px 0;
+  }
+  .devices .device-icon {
+    grid-row: span 2;
+  }
+  .devices .device-info {
+    min-width: 0;
+  }
+  .devices .device-info strong,
+  .devices .device-info small {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .devices .version {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .devices .select-device {
+    grid-column: 2;
+    justify-self: start;
+    margin: 0;
+  }
+  .pairing-panel {
+    align-self: start;
+    padding: 15px;
+    border: 1px solid var(--airling-border);
+    border-radius: 14px;
+    background: rgba(17, 26, 43, .88);
+  }
+  .pairing-panel > .section-heading h2 {
+    font-size: 13px;
+  }
+  .pairing-panel .paired-state {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 0;
+    font-size: 11px;
+  }
+  .pairing-panel .connection-state {
+    margin-left: 0;
+  }
+  .pairing-panel .transfer-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pairing-panel .transfer-actions {
+    width: 100%;
+  }
+  .pairing-panel .transfer-actions button {
+    flex: 1 1 auto;
+  }
+  .pairing-panel .transfer-progress {
+    padding: 10px;
+  }
+  .pairing-panel .transfer-progress-label {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
 }
 @media (max-width: 1039px) {
   .shell { display: flex; flex-direction: column; }
