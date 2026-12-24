@@ -218,7 +218,7 @@ class MainActivity : AppCompatActivity() {
                     2 -> "dark"
                     else -> "system"
                 }
-                if (selectedTheme == savedTheme) return
+                if (selectedTheme == (appearancePreferences.getString("theme_mode", "system") ?: "system")) return
                 appearancePreferences.edit().putString("theme_mode", selectedTheme).apply()
                 AppCompatDelegate.setDefaultNightMode(
                     when (selectedTheme) {
