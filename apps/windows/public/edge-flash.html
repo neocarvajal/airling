@@ -14,6 +14,8 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .edge-arc{stroke:rgba(91,241,221,.8);stroke-width:5;filter:drop-shadow(0 0 18px rgba(85,230,223,.95))}
 .aura-ring{fill:none;stroke:url(#aura-rainbow);stroke-width:3;opacity:0;filter:drop-shadow(0 0 15px rgba(85,230,223,.9));transition:opacity .2s ease,stroke-width .12s ease}
 .aura-core{fill:#fff;opacity:0;filter:drop-shadow(0 0 22px #fff);transition:opacity .2s ease}
+body.aura-active .aura-ring{animation:aura-pulse 1.15s ease-in-out infinite}
+body.aura-active .aura-core{animation:core-pulse .9s ease-in-out infinite alternate}
 .file{opacity:0;transform-box:fill-box;transform-origin:center}
 .file-shadow{fill:rgba(0,0,0,.24);filter:blur(12px)}
 .file-paper{fill:#f6fbff;stroke:rgba(255,255,255,.9);stroke-width:2}
@@ -29,6 +31,8 @@ body.active .file{animation:file-magnet 1.9s .12s cubic-bezier(.2,.72,.2,1) both
 body.active .tray{animation:tray-arrive .35s 1.72s ease-out both}
 .from-left .edge-arc{transform:translateX(0)}
 .from-right .edge-arc{transform-origin:0 0;transform:translateX(100vw) scaleX(-1)}
+@keyframes aura-pulse{0%,100%{filter:drop-shadow(0 0 12px rgba(85,230,223,.72));transform:scale(.96);transform-origin:center}50%{filter:drop-shadow(0 0 26px rgba(85,230,223,1));transform:scale(1.06);transform-origin:center}}
+@keyframes core-pulse{from{filter:drop-shadow(0 0 12px #fff);transform:scale(.82);transform-origin:center}to{filter:drop-shadow(0 0 28px #fff);transform:scale(1.18);transform-origin:center}}
 @keyframes edge-in{0%{opacity:0;stroke-width:1}35%{opacity:1;stroke-width:8}100%{opacity:.55;stroke-width:3}}
 @keyframes path-on{0%{opacity:0;stroke-dashoffset:180}22%{opacity:1}85%{opacity:.65;stroke-dashoffset:0}100%{opacity:0}}
 @keyframes file-magnet{
