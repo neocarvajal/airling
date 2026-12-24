@@ -7561,3 +7561,15 @@ html[data-theme] .files-page {
   height: auto;
   aspect-ratio: 1;
 }
+
+/* Keep optical highlights on the outer crystal shell, never over QR modules. */
+.host-qr-glass { height: 340px; }
+.host-qr-glass-sheen { z-index: 0; }
+.host-qr-glass .host-qr-frame {
+  width: calc(100% - 28px);
+  height: auto;
+  aspect-ratio: 1;
+}
+@media (max-width: 560px) {
+  .host-qr-glass { height: 300px; }
+}
