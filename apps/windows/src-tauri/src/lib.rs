@@ -1002,7 +1002,7 @@ fn trigger_edge_flash(app: &AppHandle) {
     let _ = window.show();
     let _ = window.eval("window.restartEdgeFlash && window.restartEdgeFlash()");
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(1450)).await;
+        tokio::time::sleep(Duration::from_millis(2300)).await;
         let _ = window.hide();
     });
 }
