@@ -203,6 +203,9 @@ export default function App() {
   const [gestureGrabbed, setGestureGrabbed] = useState(false);
   const [gestureModalOpen, setGestureModalOpen] = useState(false);
   const [gestureModalClosing, setGestureModalClosing] = useState(false);
+  const [airGrabFlashMode, setAirGrabFlashMode] = useState<"auto" | "on" | "off">("auto");
+  const [airGrabFlashActive, setAirGrabFlashActive] = useState(false);
+  const airGrabFlashModeRef = useRef<"auto" | "on" | "off">("auto");
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const cameraOverlayRef = useRef<HTMLCanvasElement | null>(null);
   const [fileDropActive, setFileDropActive] = useState(false);
@@ -687,6 +690,31 @@ export default function App() {
     }
   }
 
+  function cycleAirGrabFlashMode() {
+    const nextMode = airGrabFlashModeRef.current === "auto"
+      ? "on"
+      : airGrabFlashModeRef.current === "on" ? "off" : "auto";
+    airGrabFlashModeRef.current = nextMode;
+    setAirGrabFlashMode(nextMode);
+    setAirGrabFlashActive(nextMode === "on");
+  }
+
+  function renderAirGrabFlashControl(className: string) {
+    const label = airGrabFlashMode === "auto" ? "Auto" : airGrabFlashMode === "on" ? "On" : "Off";
+    return (
+      <button
+        type="button"
+        className={className + (airGrabFlashActive ? " is-active" : "")}
+        onClick={cycleAirGrabFlashMode}
+        aria-label={`Screen flash: ${label}. Click to change mode.`}
+        aria-pressed={airGrabFlashActive}
+        title={`Screen flash: ${label}`}
+      >
+        <span aria-hidden="true">⚡</span> {label}
+      </button>
+    );
+  }
+
   async function cancelHostFileSelection() {
     if (!pendingHostFile || launchingHostTransfer || cancelingHostFile || !isTauri()) return;
     setCancelingHostFile(true);
@@ -756,6 +784,14 @@ export default function App() {
     let captured = false;
     let sent = false;
     let capturedPalmWidth = 0;
+    let lastLightSampleAt = 0;
+    let darkSince = 0;
+    let autoFlashTriggered = false;
+    let lastFlashMode = airGrabFlashModeRef.current;
+    const lightSampleCanvas = document.createElement("canvas");
+    lightSampleCanvas.width = 16;
+    lightSampleCanvas.height = 12;
+    const lightSampleContext = lightSampleCanvas.getContext("2d", { willReadFrequently: true });
 
     async function startHandTracking() {
       try {
@@ -798,7 +834,39 @@ export default function App() {
           if (video.currentTime !== lastVideoTime && performance.now() - lastDetectionAt >= 100) {
             lastDetectionAt = performance.now();
             lastVideoTime = video.currentTime;
-            const result = landmarker.detectForVideo(video, performance.now());
+            const now = performance.now();
+            const currentFlashMode = airGrabFlashModeRef.current;
+            if (currentFlashMode !== lastFlashMode) {
+              if (currentFlashMode === "auto") {
+                autoFlashTriggered = false;
+                darkSince = 0;
+              }
+              lastFlashMode = currentFlashMode;
+            }
+            if (currentFlashMode === "auto" && !autoFlashTriggered && lightSampleContext && now - lastLightSampleAt >= 600) {
+              lastLightSampleAt = now;
+              try {
+                lightSampleContext.drawImage(video, 0, 0, lightSampleCanvas.width, lightSampleCanvas.height);
+                const pixels = lightSampleContext.getImageData(0, 0, lightSampleCanvas.width, lightSampleCanvas.height).data;
+                let luminanceTotal = 0;
+                for (let pixel = 0; pixel < pixels.length; pixel += 4) {
+                  luminanceTotal += 0.2126 * pixels[pixel] + 0.7152 * pixels[pixel + 1] + 0.0722 * pixels[pixel + 2];
+                }
+                const averageLuminance = luminanceTotal / (pixels.length / 4);
+                if (averageLuminance < 64) {
+                  if (darkSince === 0) darkSince = now;
+                  if (now - darkSince >= 1200) {
+                    autoFlashTriggered = true;
+                    setAirGrabFlashActive(true);
+                  }
+                } else {
+                  darkSince = 0;
+                }
+              } catch {
+                // Lighting assistance is optional; hand tracking must continue if sampling fails.
+              }
+            }
+            const result = landmarker.detectForVideo(video, now);
             const hand = result.landmarks?.[0];
             if (hand?.length) {
               const now = performance.now();
@@ -885,6 +953,7 @@ export default function App() {
     void startHandTracking();
     return () => {
       cancelled = true;
+      setAirGrabFlashActive(false);
       cancelAnimationFrame(animationFrame);
       landmarker?.close();
       stream?.getTracks().forEach((track) => track.stop());
@@ -1239,7 +1308,10 @@ export default function App() {
                   <canvas ref={cameraOverlayRef} className="host-camera-overlay" />
                 </div>
                 <div className="host-gesture-copy">
-                  <strong>Air Grab</strong>
+                  <div className="host-gesture-heading">
+                    <strong>Air Grab</strong>
+                    {renderAirGrabFlashControl("host-gesture-flash-toggle")}
+                  </div>
                   <small>{gestureStatus}</small>
                   <div className="host-gesture-meter"><span style={{ width: (gestureProgress * 100) + "%" }} /></div>
                   <small>Open your palm, close your fist to capture, then move away to send.</small>
@@ -1464,10 +1536,16 @@ export default function App() {
           </section>
         </div>
       )}
+      {pendingHostFile && airGrabFlashActive && (
+        <div className="air-grab-screen-flash" aria-hidden="true" />
+      )}
       {pendingHostFile && gestureModalOpen && (
         <div className={"air-grab-modal" + (gestureModalClosing ? " is-closing" : "")} role="dialog" aria-modal="true" aria-label="Air Grab file capture">
           <div className={"air-grab-modal-card file-tone-" + fileTypeTone(pendingHostFile.fileName)}>
-            <span className="air-grab-kicker">AIRLING · AIR GRAB</span>
+            <div className="air-grab-modal-heading">
+              <span className="air-grab-kicker">AIRLING · AIR GRAB</span>
+              {renderAirGrabFlashControl("air-grab-flash-toggle")}
+            </div>
             <div className="air-grab-file-visual" aria-hidden="true" style={{ transform: `perspective(600px) scale(${1 + gestureProgress * 0.85}) scaleY(${1 + gestureProgress * 0.22})` }}>
               <span>{fileTypeIcon(pendingHostFile.fileName)}</span>
               <b>{pendingHostFile.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</b>
