@@ -1063,7 +1063,7 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
                                 if payload.get("protocolVersion").and_then(Value::as_str) == Some(PROTOCOL_VERSION)
                                     && matches!(
                                         payload.get("type").and_then(Value::as_str),
-                                        Some("transfer.created" | "pairing.completed" | "edge.transfer.started" | "edge.transfer.update")
+                                        Some("transfer.receiving" | "transfer.progress" | "transfer.created" | "transfer.failed" | "pairing.completed" | "edge.transfer.started" | "edge.transfer.update")
                                     )
                                 {
                                     match payload.get("type").and_then(Value::as_str) {
