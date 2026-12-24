@@ -4922,3 +4922,155 @@ footer { grid-area:footer; display:flex; align-items:center; justify-content:cen
     background-color: rgba(255,255,255,.96) !important;
   }
 }
+
+
+/* Airling final surface and window composition — authoritative overrides. */
+:root {
+  color-scheme: light;
+  --air-surface-glass: rgba(255,255,255,.58);
+  --air-surface-glass-strong: rgba(255,255,255,.76);
+  --air-surface-line: rgba(255,255,255,.88);
+  --air-surface-shadow: 0 18px 52px rgba(55,85,112,.12), inset 0 1px 0 rgba(255,255,255,.92);
+}
+html, body, #root, .radix-themes {
+  color: #23384b !important;
+  background-color: #f4f8fb !important;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 4% 0%, rgba(165,224,232,.42), transparent 72%),
+    radial-gradient(ellipse 58% 60% at 100% 8%, rgba(199,211,249,.42), transparent 72%),
+    radial-gradient(ellipse 64% 60% at 50% 100%, rgba(191,232,216,.46), transparent 72%),
+    linear-gradient(145deg,#fbfdff 0%,#f0f6fa 54%,#eaf2f7 100%) !important;
+  background-attachment: fixed !important;
+}
+.radix-themes { --color-background: transparent; background-color: transparent !important; }
+body { min-height:100dvh; height:auto; overflow-x:hidden; overflow-y:auto; }
+#root { min-height:100dvh; height:auto; }
+.shell {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"topbar" "feedback" "settings" "workspace" "devices" "peer" "diagnostics" "footer";
+  align-content:start;
+  align-items:start;
+  width:min(1480px,calc(100% - 48px));
+  min-width:0;
+  min-height:100dvh;
+  height:auto;
+  margin:0 auto;
+  padding:22px 0 20px;
+  overflow:visible;
+  background:transparent;
+}
+.shell > *, .topbar > *, .host-control-card, .quick-settings, .devices, .pairing-panel, .diagnostics-panel { min-width:0; }
+.quick-settings, .devices, .pairing-panel, .diagnostics-panel, .host-control-card,
+.host-gesture-row, .transfer-progress, .host-arrival-banner, .history-entry-row,
+.host-pairing-details, .host-send-panel, .history-window {
+  border:1px solid rgba(255,255,255,.82);
+  color:#2b4256;
+  background:var(--air-surface-glass);
+  box-shadow:var(--air-surface-shadow);
+  -webkit-backdrop-filter:blur(26px) saturate(165%);
+  backdrop-filter:blur(26px) saturate(165%);
+}
+.quick-settings, .devices, .pairing-panel, .diagnostics-panel, .host-control-card {
+  border-radius:22px;
+}
+.host-control-card {
+  overflow:visible;
+  background:
+    radial-gradient(ellipse 75% 42% at 100% 0%,rgba(93,201,193,.13),transparent 72%),
+    rgba(255,255,255,.62);
+}
+.host-dropzone, .app-nav, .topbar-status, .connection-state,
+.host-status-indicator, .host-pairing-details, .transfer-progress,
+.host-arrival-banner, .history-entry-row {
+  -webkit-backdrop-filter:blur(20px) saturate(160%);
+  backdrop-filter:blur(20px) saturate(160%);
+}
+.host-dropzone {
+  border-color:rgba(35,157,151,.3);
+  background:rgba(255,255,255,.48);
+}
+.host-dropzone:hover:not(:disabled) { background:rgba(255,255,255,.72); }
+.host-pairing-details, .transfer-progress, .host-arrival-banner, .history-entry-row {
+  background:rgba(255,255,255,.52);
+}
+.history-overlay, .file-drop-overlay {
+  background:rgba(246,251,255,.72);
+  -webkit-backdrop-filter:blur(22px) saturate(155%);
+  backdrop-filter:blur(22px) saturate(155%);
+}
+.history-window, .file-drop-card {
+  border:1px solid rgba(255,255,255,.9);
+  background:rgba(255,255,255,.66);
+  box-shadow:0 26px 80px rgba(47,78,105,.18),inset 0 1px rgba(255,255,255,.96);
+  -webkit-backdrop-filter:blur(30px) saturate(170%);
+  backdrop-filter:blur(30px) saturate(170%);
+}
+/* Air Grab capture is intentionally surrounded by a bright white canvas. */
+.air-grab-modal {
+  z-index:1400;
+  background:rgba(250,253,255,.96);
+  -webkit-backdrop-filter:blur(22px) saturate(150%);
+  backdrop-filter:blur(22px) saturate(150%);
+}
+.air-grab-modal-card {
+  width:min(430px,100%);
+  max-height:calc(100dvh - 32px);
+  overflow-y:auto;
+  padding:clamp(20px,4vw,28px);
+  border:1px solid rgba(255,255,255,.94);
+  border-radius:26px;
+  color:#2c4358;
+  background:rgba(255,255,255,.56);
+  box-shadow:0 28px 84px rgba(50,83,112,.16),inset 0 1px rgba(255,255,255,.98);
+  -webkit-backdrop-filter:blur(32px) saturate(175%);
+  backdrop-filter:blur(32px) saturate(175%);
+}
+.air-grab-file-visual {
+  border-color:rgba(129,105,220,.22);
+  box-shadow:0 16px 38px rgba(92,82,180,.14),inset 0 1px rgba(255,255,255,.9);
+}
+.air-grab-file-name { color:#263e54; font-size:14px; font-weight:750; }
+.air-grab-instruction { color:#087f7b; font-size:clamp(14px,2.4vw,18px); line-height:1.4; }
+.air-grab-hint { color:#687f92; font-size:11px; line-height:1.6; }
+.air-grab-cancel { min-height:42px; padding:10px 20px; }
+.air-grab-screen-flash {
+  z-index:0;
+  border:1px solid rgba(255,255,255,.98);
+  background:rgba(255,255,255,.98);
+  box-shadow:0 0 0 1px rgba(255,255,255,.8),0 0 54px 24px rgba(255,255,255,.8);
+}
+@media (min-width:900px) {
+  .shell {
+    grid-template-columns:minmax(260px,320px) minmax(0,1fr);
+    grid-template-areas:
+      "topbar topbar"
+      "feedback feedback"
+      "settings workspace"
+      "devices workspace"
+      "peer workspace"
+      "diagnostics diagnostics"
+      "footer footer";
+    column-gap:20px;
+    row-gap:16px;
+  }
+  .quick-settings, .devices, .pairing-panel { padding:18px; }
+  .host-control-card { padding:clamp(20px,2.4vw,30px); }
+}
+@media (max-width:899px) {
+  .shell { width:min(900px,calc(100% - 32px)); padding:16px 0; gap:13px; }
+}
+@media (max-width:560px) {
+  .shell { width:calc(100% - 22px); padding:11px 0; gap:11px; }
+  .air-grab-modal { padding:12px; }
+  .air-grab-modal-card { gap:10px; padding:18px; }
+}
+@media (prefers-reduced-transparency:reduce) {
+  .quick-settings, .devices, .pairing-panel, .diagnostics-panel, .host-control-card,
+  .host-gesture-row, .transfer-progress, .host-arrival-banner, .history-entry-row,
+  .history-window, .file-drop-card, .air-grab-modal-card {
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+    background:rgba(255,255,255,.96);
+  }
+}
