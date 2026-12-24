@@ -1055,11 +1055,22 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
                                 if payload.get("protocolVersion").and_then(Value::as_str) == Some(PROTOCOL_VERSION)
                                     && matches!(
                                         payload.get("type").and_then(Value::as_str),
-                                        Some("transfer.created" | "pairing.completed" | "edge.transfer.started")
+                                        Some("transfer.created" | "pairing.completed" | "edge.transfer.started" | "edge.transfer.update")
                                     )
                                 {
-                                    if payload.get("type").and_then(Value::as_str) == Some("edge.transfer.started") {
-                                        trigger_edge_flash(&app);
+                                    match payload.get("type").and_then(Value::as_str) {
+                                        Some("edge.transfer.started") => trigger_edge_flash(&app, 0.5),
+                                        Some("edge.transfer.update") => {
+                                            let y = payload.get("y").and_then(Value::as_f64).unwrap_or(0.5) as f32;
+                                            let progress = payload.get("progress").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                                            match payload.get("phase").and_then(Value::as_str) {
+                                                Some("drag") => update_edge_aura(&app, y, progress),
+                                                Some("drop") => trigger_edge_flash(&app, y),
+                                                Some("cancel") => cancel_edge_aura(&app),
+                                                _ => {}
+                                            }
+                                        }
+                                        _ => {}
                                     }
                                     let _ = app.emit("airling-host-transfer", payload);
                                 }
