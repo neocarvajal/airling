@@ -2158,6 +2158,21 @@ class MainActivity : AppCompatActivity() {
             var active = false
             var activeSide = "right"
             var progress = 0f
+            var focusY = 0.5f
+            private val glassFill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.FILL
+            }
+            private val glassStroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = dp(1).toFloat()
+            }
+            private val lensFill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.FILL
+            }
+            private val lensStroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = dp(1.5f).toFloat()
+            }
             private val glow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 style = android.graphics.Paint.Style.STROKE
                 strokeCap = android.graphics.Paint.Cap.ROUND
@@ -2179,6 +2194,62 @@ class MainActivity : AppCompatActivity() {
                     val selected = active && side == activeSide
                     val inward = if (side == "left") 1f else -1f
                     val edgeX = if (side == "left") dp(12).toFloat() else w - dp(12).toFloat()
+                    val glassWidth = dp(if (selected) 42 else 30).toFloat()
+                    val glassRect = if (side == "left") {
+                        android.graphics.RectF(edgeX, h * .19f, edgeX + glassWidth, h * .81f)
+                    } else {
+                        android.graphics.RectF(edgeX - glassWidth, h * .19f, edgeX, h * .81f)
+                    }
+                    val glassAlpha = if (selected) (22 + progress * 38).toInt() else 12
+                    glassFill.shader = android.graphics.LinearGradient(
+                        glassRect.left, glassRect.top, glassRect.right, glassRect.bottom,
+                        intArrayOf(
+                            Color.argb(glassAlpha + 10, 255, 255, 255),
+                            Color.argb(glassAlpha, red, green, blue),
+                            Color.argb(5, 255, 255, 255)
+                        ),
+                        null,
+                        android.graphics.Shader.TileMode.CLAMP
+                    )
+                    canvas.drawRoundRect(glassRect, dp(18).toFloat(), dp(18).toFloat(), glassFill)
+                    glassFill.shader = null
+                    glassStroke.color = Color.argb(if (selected) 150 else 58, 235, 250, 255)
+                    glassStroke.setShadowLayer(dp(if (selected) 15 else 5).toFloat(), 0f, 0f,
+                        Color.argb(if (selected) 115 else 30, red, green, blue))
+                    canvas.drawRoundRect(glassRect, dp(18).toFloat(), dp(18).toFloat(), glassStroke)
+                    glassStroke.clearShadowLayer()
+                    val highlightX = if (side == "left") glassRect.left + dp(5) else glassRect.right - dp(5)
+                    glassStroke.strokeWidth = dp(if (selected) 2 else 1).toFloat()
+                    glassStroke.color = Color.argb(if (selected) 125 else 42, 255, 255, 255)
+                    canvas.drawLine(highlightX, glassRect.top + dp(20), highlightX,
+                        glassRect.bottom - dp(20), glassStroke)
+                    if (selected) {
+                        val lensX = edgeX + inward * dp(19)
+                        val lensY = (h * focusY).coerceIn(glassRect.top + dp(30), glassRect.bottom - dp(30))
+                        val lensRadius = dp(27 + progress * 20).toFloat()
+                        lensFill.shader = android.graphics.RadialGradient(
+                            lensX - lensRadius * .28f, lensY - lensRadius * .32f, lensRadius * 1.35f,
+                            intArrayOf(
+                                Color.argb(105, 255, 255, 255),
+                                Color.argb(48, red, green, blue),
+                                Color.argb(0, red, green, blue)
+                            ),
+                            floatArrayOf(0f, .58f, 1f),
+                            android.graphics.Shader.TileMode.CLAMP
+                        )
+                        canvas.drawCircle(lensX, lensY, lensRadius, lensFill)
+                        lensFill.shader = null
+                        lensStroke.color = Color.argb(165, 226, 252, 255)
+                        lensStroke.setShadowLayer(dp(13).toFloat(), 0f, 0f, Color.argb(150, red, green, blue))
+                        canvas.drawCircle(lensX, lensY, lensRadius, lensStroke)
+                        lensStroke.clearShadowLayer()
+                        lensStroke.color = Color.argb(115, 255, 255, 255)
+                        canvas.drawArc(
+                            android.graphics.RectF(lensX - lensRadius * .72f, lensY - lensRadius * .72f,
+                                lensX + lensRadius * .72f, lensY + lensRadius * .72f),
+                            205f, 105f, false, lensStroke
+                        )
+                    }
                     val edgePath = android.graphics.Path().apply {
                         moveTo(edgeX, h * .34f)
                         cubicTo(edgeX + inward * dp(68), h * .37f,
@@ -2360,6 +2431,8 @@ class MainActivity : AppCompatActivity() {
                     }
                     halo.invalidate()
                     val y = ((view.y + view.height / 2f) / root.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    halo.focusY = y
+                    halo.invalidate()
                     lastAuraY = y
                     val wasNearEdge = lastAuraProgress > 0.02f
                     lastAuraProgress = progress
