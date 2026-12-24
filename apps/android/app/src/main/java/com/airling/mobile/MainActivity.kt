@@ -125,6 +125,8 @@ class MainActivity : AppCompatActivity() {
     private val scanBusy = AtomicBoolean(false)
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     private var discoveryMulticastLock: WifiManager.MulticastLock? = null
+    private var presenceRegistrationListener: NsdManager.RegistrationListener? = null
+    private var presenceMulticastLock: WifiManager.MulticastLock? = null
     private var pairingPayload: PairingPayload? = null
     private var sessionToken: String? = null
     private var transferClient: TransferClient? = null
@@ -2446,6 +2448,62 @@ class MainActivity : AppCompatActivity() {
         statusText.animate().alpha(1f).translationY(0f).setDuration(260).start()
     }
 
+    private fun startAndroidPresenceAdvertisement() {
+        if (presenceRegistrationListener != null || !::nsdManager.isInitialized) return
+        val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        presenceMulticastLock = wifiManager.createMulticastLock("airling-android-presence").apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+        val service = NsdServiceInfo().apply {
+            serviceName = "Airling Android " + Build.MODEL.take(32)
+            serviceType = SERVICE_TYPE
+            // Presence only: this advertisement is not a transfer endpoint.
+            port = 4318
+            setAttribute("deviceType", "android".toByteArray(Charsets.UTF_8))
+            setAttribute("protocolVersion", "1".toByteArray(Charsets.UTF_8))
+            setAttribute("appState", "running".toByteArray(Charsets.UTF_8))
+        }
+        val listener = object : NsdManager.RegistrationListener {
+            override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
+                presenceRegistrationListener = this
+            }
+            override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                if (presenceRegistrationListener === this) presenceRegistrationListener = null
+                releasePresenceMulticastLock()
+            }
+            override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {
+                if (presenceRegistrationListener === this) presenceRegistrationListener = null
+            }
+            override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                if (presenceRegistrationListener === this) presenceRegistrationListener = null
+            }
+        }
+        presenceRegistrationListener = listener
+        try {
+            nsdManager.registerService(service, NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (_: Exception) {
+            presenceRegistrationListener = null
+            releasePresenceMulticastLock()
+        }
+    }
+
+    private fun stopAndroidPresenceAdvertisement() {
+        val listener = presenceRegistrationListener
+        presenceRegistrationListener = null
+        if (listener != null) {
+            try { nsdManager.unregisterService(listener) } catch (_: Exception) { }
+        }
+        releasePresenceMulticastLock()
+    }
+
+    private fun releasePresenceMulticastLock() {
+        presenceMulticastLock?.let { lock ->
+            if (lock.isHeld) lock.release()
+        }
+        presenceMulticastLock = null
+    }
+
     private fun stopServiceDiscovery() {
         discoveryTimeout?.let(mainHandler::removeCallbacks)
         discoveryTimeout = null
@@ -2468,11 +2526,13 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         activityResumed = true
         updateScreenAwakeState()
+        startAndroidPresenceAdvertisement()
     }
 
     override fun onPause() {
         activityResumed = false
         updateScreenAwakeState()
+        stopAndroidPresenceAdvertisement()
         super.onPause()
     }
 
@@ -2483,6 +2543,7 @@ class MainActivity : AppCompatActivity() {
         receiveOverlayDialog = null
         stopScannerAnimation()
         stopServiceDiscovery()
+        stopAndroidPresenceAdvertisement()
         stopEventStream()
         transferClient = null
         stopGestureCamera()
