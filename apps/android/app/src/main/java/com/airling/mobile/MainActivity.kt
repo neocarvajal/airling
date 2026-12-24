@@ -168,6 +168,10 @@ class MainActivity : AppCompatActivity() {
             showGestureSendDialog(uri)
         }
     }
+    private val edgeTransferPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) showEdgeTransferDrag(uri)
+    }
+
     private val downloadPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val transfer = pendingDownload
         pendingDownload = null
@@ -222,6 +226,7 @@ class MainActivity : AppCompatActivity() {
         receiveSwitch.isChecked = receivingEnabled
         transferPanel.visibility = View.GONE
         findViewById<Button>(R.id.uploadButton).setOnClickListener { uploadPicker.launch(arrayOf("*/*")) }
+        findViewById<Button>(R.id.edgeTransferButton).setOnClickListener { showEdgeTransferCategories() }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
         findViewById<Button>(R.id.activityHistoryButton).setOnClickListener { showActivityHistory() }
         findViewById<Button>(R.id.sentFilesButton).setOnClickListener { showSentFiles() }
@@ -1769,6 +1774,170 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             "Selected file"
         }
+    }
+
+    private fun showEdgeTransferCategories() {
+        val categories = arrayOf("Documents", "Images", "Videos", "Audio", "Any file")
+        val mimeTypes = arrayOf(
+            arrayOf("application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "text/*"),
+            arrayOf("image/*"),
+            arrayOf("video/*"),
+            arrayOf("audio/*"),
+            arrayOf("*/*")
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Edge Transfer · Choose a category")
+            .setItems(categories) { _, which -> edgeTransferPicker.launch(mimeTypes[which]) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showEdgeTransferDrag(uri: Uri) {
+        val fileName = selectedFileName(uri)
+        val extension = fileName.substringAfterLast('.', "FILE").uppercase().take(5)
+        val accent = when (extension.lowercase()) {
+            "pdf" -> Color.rgb(226, 58, 63)
+            "xls", "xlsx", "csv" -> Color.rgb(33, 145, 91)
+            "jpg", "jpeg", "png", "webp" -> Color.rgb(73, 157, 224)
+            else -> Color.rgb(85, 210, 190)
+        }
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(238, 7, 13, 20))
+            isFocusableInTouchMode = true
+        }
+        val instruction = TextView(this).apply {
+            text = "EDGE TRANSFER"
+            textSize = 11f
+            letterSpacing = .18f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(141, 229, 212))
+        }
+        val subtitle = TextView(this).apply {
+            text = "Drag the file to the left edge to send it to your PC"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(190, 205, 214))
+            setPadding(dp(28), dp(8), dp(28), dp(8))
+        }
+        val halo = TextView(this).apply {
+            text = "◖"
+            textSize = 112f
+            gravity = Gravity.CENTER
+            setTextColor(Color.argb(35, 111, 239, 218))
+            setShadowLayer(dp(28).toFloat(), dp(8).toFloat(), 0f, Color.rgb(91, 244, 218))
+            alpha = .65f
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(22), dp(24), dp(22))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(23, 37, 48))
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.argb(150, Color.red(accent), Color.green(accent), Color.blue(accent)))
+            }
+            elevation = dp(18).toFloat()
+        }
+        val badge = TextView(this).apply {
+            text = extension
+            textSize = 23f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(accent)
+                cornerRadius = dp(14).toFloat()
+            }
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+        }
+        val name = TextView(this).apply {
+            text = fileName
+            textSize = 15f
+            maxLines = 2
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(14), 0, dp(5))
+        }
+        val meta = TextView(this).apply {
+            text = "Hold and drag toward the glowing edge"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(151, 171, 184))
+        }
+        card.addView(badge)
+        card.addView(name, LinearLayout.LayoutParams(dp(240), -2))
+        card.addView(meta)
+        root.addView(halo, FrameLayout.LayoutParams(dp(180), dp(260), Gravity.LEFT or Gravity.CENTER_VERTICAL))
+        root.addView(instruction, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(70)
+        })
+        root.addView(subtitle, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(104)
+        })
+        val cardParams = FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)
+        root.addView(card, cardParams)
+        val dialog = android.app.Dialog(this)
+        dialog.setContentView(root)
+        dialog.setCancelable(true)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            applyImmersiveMode(this)
+        }
+        var downRawX = 0f
+        var startX = 0f
+        var sending = false
+        card.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    startX = view.x
+                    view.animate().scaleX(1.04f).scaleY(1.04f).setDuration(120).start()
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val delta = event.rawX - downRawX
+                    view.x = (startX + delta).coerceIn(0f, (root.width - view.width).toFloat())
+                    val nearEdge = view.x < dp(110)
+                    halo.animate().alpha(if (nearEdge) 1f else .65f)
+                        .setDuration(100).start()
+                    if (nearEdge) {
+                        halo.setTextColor(Color.argb(105, 111, 239, 218))
+                        halo.setShadowLayer(dp(36).toFloat(), dp(9).toFloat(), 0f, Color.rgb(91, 244, 218))
+                    } else {
+                        halo.setTextColor(Color.argb(35, 111, 239, 218))
+                        halo.setShadowLayer(dp(28).toFloat(), dp(8).toFloat(), 0f, Color.rgb(91, 244, 218))
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val crossed = view.x <= dp(42)
+                    if (crossed && !sending) {
+                        sending = true
+                        view.animate().alpha(0f).scaleX(.55f).scaleY(.55f).setDuration(180).withEndAction {
+                            dialog.dismiss()
+                            uploadSelectedFile(uri)
+                        }.start()
+                    } else {
+                        view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(260)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(180).start()
+                    true
+                }
+                else -> true
+            }
+        }
+        dialog.setOnDismissListener { root.removeCallbacks(null) }
+        dialog.show()
+        dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
     }
 
     private fun showGestureSendDialog(uri: Uri) {
