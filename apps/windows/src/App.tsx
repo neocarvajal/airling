@@ -1699,7 +1699,7 @@ export default function App() {
             </div>
             <strong id="air-grab-file-name" className="air-grab-file-name">{pendingHostFile.fileName}</strong>
             <small id="air-grab-instruction" className="air-grab-instruction" aria-live="polite">{gestureStatus}</small>
-            <div className="air-grab-meter"><span style={{ width: (gestureProgress * 100) + "%" }} /></div>
+            <div className="air-grab-meter" role="progressbar" aria-label="File capture progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(gestureProgress * 100)}><span style={{ width: (gestureProgress * 100) + "%" }} /></div>
             <small className="air-grab-hint">Close your fist to capture, then move it away from the camera to pull the file out.</small>
             <button className="select-device air-grab-cancel" type="button" onClick={cancelHostFileSelection}>Cancel selection</button>
           </div>
