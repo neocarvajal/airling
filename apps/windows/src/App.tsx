@@ -199,6 +199,20 @@ export default function InteractivePairingQr({
     });
   }
 
+  function pressGlass(event: ReactPointerEvent<HTMLDivElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width;
+    const y = (event.clientY - bounds.top) / bounds.height;
+    setPointer({
+      x: Math.max(0, Math.min(100, x * 100)),
+      y: Math.max(0, Math.min(100, y * 100)),
+      tiltX: event.pointerType === "touch" ? 0 : (0.5 - y) * 13,
+      tiltY: event.pointerType === "touch" ? 0 : (x - 0.5) * 13,
+      active: true,
+    });
+    setPressed(true);
+  }
+
   function resetGlass() {
     setPointer((current) => ({ ...current, tiltX: 0, tiltY: 0, active: false }));
     setPressed(false);
@@ -209,7 +223,7 @@ export default function InteractivePairingQr({
       className={"host-qr-glass" + (pointer.active ? " is-interactive" : "") + (pressed ? " is-pressed" : "")}
       onPointerMove={moveGlass}
       onPointerLeave={resetGlass}
-      onPointerDown={() => setPressed(true)}
+      onPointerDown={pressGlass}
       onPointerUp={() => setPressed(false)}
       style={{
         transform: `perspective(900px) rotateX(${pointer.tiltX}deg) rotateY(${pointer.tiltY}deg)`,
