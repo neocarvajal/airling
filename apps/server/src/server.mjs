@@ -480,6 +480,29 @@ const requestHandler = async (request, response) => {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/api/edge-transfer/update") {
+      if (!isAuthorized(request)) {
+        sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "A valid paired-device token is required." } });
+        request.resume();
+        return;
+      }
+      const body = await readJson(request);
+      const phase = body.phase;
+      const y = body.y;
+      const progress = body.progress;
+      if (!safeFileName(body.fileName) || !["drag", "drop", "cancel"].includes(phase) ||
+          !Number.isFinite(y) || y < 0 || y > 1 ||
+          !Number.isFinite(progress) || progress < 0 || progress > 1) {
+        sendJson(response, 400, { error: { code: "INVALID_EDGE_UPDATE", message: "A valid file name, phase, height, and edge progress are required." } });
+        return;
+      }
+      publishHostEvent("edge.transfer.update", {
+        fileName: body.fileName, phase, y, progress
+      });
+      sendJson(response, 202, { status: "edge-transfer-updated", protocolVersion });
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/pairing/claim") {
       await claimPairing(request, response);
       return;
