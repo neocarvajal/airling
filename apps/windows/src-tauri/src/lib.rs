@@ -26,6 +26,7 @@ const MAX_DISCOVERY_TIMEOUT_MS: u64 = 12_000;
 #[serde(rename_all = "camelCase")]
 struct DiscoveredServer {
     service_name: String,
+    device_type: String,
     host: String,
     addresses: Vec<String>,
     port: u16,
@@ -231,7 +232,13 @@ fn pairing_base_url(server: &DiscoveredServer) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredServer>, String> {
+async fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredServer>, String> {
+    tokio::task::spawn_blocking(move || discover_airling_servers_blocking(timeout_ms))
+        .await
+        .map_err(|_| "The nearby-device search could not be completed.".to_string())?
+}
+
+fn discover_airling_servers_blocking(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredServer>, String> {
     let timeout = timeout_ms
         .unwrap_or(9_000)
         .clamp(500, MAX_DISCOVERY_TIMEOUT_MS);
@@ -250,16 +257,11 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
         let remaining = deadline.saturating_duration_since(Instant::now());
         match receiver.recv_timeout(remaining) {
             Ok(ServiceEvent::ServiceResolved(info)) => {
-                let version = info.get_property_val_str("protocolVersion");
-                let http_path = info.get_property_val_str("httpPath");
-                let events_path = info.get_property_val_str("eventsPath");
-                let scheme = info.get_property_val_str("scheme").unwrap_or("http");
-
-                if !supports_airling_protocol(version, http_path, events_path) {
+                if info.get_property_val_str("deviceType") != Some("android") {
                     continue;
                 }
-
-                if scheme != "https" {
+                let version = info.get_property_val_str("protocolVersion");
+                if version != Some(PROTOCOL_VERSION) {
                     continue;
                 }
 
@@ -290,21 +292,16 @@ fn discover_airling_servers(timeout_ms: Option<u64>) -> Result<Vec<DiscoveredSer
                     .unwrap_or(info.get_fullname())
                     .to_string();
 
-                // The Windows host must not list its own mDNS advertisement as a
-                // nearby device. Android receiver discovery will be advertised separately.
-                if service_name == "Airling Windows" {
-                    continue;
-                }
-
                 let server = DiscoveredServer {
                     service_name,
+                    device_type: "android".to_string(),
                     host: info.get_hostname().trim_end_matches('.').to_string(),
                     addresses,
                     port: info.get_port(),
                     protocol_version: version.unwrap_or_default().to_string(),
-                    http_path: http_path.unwrap_or_default().to_string(),
-                    events_path: events_path.unwrap_or_default().to_string(),
-                    scheme: scheme.to_string(),
+                    http_path: String::new(),
+                    events_path: String::new(),
+                    scheme: "local".to_string(),
                 };
 
                 if let Some(index) = discovered
