@@ -464,6 +464,22 @@ const requestHandler = async (request, response) => {
       return;
     }
 
+    if (request.method === "POST" && url.pathname === "/api/edge-transfer/start") {
+      if (!isAuthorized(request)) {
+        sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "A valid paired-device token is required." } });
+        request.resume();
+        return;
+      }
+      const body = await readJson(request);
+      if (!safeFileName(body.fileName)) {
+        sendJson(response, 400, { error: { code: "INVALID_FILE_NAME", message: "A valid file name is required." } });
+        return;
+      }
+      publishHostEvent("edge.transfer.started");
+      sendJson(response, 202, { status: "edge-transfer-started", protocolVersion });
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/pairing/claim") {
       await claimPairing(request, response);
       return;
