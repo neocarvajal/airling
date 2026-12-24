@@ -6474,3 +6474,74 @@ body { overflow-x: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+
+/* Settings and compact-window finishing pass. */
+.quick-settings {
+  gap: 20px !important;
+  padding: 24px !important;
+}
+.host-switch-list {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 8px !important;
+  margin-top: 2px !important;
+}
+.host-switch-row, .host-switch-row + .host-switch-row {
+  min-height: 68px !important;
+  padding: 14px 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 18px !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: var(--air-surface-2) !important;
+}
+.host-switch-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.host-switch-copy strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.host-switch-copy small {
+  max-width: 560px;
+  line-height: 1.5;
+}
+.toggle-switch, .theme-select-wrap {
+  flex: 0 0 auto;
+}
+.host-service-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}
+.diagnostics-panel {
+  margin: 18px 0 0 !important;
+  padding: 16px 0 0 !important;
+  border-top: 1px solid var(--air-line) !important;
+}
+@media (max-width: 780px) {
+  .shell { padding-right: 18px !important; padding-left: 90px !important; }
+  .quick-settings { padding: 18px !important; }
+  .host-switch-row, .host-switch-row + .host-switch-row {
+    gap: 12px !important;
+    padding: 13px 14px !important;
+  }
+  .host-switch-copy small { max-width: 440px; }
+  .host-dropzone { grid-template-columns: 48px minmax(0, 1fr) !important; gap: 10px 16px !important; }
+  .host-dropzone-icon { width: 46px; height: 46px; }
+}
+@media (max-width: 680px) {
+  .host-switch-row, .host-switch-row + .host-switch-row {
+    align-items: flex-start !important;
+  }
+  .host-switch-copy small { max-width: none; }
+  .host-dropzone { grid-template-columns: minmax(0, 1fr) !important; justify-items: center; text-align: center !important; }
+  .host-dropzone-icon { grid-row: auto; }
+  .host-dropzone-action { grid-column: 1; justify-self: center; }
+}
