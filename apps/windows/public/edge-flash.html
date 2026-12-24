@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:dark}
+:root{color-scheme:dark;--drop-offset:0vh;--center-offset:0vh;--start-x:0px;--start-step:10vw}
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent}
 body{pointer-events:none}
-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .path{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0}
-.magnetic-path{stroke:rgba(78,232,213,.25);stroke-width:5;stroke-dasharray:8 15;filter:drop-shadow(0 0 12px rgba(78,232,213,.8))}
+.magnetic-path{stroke:rgba(78,232,213,.32);stroke-width:5;stroke-dasharray:8 15;filter:drop-shadow(0 0 12px rgba(78,232,213,.8))}
 .edge-arc{stroke:rgba(91,241,221,.8);stroke-width:5;filter:drop-shadow(0 0 18px rgba(85,230,223,.95))}
 .aura-ring{fill:none;stroke:url(#aura-rainbow);stroke-width:3;opacity:0;filter:drop-shadow(0 0 15px rgba(85,230,223,.9));transition:opacity .2s ease,stroke-width .12s ease}
 .aura-core{fill:#fff;opacity:0;filter:drop-shadow(0 0 22px #fff);transition:opacity .2s ease}
@@ -24,23 +24,25 @@ svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .tray-ring{fill:rgba(12,25,44,.88);stroke:#55e6df;stroke-width:3}
 .tray-a{fill:#55e6df;font:900 26px "Segoe UI",sans-serif}
 body.active .edge-arc{animation:edge-in .55s ease-out both}
-body.active .magnetic-path{animation:path-on 1.9s .25s ease-out both}
-body.active .file{animation:file-magnet 1.9s .18s cubic-bezier(.2,.72,.2,1) both}
+body.active .magnetic-path{animation:path-on 1.9s .18s ease-out both}
+body.active .file{animation:file-magnet 1.9s .12s cubic-bezier(.2,.72,.2,1) both}
 body.active .tray{animation:tray-arrive .35s 1.72s ease-out both}
+.from-left .edge-arc{transform:translateX(0)}
+.from-right .edge-arc{transform:translateX(1000px) scaleX(-1)}
 @keyframes edge-in{0%{opacity:0;stroke-width:1}35%{opacity:1;stroke-width:8}100%{opacity:.55;stroke-width:3}}
-@keyframes path-on{0%{opacity:0;stroke-dashoffset:160}22%{opacity:1}85%{opacity:.65;stroke-dashoffset:0}100%{opacity:0}}
+@keyframes path-on{0%{opacity:0;stroke-dashoffset:180}22%{opacity:1}85%{opacity:.65;stroke-dashoffset:0}100%{opacity:0}}
 @keyframes file-magnet{
-  0%{opacity:0;transform:translate(0,var(--drop-offset, 0px)) scale(.58) rotate(-12deg)}
-  12%{opacity:1;transform:translate(90px,var(--drop-offset, 0px)) scale(1) rotate(5deg)}
-  48%{opacity:1;transform:translate(38vw,-4vh) scale(.88) rotate(-5deg)}
-  78%{opacity:1;transform:translate(72vw,24vh) scale(.62) rotate(12deg)}
-  100%{opacity:0;transform:translate(calc(100vw - 110px),calc(100vh - 82px)) scale(.12) rotate(28deg)}
+  0%{opacity:0;transform:translate(var(--start-x),var(--drop-offset)) scale(.58) rotate(-12deg)}
+  12%{opacity:1;transform:translate(calc(var(--start-x) + var(--start-step)),var(--center-offset)) scale(1) rotate(5deg)}
+  42%{opacity:1;transform:translate(34vw,var(--center-offset)) scale(.9) rotate(-4deg)}
+  72%{opacity:1;transform:translate(66vw,calc(var(--center-offset) + 4vh)) scale(.7) rotate(8deg)}
+  100%{opacity:0;transform:translate(calc(100vw - 110px),calc(100vh - 432px)) scale(.12) rotate(18deg)}
 }
 @keyframes tray-arrive{0%{opacity:0;transform:scale(.55)}70%{opacity:1;transform:scale(1.22)}100%{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){body.active *{animation-duration:.01ms!important;animation-delay:0ms!important}}
 </style>
 </head>
-<body>
+<body class="from-right">
 <svg viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
   <defs>
     <linearGradient id="aura-rainbow" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -51,11 +53,11 @@ body.active .tray{animation:tray-arrive .35s 1.72s ease-out both}
       <stop offset="100%" stop-color="#b58cff"/>
     </linearGradient>
   </defs>
-  <circle id="aura-ring-outer" class="aura-ring" cx="0" cy="350" r="150"/>
-  <circle id="aura-ring-inner" class="aura-ring" cx="0" cy="350" r="88"/>
-  <circle id="aura-core" class="aura-core" cx="0" cy="350" r="18"/>
+  <circle id="aura-ring-outer" class="aura-ring" cx="1000" cy="350" r="150"/>
+  <circle id="aura-ring-inner" class="aura-ring" cx="1000" cy="350" r="88"/>
+  <circle id="aura-core" class="aura-core" cx="1000" cy="350" r="18"/>
   <path class="path edge-arc" d="M 0 210 C 120 210 120 490 0 490"/>
-  <path class="path magnetic-path" d="M 18 350 C 260 320 420 390 600 470 S 840 610 965 660"/>
+  <path class="path magnetic-path" d="M 20 350 C 240 260 420 290 535 365 S 790 510 965 618"/>
   <g class="file" transform="translate(18 350)">
     <ellipse class="file-shadow" cx="0" cy="4" rx="32" ry="12"/>
     <rect class="file-paper" x="-25" y="-37" width="50" height="70" rx="7"/>
@@ -63,7 +65,7 @@ body.active .tray{animation:tray-arrive .35s 1.72s ease-out both}
     <path class="file-line" d="M -14 -8 H 13 M -14 2 H 13 M -14 12 H 7"/>
     <text class="file-label" x="0" y="27" text-anchor="middle">FILE</text>
   </g>
-  <g class="tray" transform="translate(965 660)">
+  <g class="tray" transform="translate(965 618)">
     <circle class="tray-ring" r="27"/>
     <text class="tray-a" text-anchor="middle" dominant-baseline="central">A</text>
   </g>
