@@ -2087,7 +2087,6 @@ class MainActivity : AppCompatActivity() {
         var downRawX = 0f
         var startX = 0f
         var sending = false
-        var edgeSignalSent = false
         card.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
@@ -2127,8 +2126,7 @@ class MainActivity : AppCompatActivity() {
                             .setInterpolator(android.view.animation.OvershootInterpolator(1.08f)).start()
                         halo.active = false
                         halo.invalidate()
-                        edgeSignalSent = false
-                    }
+                        }
                     true
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
