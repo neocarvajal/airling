@@ -318,9 +318,9 @@ async function claimPairing(request, response) {
   sendJson(response, 200, { token, tokenType: "Bearer" });
 }
 
-function publishHostEvent(type) {
+function publishHostEvent(type, payload = {}) {
   const event = JSON.stringify({
-    type, protocolVersion, occurredAt: new Date().toISOString()
+    type, protocolVersion, occurredAt: new Date().toISOString(), ...payload
   });
   for (const socket of hostSockets) {
     if (socket.readyState === WebSocket.OPEN) socket.send(event);
