@@ -2117,9 +2117,10 @@ class MainActivity : AppCompatActivity() {
                     val progress = ((view.x + view.width - (root.width - edgeDistance)) / edgeDistance).coerceIn(0f, 1f)
                     val y = ((view.y + view.height / 2f) / root.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                     lastAuraY = y
+                    val wasNearEdge = lastAuraProgress > 0.02f
                     lastAuraProgress = progress
                     val now = android.os.SystemClock.elapsedRealtime()
-                    if (now - lastAuraUpdateAt >= 33L) {
+                    if ((progress > 0.02f || wasNearEdge) && now - lastAuraUpdateAt >= 33L) {
                         lastAuraUpdateAt = now
                         queueAuraUpdate(if (progress > 0.02f) "drag" else "cancel", y, progress)
                     }
