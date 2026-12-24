@@ -1343,6 +1343,7 @@ pub fn run() {
             start_host_event_listener,
             stop_host_event_listener,
             host_server::get_host_server_status,
+            host_server::read_host_server_log_tail,
             host_server::create_host_pairing,
             host_server::set_host_server_enabled,
             host_server::set_host_discoverable
