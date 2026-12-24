@@ -2,6 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { Theme } from "@radix-ui/themes";
 import "@radix-ui/themes/styles.css";
+import "@fontsource-variable/manrope/wght.css";
+import "@fontsource/doto/400.css";
 import App from "./App";
 import "./style.css";
 
