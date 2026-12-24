@@ -488,16 +488,18 @@ const requestHandler = async (request, response) => {
       }
       const body = await readJson(request);
       const phase = body.phase;
+      const side = body.side;
       const y = body.y;
       const progress = body.progress;
       if (!safeFileName(body.fileName) || !["drag", "drop", "cancel"].includes(phase) ||
+          !["left", "right"].includes(side) ||
           !Number.isFinite(y) || y < 0 || y > 1 ||
           !Number.isFinite(progress) || progress < 0 || progress > 1) {
-        sendJson(response, 400, { error: { code: "INVALID_EDGE_UPDATE", message: "A valid file name, phase, height, and edge progress are required." } });
+        sendJson(response, 400, { error: { code: "INVALID_EDGE_UPDATE", message: "A valid file name, phase, edge side, height, and edge progress are required." } });
         return;
       }
       publishHostEvent("edge.transfer.update", {
-        fileName: body.fileName, phase, y, progress
+        fileName: body.fileName, phase, side, y, progress
       });
       sendJson(response, 202, { status: "edge-transfer-updated", protocolVersion });
       return;
