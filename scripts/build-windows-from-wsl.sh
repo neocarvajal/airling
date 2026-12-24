@@ -78,34 +78,32 @@ if [[ -e "$BUILD_DIR" ]]; then
   # shared repository config has core.filemode=true. Ignore mode-only noise.
   # Compare changed path sets and their final contents rather than patch bytes:
   # the source and build worktrees may legitimately have different HEAD commits.
-  git -c core.filemode=false -C "$REPO_ROOT" diff --no-renames --name-only -z HEAD > "$SOURCE_PATHS_FILE"
   git -c core.filemode=false -C "$BUILD_DIR" diff --no-renames --name-only -z HEAD > "$BUILD_PATHS_FILE"
-  if ! cmp -s "$SOURCE_PATHS_FILE" "$BUILD_PATHS_FILE"; then
-    echo "ERROR: The source repository and dedicated build worktree have different tracked change sets."
-    echo "Review both worktrees manually; nothing was reset or cleaned."
-    exit 1
-  fi
 
+  # The source and build worktrees can have different HEAD commits. Their
+  # dirty path sets therefore need not match: source-only edits are carried
+  # by PATCH_FILE, while build-only dirty paths are safe to discard only when
+  # their final bytes already match the source worktree.
   while IFS= read -r -d '' relative_path; do
     source_path="$REPO_ROOT/$relative_path"
     build_path="$BUILD_DIR/$relative_path"
     if [[ -e "$source_path" || -L "$source_path" ]]; then
       if [[ ! -e "$build_path" && ! -L "$build_path" ]] || ! cmp -s "$source_path" "$build_path"; then
-        echo "ERROR: Tracked file differs between source and build worktrees: $relative_path"
-        echo "Review both worktrees manually; nothing was reset or cleaned."
+        echo "ERROR: Dedicated build worktree has a local tracked change that differs from the source: $relative_path"
+        echo "Preserve or reconcile this file manually; nothing was reset or cleaned."
         exit 1
       fi
     elif [[ -e "$build_path" || -L "$build_path" ]]; then
-      echo "ERROR: Tracked file deletion differs between source and build worktrees: $relative_path"
-      echo "Review both worktrees manually; nothing was reset or cleaned."
+      echo "ERROR: Dedicated build worktree has a tracked file absent from the source: $relative_path"
+      echo "Preserve or reconcile this file manually; nothing was reset or cleaned."
       exit 1
     fi
-  done < "$SOURCE_PATHS_FILE"
+  done < "$BUILD_PATHS_FILE"
 
-  # All tracked edits are byte-for-byte identical. Reset only tracked files
-  # in the dedicated worktree, preserving untracked Cargo/Tauri build outputs.
+  # Every tracked build-worktree edit matches the source's final file content.
+  # Reset only tracked files, preserving untracked Cargo/Tauri build outputs.
   if [[ -s "$BUILD_PATHS_FILE" ]]; then
-    echo "Dedicated worktree tracked edits match the source repository; preserving them during synchronization."
+    echo "Dedicated worktree tracked edits match the source files; preserving source state during synchronization."
     git -c core.filemode=false -C "$BUILD_DIR" reset --hard HEAD
   fi
   echo "=== UPDATING DEDICATED BUILD WORKTREE ==="
