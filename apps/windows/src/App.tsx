@@ -23,10 +23,13 @@ let eventConnectionSequence = 0;
 let hostEventConnectionSequence = 0;
 
 interface ServerEvent {
-  type: "connection.ready" | "transfer.created" | "pairing.completed";
+  type: "connection.ready" | "transfer.receiving" | "transfer.progress" | "transfer.created" | "transfer.failed" | "pairing.completed";
   protocolVersion: string;
   occurredAt: string;
-  transfer?: TransferMetadata;
+  transfer?: TransferMetadata | { id: string; fileName: string; size: number; receivedBytes?: number };
+  transferId?: string;
+  receivedBytes?: number;
+  totalBytes?: number;
 }
 
 interface TransferMetadata {
@@ -230,6 +233,7 @@ export default function App() {
   const [hostPairingClosing, setHostPairingClosing] = useState(false);
   const [pairingPanelOpen, setPairingPanelOpen] = useState(false);
   const [hostIncomingTransfer, setHostIncomingTransfer] = useState<TransferMetadata | null>(null);
+  const [hostReceivingTransfer, setHostReceivingTransfer] = useState<{ id: string; fileName: string; size: number; receivedBytes: number } | null>(null);
   const [closingIncomingTransferId, setClosingIncomingTransferId] = useState("");
   const [hostTransfers, setHostTransfers] = useState<TransferMetadata[]>([]);
   const [pendingHostFile, setPendingHostFile] = useState<HostFileSelection | null>(null);
@@ -456,13 +460,34 @@ export default function App() {
         }, 650);
         return;
       }
-      if (payload.type !== "transfer.created" || !payload.transfer) return;
-      // The Windows host also emits transfer.created when this PC uploads a file
-      // to its own local transfer server for Android to retrieve. That is an
-      // outgoing transfer, not a file received by this PC.
+      // Ignore local uploads initiated by this PC; they are not incoming files.
       if (hostOutgoingTransferRef.current) return;
+      if (payload.type === "transfer.receiving" && payload.transfer) {
+        setHostIncomingTransfer(null);
+        setHostReceivingTransfer({
+          id: payload.transfer.id,
+          fileName: payload.transfer.fileName,
+          size: payload.transfer.size,
+          receivedBytes: payload.transfer.receivedBytes ?? 0,
+        });
+        setClosingIncomingTransferId("");
+        return;
+      }
+      if (payload.type === "transfer.progress" && payload.transferId) {
+        setHostReceivingTransfer((current) => current?.id === payload.transferId
+          ? { ...current, receivedBytes: Math.min(current.size, payload.receivedBytes ?? current.receivedBytes) }
+          : current);
+        return;
+      }
+      if (payload.type === "transfer.failed" && payload.transferId) {
+        setHostReceivingTransfer((current) => current?.id === payload.transferId ? null : current);
+        setNotice("The incoming transfer could not be completed. Please try again.");
+        return;
+      }
+      if (payload.type !== "transfer.created" || !payload.transfer) return;
       playFileReceivedSound();
-      setHostIncomingTransfer(payload.transfer);
+      setHostReceivingTransfer((current) => current?.id === payload.transfer?.id ? null : current);
+      setHostIncomingTransfer(payload.transfer as TransferMetadata);
       setClosingIncomingTransferId("");
       void refreshHostTransfers();
       void recordActivity("received_on_pc", payload.transfer.fileName, payload.transfer.size, payload.transfer.id);
@@ -1314,6 +1339,28 @@ export default function App() {
           <div className="history-entry-row">
             <div><strong>Received on this PC</strong><small>{hostTransfers.length} file{hostTransfers.length === 1 ? "" : "s"} available in Airling</small></div>
             <button className="text-action" onClick={openTransferCenter}>View files →</button>
+          </div>
+        )}
+
+        {hostReceivingTransfer && (
+          <div
+            key={hostReceivingTransfer.id}
+            className={"host-arrival-banner is-uploading file-tone-" + fileTypeTone(hostReceivingTransfer.fileName)}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="host-arrival-file is-uploading-file" aria-hidden="true">
+              <span className="host-arrival-file-mark">{fileTypeIcon(hostReceivingTransfer.fileName)}</span>
+              <span className="host-arrival-file-extension">{hostReceivingTransfer.fileName.split(".").pop()?.toUpperCase() ?? "FILE"}</span>
+            </span>
+            <div className="host-arrival-details">
+              <strong>Receiving file…</strong>
+              <small>{hostReceivingTransfer.fileName} · {(hostReceivingTransfer.receivedBytes / 1024 / 1024).toFixed(1)} of {(hostReceivingTransfer.size / 1024 / 1024).toFixed(1)} MB</small>
+              <div className="host-receive-progress" aria-label={Math.round(hostReceivingTransfer.receivedBytes / Math.max(1, hostReceivingTransfer.size) * 100) + "% received"}>
+                <span style={{ width: Math.min(100, hostReceivingTransfer.receivedBytes / Math.max(1, hostReceivingTransfer.size) * 100) + "%" }} />
+              </div>
+              <small className="host-receive-percent">{Math.round(hostReceivingTransfer.receivedBytes / Math.max(1, hostReceivingTransfer.size) * 100)}% · Keep Airling open while the file arrives</small>
+            </div>
           </div>
         )}
 
