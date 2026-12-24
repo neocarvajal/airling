@@ -2125,17 +2125,16 @@ class MainActivity : AppCompatActivity() {
                 listOf(dp(13).toFloat(), w - dp(13).toFloat()).forEach { railX ->
                     railPaint.color = Color.argb(90, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
                     canvas.drawLine(railX, railTop, railX, railBottom, railPaint)
-                    glowPaint.color = Color.argb(125, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-                    canvas.drawCircle(railX, h * .5f, dp(3).toFloat(), glowPaint)
-                    canvas.drawCircle(railX, h * .5f, dp(10).toFloat(), glowPaint.apply { alpha = 35 })
-                }
-                glowPaint.alpha = 255
-                for (index in 0..5) {
-                    val dotY = h * (.24f + index * .105f)
-                    glowPaint.color = Color.argb(70, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-                    val dotRadius = 1.5f * resources.displayMetrics.density
-                    canvas.drawCircle(dp(28).toFloat(), dotY, dotRadius, glowPaint)
-                    canvas.drawCircle(w - dp(28).toFloat(), dotY, dotRadius, glowPaint)
+                    val inward = if (railX < w / 2f) 1f else -1f
+                    railPaint.color = Color.argb(150, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                    canvas.drawLine(railX, h * .5f - dp(17), railX + inward * dp(22), h * .5f - dp(17), railPaint)
+                    canvas.drawLine(railX, h * .5f + dp(17), railX + inward * dp(22), h * .5f + dp(17), railPaint)
+                    for (index in 0..5) {
+                        val tickY = h * (.24f + index * .105f)
+                        railPaint.strokeWidth = dp(1).toFloat()
+                        railPaint.color = Color.argb(75, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                        canvas.drawLine(railX, tickY, railX + inward * dp(7), tickY, railPaint)
+                    }
                 }
             }
         }.apply { isClickable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
@@ -2157,6 +2156,8 @@ class MainActivity : AppCompatActivity() {
         }
         val halo = object : View(this) {
             var active = false
+            var activeSide = "right"
+            var progress = 0f
             private val glow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 style = android.graphics.Paint.Style.STROKE
                 strokeCap = android.graphics.Paint.Cap.ROUND
@@ -2166,30 +2167,68 @@ class MainActivity : AppCompatActivity() {
                 super.onDraw(canvas)
                 val w = width.toFloat()
                 val h = height.toFloat()
-                val strength = if (active) 1f else .28f
-                val paths = listOf(
-                    Triple(w * .06f, w * .78f, 5.5f),
-                    Triple(w * .02f, w * .62f, 3.5f),
-                    Triple(w * .12f, w * .92f, 2f)
-                )
-                paths.forEachIndexed { index, (startX, controlX, stroke) ->
-                    val leftPath = android.graphics.Path().apply {
-                        moveTo(startX, h * .08f)
-                        cubicTo(controlX, h * .25f, controlX, h * .75f, startX, h * .92f)
-                    }
-                    val rightPath = android.graphics.Path().apply {
-                        moveTo(w - startX, h * .08f)
-                        cubicTo(w - controlX, h * .25f, w - controlX, h * .75f, w - startX, h * .92f)
+                if (w <= 0f || h <= 0f) return
+                val accentColor = themeColor(R.color.accent)
+                val red = Color.red(accentColor)
+                val green = Color.green(accentColor)
+                val blue = Color.blue(accentColor)
+                val top = h * .22f
+                val bottom = h * .78f
+                val phase = (android.os.SystemClock.elapsedRealtime() % 1100L) / 1100f
+                listOf("left", "right").forEach { side ->
+                    val selected = active && side == activeSide
+                    val inward = if (side == "left") 1f else -1f
+                    val edgeX = if (side == "left") dp(12).toFloat() else w - dp(12).toFloat()
+                    val edgePath = android.graphics.Path().apply {
+                        moveTo(edgeX, h * .34f)
+                        cubicTo(edgeX + inward * dp(68), h * .37f,
+                            edgeX + inward * dp(68), h * .63f, edgeX, h * .66f)
                     }
                     glow.color = Color.argb(
-                        ((if (index == 0) 105 else 70) * strength).toInt().coerceIn(0, 255),
-                        Color.red(themeColor(R.color.accent)), Color.green(themeColor(R.color.accent)), Color.blue(themeColor(R.color.accent))
+                        if (selected) (150 + progress * 90).toInt().coerceIn(0, 240) else 42,
+                        red, green, blue
                     )
-                    glow.strokeWidth = dp(stroke.toInt()).toFloat()
-                    glow.setShadowLayer(dp(if (active) 24 else 12).toFloat(), 0f, 0f,
-                        Color.argb((if (active) 150 else 55), Color.red(themeColor(R.color.accent)), Color.green(themeColor(R.color.accent)), Color.blue(themeColor(R.color.accent))))
-                    canvas.drawPath(leftPath, glow)
-                    canvas.drawPath(rightPath, glow)
+                    glow.strokeWidth = dp(if (selected) 3 else 1).toFloat()
+                    glow.setShadowLayer(dp(if (selected) 22 else 7).toFloat(), 0f, 0f,
+                        Color.argb(if (selected) 190 else 45, red, green, blue))
+                    glow.pathEffect = android.graphics.DashPathEffect(
+                        floatArrayOf(dp(if (selected) 4 else 2).toFloat(), dp(if (selected) 10 else 14).toFloat()),
+                        if (selected) -phase * dp(48) else 0f
+                    )
+                    canvas.drawPath(edgePath, glow)
+
+                    val railPath = android.graphics.Path().apply {
+                        moveTo(edgeX, top)
+                        lineTo(edgeX, bottom)
+                    }
+                    glow.pathEffect = android.graphics.DashPathEffect(
+                        floatArrayOf(dp(2).toFloat(), dp(9).toFloat()), if (selected) -phase * dp(36) else 0f
+                    )
+                    glow.strokeWidth = dp(if (selected) 2 else 1).toFloat()
+                    glow.color = Color.argb(if (selected) 190 else 48, red, green, blue)
+                    canvas.drawPath(railPath, glow)
+                    glow.pathEffect = null
+
+                    val bracket = dp(if (selected) 28 else 17).toFloat()
+                    glow.strokeWidth = dp(if (selected) 3 else 1).toFloat()
+                    glow.color = Color.argb(if (selected) 220 else 65, red, green, blue)
+                    canvas.drawLine(edgeX, top, edgeX + inward * bracket, top, glow)
+                    canvas.drawLine(edgeX, bottom, edgeX + inward * bracket, bottom, glow)
+
+                    if (selected) {
+                        val measure = android.graphics.PathMeasure(edgePath, false)
+                        val length = measure.length
+                        val segmentLength = length * .24f
+                        val segmentStart = (length - segmentLength) * phase
+                        val energySegment = android.graphics.Path()
+                        measure.getSegment(segmentStart, segmentStart + segmentLength, energySegment, true)
+                        glow.pathEffect = null
+                        glow.strokeWidth = dp(5).toFloat()
+                        glow.color = Color.argb(235, red, green, blue)
+                        glow.setShadowLayer(dp(26).toFloat(), 0f, 0f, Color.argb(220, red, green, blue))
+                        canvas.drawPath(energySegment, glow)
+                    }
+                    glow.clearShadowLayer()
                 }
             }
         }.apply { setLayerType(View.LAYER_TYPE_SOFTWARE, null) }
@@ -2261,7 +2300,7 @@ class MainActivity : AppCompatActivity() {
         card.addView(document, LinearLayout.LayoutParams(dp(112), dp(126)))
         card.addView(name, LinearLayout.LayoutParams(dp(244), -2))
         card.addView(meta)
-        root.addView(halo, FrameLayout.LayoutParams(dp(112), dp(320), Gravity.LEFT or Gravity.CENTER_VERTICAL))
+        root.addView(halo, FrameLayout.LayoutParams(-1, -1))
         root.addView(instruction, FrameLayout.LayoutParams(-1, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(70)
         })
@@ -2313,11 +2352,13 @@ class MainActivity : AppCompatActivity() {
                     }
                     lastAuraSide = side
                     val nearEdge = progress > 0.58f
+                    halo.activeSide = side
+                    halo.progress = progress
                     if (halo.active != nearEdge) {
                         halo.active = nearEdge
                         halo.animate().alpha(if (nearEdge) 1f else .62f).setDuration(90).start()
-                        halo.invalidate()
                     }
+                    halo.invalidate()
                     val y = ((view.y + view.height / 2f) / root.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                     lastAuraY = y
                     val wasNearEdge = lastAuraProgress > 0.02f
@@ -2351,6 +2392,7 @@ class MainActivity : AppCompatActivity() {
                         view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(240)
                             .setInterpolator(android.view.animation.OvershootInterpolator(1.08f)).start()
                         halo.active = false
+                        halo.progress = 0f
                         halo.invalidate()
                         }
                     true
