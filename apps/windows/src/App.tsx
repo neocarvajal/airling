@@ -1601,7 +1601,6 @@ export default function App() {
         </section>
       )}
       )}
-      )}
       {activePage === "settings" && (
       <details className="diagnostics-panel">
         <summary>Connection diagnostics</summary>
