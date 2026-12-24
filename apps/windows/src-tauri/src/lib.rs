@@ -997,9 +997,28 @@ struct HostWebSocketTaskState {
     connection_id: Mutex<Option<String>>,
 }
 
-fn trigger_edge_flash(app: &AppHandle) {
+fn update_edge_aura(app: &AppHandle, y: f32, progress: f32) {
     let Some(window) = app.get_webview_window("edge-flash") else { return; };
+    let y = y.clamp(0.0, 1.0);
+    let progress = progress.clamp(0.0, 1.0);
     let _ = window.show();
+    let _ = window.eval(&format!("window.updateEdgeAura && window.updateEdgeAura({y:.4}, {progress:.4})"));
+}
+
+fn cancel_edge_aura(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("edge-flash") else { return; };
+    let _ = window.eval("window.cancelEdgeAura && window.cancelEdgeAura()");
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(220)).await;
+        let _ = window.hide();
+    });
+}
+
+fn trigger_edge_flash(app: &AppHandle, y: f32) {
+    let Some(window) = app.get_webview_window("edge-flash") else { return; };
+    let y = y.clamp(0.0, 1.0);
+    let _ = window.show();
+    let _ = window.eval(&format!("window.dropEdgeAura && window.dropEdgeAura({y:.4})"));
     let _ = window.eval("window.restartEdgeFlash && window.restartEdgeFlash()");
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(2300)).await;
