@@ -4043,7 +4043,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
   .quick-settings { grid-area: settings; align-self: start; position: static; }
   .devices { grid-area: devices; align-self: start; }
   .pairing-panel { grid-area: peer; align-self: start; }
-  .host-control-card { grid-area: workspace; align-self: stretch; min-height: 100%; }
+  .host-control-card { grid-area: workspace; align-self: stretch; min-height: 0; }
   .diagnostics-panel { grid-area: diagnostics; }
   .shell > footer { grid-area: footer; }
   .quick-settings .host-qr-layout { grid-template-columns: minmax(0,1fr); }
