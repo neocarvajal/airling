@@ -33,6 +33,8 @@ import android.widget.EditText
 import android.widget.TextView
 import android.app.AlertDialog
 import android.widget.Switch
+import android.widget.Spinner
+import android.widget.AdapterView
 import android.widget.LinearLayout
 import android.view.View
 import android.view.ViewGroup
@@ -44,6 +46,7 @@ import android.view.inputmethod.InputMethodManager
 import okhttp3.WebSocket
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -190,9 +193,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val appearancePreferences = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+        val savedTheme = appearancePreferences.getString("theme_mode", "system") ?: "system"
+        AppCompatDelegate.setDefaultNightMode(
+            when (savedTheme) {
+                "light" -> AppCompatDelegate.MODE_NIGHT_NO
+                "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+                else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            }
+        )
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
+        val themeSelector = findViewById<Spinner>(R.id.themeSelector)
+        themeSelector.setSelection(when (savedTheme) {
+            "light" -> 1
+            "dark" -> 2
+            else -> 0
+        }, false)
+        themeSelector.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val selectedTheme = when (position) {
+                    1 -> "light"
+                    2 -> "dark"
+                    else -> "system"
+                }
+                if (selectedTheme == savedTheme) return
+                appearancePreferences.edit().putString("theme_mode", selectedTheme).apply()
+                AppCompatDelegate.setDefaultNightMode(
+                    when (selectedTheme) {
+                        "light" -> AppCompatDelegate.MODE_NIGHT_NO
+                        "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+                        else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                    }
+                )
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
         previewView = findViewById(R.id.cameraPreview)
         statusText = findViewById(R.id.statusText)
         scanButton = findViewById(R.id.scanButton)
