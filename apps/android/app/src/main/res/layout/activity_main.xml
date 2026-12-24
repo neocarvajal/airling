@@ -533,14 +533,28 @@
                         android:textSize="9sp"
                         android:letterSpacing="0.16"
                         android:textStyle="bold" />
-                    <TextView
-                        android:id="@+id/receiveAnimationIcon"
-                        android:layout_width="76dp"
-                        android:layout_height="76dp"
+                    <FrameLayout
+                        android:layout_width="92dp"
+                        android:layout_height="78dp"
                         android:layout_marginTop="5dp"
-                        android:gravity="center"
-                        android:text="📄"
-                        android:textSize="42sp" />
+                        android:background="@drawable/inner_surface"
+                        android:padding="4dp">
+                        <TextView
+                            android:id="@+id/receiveAnimationIcon"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:text="FILE"
+                            android:textSize="24sp"
+                            android:textStyle="bold" />
+                        <ImageView
+                            android:id="@+id/receiveAnimationPreview"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="Received file preview"
+                            android:scaleType="centerInside"
+                            android:visibility="gone" />
+                    </FrameLayout>
                     <TextView
                         android:id="@+id/receiveAnimationLabel"
                         android:layout_width="match_parent"
