@@ -304,6 +304,7 @@ class MainActivity : AppCompatActivity() {
             transferClient = null
             updateScreenAwakeState()
             transferPanel.visibility = View.GONE
+            findViewById<View>(R.id.connectionIntro).visibility = View.VISIBLE
             scannerContainer.visibility = View.VISIBLE
             manualPairingPanel.visibility = View.VISIBLE
             scanBusy.set(false)
@@ -373,6 +374,7 @@ class MainActivity : AppCompatActivity() {
                     scanButton.text = "Pair another device"
                     scannerContainer.visibility = View.GONE
                     manualPairingPanel.visibility = View.GONE
+                    findViewById<View>(R.id.connectionIntro).visibility = View.GONE
                     transferPanel.visibility = View.VISIBLE
                     scanBusy.set(true)
                     refreshTransfers()
@@ -999,6 +1001,7 @@ class MainActivity : AppCompatActivity() {
                     scanButton.text = "Pair another device"
                     scannerContainer.visibility = View.GONE
                     manualPairingPanel.visibility = View.GONE
+                    findViewById<View>(R.id.connectionIntro).visibility = View.GONE
                     transferPanel.visibility = View.VISIBLE
                     scanBusy.set(true)
                     receiveSwitch.isChecked = true
