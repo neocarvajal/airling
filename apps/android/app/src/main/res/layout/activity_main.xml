@@ -48,6 +48,16 @@
                 android:textSize="9sp"
                 android:letterSpacing="0.08"
                 android:textStyle="bold" />
+            <Spinner
+                android:id="@+id/themeSelector"
+                android:layout_width="92dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:backgroundTint="@color/accent"
+                android:contentDescription="Appearance theme"
+                android:entries="@array/theme_modes"
+                android:popupBackground="@color/surface"
+                android:spinnerMode="dropdown" />
         </LinearLayout>
 
         <LinearLayout
