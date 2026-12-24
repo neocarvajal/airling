@@ -25,13 +25,13 @@ window.updateEdgeAura = (y, progress, side = "right") => {
     ring.setAttribute("cx", String(centerX));
     ring.setAttribute("cy", String(centerY));
   }
-  outer.setAttribute("r", String(65 + strength * 145));
-  inner.setAttribute("r", String(34 + strength * 92));
-  outer.style.opacity = String(visibleStrength * 0.82);
-  inner.style.opacity = String(visibleStrength * 0.96);
-  core.style.opacity = String(visibleStrength);
-  outer.style.strokeWidth = String(2 + strength * 6);
-  inner.style.strokeWidth = String(2 + strength * 4);
+  outer.setAttribute("r", String(24 + strength * 32));
+  inner.setAttribute("r", String(13 + strength * 18));
+  outer.style.opacity = String(visibleStrength * 0.62);
+  inner.style.opacity = String(visibleStrength * 0.78);
+  core.style.opacity = String(visibleStrength * 0.86);
+  outer.style.strokeWidth = String(1.3 + strength * 1.2);
+  inner.style.strokeWidth = String(1.2 + strength * 0.9);
 };
 
 window.cancelEdgeAura = () => window.updateEdgeAura(0.5, 0, "right");
