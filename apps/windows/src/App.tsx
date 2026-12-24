@@ -207,6 +207,8 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [activePage, setActivePage] = useState<"transfer" | "files" | "settings">("transfer");
   const [activitySearch, setActivitySearch] = useState("");
+  const [filesView, setFilesView] = useState<"received" | "activity">("received");
+  const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
   const [pairingCode, setPairingCode] = useState("");
@@ -694,11 +696,23 @@ export default function App() {
     }
   }
 
+  async function refreshActivity() {
+    if (!isTauri()) return;
+    try {
+      const items = await invoke<ActivityEntry[]>("list_activity");
+      setActivityEntries(items.sort((a, b) => b.occurredAtMs - a.occurredAtMs));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
   function openTransferCenter() {
     setHistoryOpen(false);
     setActivePage("files");
     setActivitySearch("");
+    setFilesView("received");
     void refreshHostTransfers();
+    void refreshActivity();
     void refreshTransfers();
   }
 
@@ -706,6 +720,7 @@ export default function App() {
     if (!isTauri()) return;
     try {
       await invoke("record_activity", { action, fileName, size, transferId: transferId ?? null });
+      if (activePage === "files" && filesView === "activity") void refreshActivity();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -715,6 +730,15 @@ export default function App() {
   const filteredHostTransfers = hostTransfers.filter((transfer) =>
     transfer.fileName.toLocaleLowerCase().includes(normalizedActivitySearch),
   );
+  const filteredActivityEntries = activityEntries.filter((entry) =>
+    entry.fileName.toLocaleLowerCase().includes(normalizedActivitySearch),
+  );
+  const activityActionLabel: Record<ActivityEntry["action"], string> = {
+    received_on_pc: "Received on this PC",
+    downloaded_to_pc: "Downloaded to this PC",
+    saved_to_pc: "Saved to this PC",
+    sent_to_device: "Sent to device",
+  };
 
   function dismissIncomingTransfer(transfer: TransferMetadata) {
     setClosingIncomingTransferId(transfer.id);
@@ -1564,22 +1588,7 @@ export default function App() {
           </div>
         )}
 
-      <section className="recent-activity" aria-label="Recent activity">
-        <div className="recent-heading"><h2>Recent activity</h2><button type="button" className="recent-view-all" onClick={openTransferCenter}>View all</button></div>
-        {hostTransfers.length === 0 ? <p className="recent-empty">Files you receive on this PC will appear here.</p> : (
-          <ul className="recent-list">
-            {hostTransfers.slice(0, 3).map((transfer) => (
-              <li key={transfer.id}>
-                <span className={"recent-file-icon file-tone-" + fileTypeTone(transfer.fileName)} aria-hidden="true">{fileTypeIcon(transfer.fileName)}</span>
-                <span className="recent-file-copy"><strong>{transfer.fileName}</strong><small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small></span>
-                <button type="button" className="recent-open" onClick={() => void viewHostTransfer(transfer)}>View</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {selectedServer && (
+            {selectedServer && (
         <section className="pairing-panel">
           <div className="section-heading"><h2>Pair with {selectedServer.serviceName}</h2></div>
           {paired && sessionToken.length > 0 ? (
@@ -1692,8 +1701,12 @@ export default function App() {
               <h1 id="files-page-title">Files &amp; activity</h1>
               <p>Files received and stored securely on this PC.</p>
             </div>
-            <span className="files-page-count">{filteredHostTransfers.length} files</span>
+            <span className="files-page-count">{filesView === "received" ? filteredHostTransfers.length : filteredActivityEntries.length} {filesView === "received" ? "files" : "events"}</span>
           </header>
+          <nav className="files-view-tabs" aria-label="Files sections">
+            <button type="button" className={filesView === "received" ? "active" : ""} aria-pressed={filesView === "received"} onClick={() => { setFilesView("received"); setActivitySearch(""); }}>Received files</button>
+            <button type="button" className={filesView === "activity" ? "active" : ""} aria-pressed={filesView === "activity"} onClick={() => { setFilesView("activity"); setActivitySearch(""); void refreshActivity(); }}>Recent activity</button>
+          </nav>
           <div className="files-page-toolbar">
             <label className="activity-search">
               <span aria-hidden="true">⌕</span>
@@ -1701,39 +1714,58 @@ export default function App() {
                 type="search"
                 value={activitySearch}
                 onChange={(event) => setActivitySearch(event.target.value)}
-                placeholder="Search received files"
-                aria-label="Search received files by name"
+                placeholder={filesView === "received" ? "Search received files" : "Search activity"}
+                aria-label={filesView === "received" ? "Search received files by name" : "Search activity by file name"}
               />
               {activitySearch && <button type="button" onClick={() => setActivitySearch("")} aria-label="Clear search">×</button>}
             </label>
           </div>
           <div className="files-page-list">
-            <div className="history-section-heading">
-              <h2>Received files</h2>
-              <span>{filteredHostTransfers.length}</span>
-            </div>
-            {filteredHostTransfers.length === 0 ? (
-              <p className="transfer-empty">{normalizedActivitySearch ? "No received files match your search." : "Files you receive will appear here after you view or download them."}</p>
+            {filesView === "received" ? (
+              <>
+                <div className="history-section-heading">
+                  <h2>Received files</h2>
+                  <span>{filteredHostTransfers.length}</span>
+                </div>
+                {filteredHostTransfers.length === 0 ? (
+                  <p className="transfer-empty">{normalizedActivitySearch ? "No received files match your search." : "Files you receive will appear here after you view or download them."}</p>
+                ) : (
+                  <ul className="transfer-list">
+                    {filteredHostTransfers.map((transfer) => (
+                      <li key={transfer.id} className="transfer-item">
+                        <span className={"transfer-file-icon file-tone-" + fileTypeTone(transfer.fileName)} aria-hidden="true">{fileTypeIcon(transfer.fileName)}</span>
+                        <div className="transfer-info">
+                          <strong>{transfer.fileName}</strong>
+                          <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
+                        </div>
+                        <button type="button" className="download-transfer" onClick={() => void viewHostTransfer(transfer)} aria-label={`View ${transfer.fileName}`}>View</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             ) : (
-              <ul className="transfer-list">
-                {filteredHostTransfers.map((transfer) => (
-                  <li key={transfer.id} className="transfer-item">
-                    <span className={"transfer-file-icon file-tone-" + fileTypeTone(transfer.fileName)} aria-hidden="true">{fileTypeIcon(transfer.fileName)}</span>
-                    <div className="transfer-info">
-                      <strong>{transfer.fileName}</strong>
-                      <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
-                    </div>
-                    <button
-                      type="button"
-                      className="download-transfer"
-                      onClick={() => void viewHostTransfer(transfer)}
-                      aria-label={`View ${transfer.fileName}`}
-                    >
-                      View
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <div className="history-section-heading">
+                  <h2>Recent activity</h2>
+                  <span>{filteredActivityEntries.length}</span>
+                </div>
+                {filteredActivityEntries.length === 0 ? (
+                  <p className="transfer-empty">{normalizedActivitySearch ? "No activity matches your search." : "File transfers and actions will appear here as you use Airling."}</p>
+                ) : (
+                  <ul className="transfer-list activity-list">
+                    {filteredActivityEntries.map((entry) => (
+                      <li key={entry.id} className="transfer-item activity-item">
+                        <span className={"transfer-file-icon file-tone-" + fileTypeTone(entry.fileName)} aria-hidden="true">{fileTypeIcon(entry.fileName)}</span>
+                        <div className="transfer-info">
+                          <strong>{entry.fileName}</strong>
+                          <small>{activityActionLabel[entry.action]} · {(entry.size / 1024 / 1024).toFixed(2)} MB · {new Date(entry.occurredAtMs).toLocaleString()}</small>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
           </div>
         </section>
