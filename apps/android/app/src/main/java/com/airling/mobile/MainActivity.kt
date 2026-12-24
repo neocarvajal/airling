@@ -2146,6 +2146,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
+                    queueAuraUpdate("cancel", lastAuraY, 0f)
                     view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(170).start()
                     halo.active = false
                     halo.invalidate()
