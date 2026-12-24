@@ -205,6 +205,25 @@ html[data-theme] .host-switch-list {
   overflow: visible !important;
 }
 
+/* Stacking context fix: keep CrystalSelect dropdown above Connection diagnostics */
+html[data-theme] .quick-settings {
+  position: relative !important;
+  z-index: 30 !important;
+}
+
+html[data-theme] .quick-settings:has(.crystal-select.is-open) {
+  z-index: 60 !important;
+}
+
+html[data-theme] .diagnostics-panel {
+  position: relative !important;
+  z-index: 1 !important;
+}
+
+html[data-theme] .crystal-select-menu {
+  z-index: 100 !important;
+}
+
 /* --- Hero Dropzone --- */
 html[data-theme] .host-dropzone {
   min-height: 164px !important;

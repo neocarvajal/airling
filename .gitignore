@@ -62,3 +62,7 @@ local.properties
 # Native build caches and outputs
 **/target/
 **/.gradle/
+
+# Local QR liquid-glass prototype
+/docs/QR de cristal líquido.html
+/docs/QR de cristal líquido.html
