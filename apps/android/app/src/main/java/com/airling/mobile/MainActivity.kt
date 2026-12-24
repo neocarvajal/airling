@@ -2281,7 +2281,10 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(22), dp(24), dp(22), dp(24))
             addView(heading, LinearLayout.LayoutParams(-1, -2))
             addView(fileLabel, LinearLayout.LayoutParams(-1, -2))
-            addView(badgeContainer, LinearLayout.LayoutParams(dp(128), dp(118)).apply {
+            val selectedPreview = createTransferPreview(uri, fileName)
+            addView(selectedPreview, LinearLayout.LayoutParams(
+                dp(190), dp(174)
+            ).apply {
                 topMargin = dp(12)
                 bottomMargin = dp(12)
                 gravity = Gravity.CENTER_HORIZONTAL
