@@ -2131,10 +2131,7 @@ class MainActivity : AppCompatActivity() {
                     if (crossed && !sending) {
                         sending = true
                         halo.animate().alpha(1f).setDuration(100).start()
-                        val client = transferClient
-                        if (client != null) networkExecutor.execute {
-                            try { client.notifyEdgeTransferStarted(fileName) } catch (_: Exception) { }
-                        }
+                        queueAuraUpdate("drop", lastAuraY, 1f)
                         view.animate().translationX((root.width - view.x - view.width).toFloat())
                             .alpha(0f).scaleX(.72f).scaleY(.72f).setDuration(180).withEndAction {
                                 dialog.dismiss()
