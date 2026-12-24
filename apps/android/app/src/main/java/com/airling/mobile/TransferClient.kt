@@ -133,13 +133,13 @@ internal class TransferClient(
         }
     }
 
-    fun notifyEdgeTransferUpdate(fileName: String, y: Float, progress: Float, phase: String) {
+    fun notifyEdgeTransferUpdate(fileName: String, y: Float, progress: Float, phase: String, side: String) {
         require(fileName.isNotBlank() && fileName.toByteArray(Charsets.UTF_8).size <= 255 &&
             !fileName.contains('/') && !fileName.contains('\\') && fileName.none { it.isISOControl() }) {
             "The selected file name is not supported."
         }
         require(y.isFinite() && y in 0f..1f && progress.isFinite() && progress in 0f..1f &&
-            phase in setOf("drag", "drop", "cancel")) {
+            phase in setOf("drag", "drop", "cancel") && side in setOf("left", "right")) {
             "The Edge Transfer position is invalid."
         }
         val body = JSONObject()
@@ -147,6 +147,7 @@ internal class TransferClient(
             .put("y", y.toDouble())
             .put("progress", progress.toDouble())
             .put("phase", phase)
+            .put("side", side)
         val request = Request.Builder()
             .url(baseUrl() + "/api/edge-transfer/update")
             .header("Authorization", "Bearer $token")
