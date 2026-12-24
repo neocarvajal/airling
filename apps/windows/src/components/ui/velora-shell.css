@@ -331,3 +331,29 @@ html[data-theme="light"] .host-send-heading small {
     transform: none !important;
   }
 }
+
+
+/* --- Comfortable window inset and consistent workspace rhythm --- */
+html[data-theme] .shell {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 1480px !important;
+  min-height: 100vh !important;
+  margin-inline: auto !important;
+  padding: 26px 30px 30px !important;
+  gap: 20px !important;
+}
+
+/* Keep every floating surface evenly separated from the app frame. */
+html[data-theme] .app-sidebar,
+html[data-theme] .topbar,
+html[data-theme] .shell > :is(.host-control-card,.host-send-panel,.quick-settings,.diagnostics-panel,.files-page,.pairing-panel,.devices) {
+  box-sizing: border-box;
+}
+
+@media (max-width: 760px) {
+  html[data-theme] .shell {
+    padding: 18px 18px 22px !important;
+    gap: 16px !important;
+  }
+}
