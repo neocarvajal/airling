@@ -1027,6 +1027,77 @@ class MainActivity : AppCompatActivity() {
     }
 
 
+    private fun createTransferPreview(uri: Uri, fileName: String): View {
+        val extension = fileName.substringAfterLast('.', "").lowercase()
+        val preview = FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(20, 31, 47))
+                cornerRadius = 16.toDp().toFloat()
+                setStroke(1.toDp(), Color.rgb(57, 91, 111))
+            }
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(92.toDp(), 96.toDp()).apply {
+                marginEnd = 12.toDp()
+            }
+        }
+        val image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Preview of $fileName"
+        }
+        preview.addView(image, FrameLayout.LayoutParams(-1, -1))
+        val label = TextView(this).apply {
+            text = extension.uppercase().ifBlank { "FILE" }.take(5)
+            textSize = 10f
+            gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(when (extension) {
+                    "pdf" -> Color.rgb(190, 42, 45)
+                    "xls", "xlsx", "csv" -> Color.rgb(35, 125, 76)
+                    "doc", "docx" -> Color.rgb(35, 91, 170)
+                    "ppt", "pptx" -> Color.rgb(191, 83, 47)
+                    else -> Color.rgb(36, 105, 111)
+                })
+                cornerRadius = 7.toDp().toFloat()
+            }
+            setPadding(7.toDp(), 4.toDp(), 7.toDp(), 4.toDp())
+        }
+        preview.addView(label, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, 7.toDp(), 7.toDp())
+        })
+        if (extension in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")) {
+            try {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    val bitmap = android.graphics.BitmapFactory.decodeStream(stream)
+                    if (bitmap != null) image.setImageBitmap(bitmap)
+                }
+            } catch (_: Exception) { }
+        } else if (extension == "pdf") {
+            try {
+                val file = java.io.File(cacheDir, "preview-${uri.lastPathSegment?.hashCode() ?: fileName.hashCode()}.pdf")
+                if (!file.exists()) contentResolver.openInputStream(uri)?.use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                }
+                if (file.exists()) {
+                    android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                        android.graphics.pdf.PdfRenderer(descriptor).use { renderer ->
+                            if (renderer.pageCount > 0) renderer.openPage(0).use { page ->
+                                val bitmap = android.graphics.Bitmap.createBitmap(
+                                    360, (360f * page.height / page.width).toInt().coerceAtLeast(1),
+                                    android.graphics.Bitmap.Config.ARGB_8888
+                                )
+                                page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                image.setImageBitmap(bitmap)
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) { }
+        }
+        return preview
+    }
+
     private fun showFileDetails(
         fileName: String,
         size: Long,
@@ -1039,6 +1110,7 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(24.toDp(), 18.toDp(), 24.toDp(), 8.toDp())
         }
+        val previewUri = transfer?.let { Uri.parse(it.downloadUri ?: "") }
         content.addView(TextView(this).apply {
             text = fileTypeIcon(fileName)
             textSize = 38f
@@ -1049,9 +1121,7 @@ class MainActivity : AppCompatActivity() {
                 cornerRadius = 22.toDp().toFloat()
                 setStroke(1.toDp(), Color.rgb(67, 117, 133))
             }
-            layoutParams = LinearLayout.LayoutParams(84.toDp(), 88.toDp()).apply {
-                bottomMargin = 16.toDp()
-            }
+            layoutParams = LinearLayout.LayoutParams(84.toDp(), 88.toDp()).apply { bottomMargin = 16.toDp() }
         })
         content.addView(TextView(this).apply {
             text = fileName
@@ -2205,26 +2275,50 @@ class MainActivity : AppCompatActivity() {
                 transferStatus.text = "No file attached. Choose Examinar / Adjuntar archivo when ready."
             }
         }
-        panel.addView(heading, LinearLayout.LayoutParams(-1, -2))
-        panel.addView(fileLabel, LinearLayout.LayoutParams(-1, -2))
-        panel.addView(badgeContainer, LinearLayout.LayoutParams(dp(128), dp(118)).apply {
-            topMargin = dp(12)
-            bottomMargin = dp(12)
-            gravity = Gravity.CENTER_HORIZONTAL
-        })
-        gestureFileBadge = fileBadge
-        panel.addView(status, LinearLayout.LayoutParams(-1, -2))
-        panel.addView(progressTrack, LinearLayout.LayoutParams(-1, dp(5)).apply {
-            bottomMargin = dp(16)
-        })
-        panel.addView(cancel, LinearLayout.LayoutParams(-1, dp(50)))
-        val dialog = android.app.Dialog(this)
+        val gestureContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(22), dp(24), dp(22), dp(24))
+            addView(heading, LinearLayout.LayoutParams(-1, -2))
+            addView(fileLabel, LinearLayout.LayoutParams(-1, -2))
+            addView(badgeContainer, LinearLayout.LayoutParams(dp(128), dp(118)).apply {
+                topMargin = dp(12)
+                bottomMargin = dp(12)
+                gravity = Gravity.CENTER_HORIZONTAL
+            })
+            addView(status, LinearLayout.LayoutParams(-1, -2))
+            addView(progressTrack, LinearLayout.LayoutParams(-1, dp(5)).apply { bottomMargin = dp(16) })
+            addView(cancel, LinearLayout.LayoutParams(-1, dp(50)))
+        }
+        panel.addView(gestureContent, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+
+        panel.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        panel.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(7, 13, 25), Color.rgb(12, 25, 43), Color.rgb(7, 13, 25))
+        )
+        val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         dialog.setContentView(panel)
         dialog.setCancelable(false)
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+            addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+            decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            )
             applyImmersiveMode(this)
         }
         dialog.setOnDismissListener {
