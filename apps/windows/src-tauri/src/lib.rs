@@ -1008,12 +1008,8 @@ fn update_edge_aura(app: &AppHandle, y: f32, progress: f32, side: &str) {
     let _ = window.show();
     let side = if side == "left" { "left" } else { "right" };
     let _ = window.eval(&format!("window.updateEdgeAura && window.updateEdgeAura({y:.4}, {progress:.4}, '{side}')"));
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(650)).await;
-        if EDGE_AURA_GENERATION.load(Ordering::Relaxed) == generation {
-            let _ = window.hide();
-        }
-    });
+    // Keep the aura window alive for the entire drag. It is hidden only
+    // after an explicit cancel or after the drop animation completes.
 }
 
 fn cancel_edge_aura(app: &AppHandle) {
