@@ -30,8 +30,9 @@ PREVIOUS_VERSION="$(node -p "require('$REPO_ROOT/package.json').version")"
 BUILD_SUCCEEDED=0
 VERSION_BUMPED=0
 PATCH_FILE="$(mktemp)"
-BUILD_PATCH_FILE="$(mktemp)"
-cleanup_build_patch() { rm -f "$PATCH_FILE" "$BUILD_PATCH_FILE"; }
+SOURCE_PATHS_FILE="$(mktemp)"
+BUILD_PATHS_FILE="$(mktemp)"
+cleanup_build_patch() { rm -f "$PATCH_FILE" "$SOURCE_PATHS_FILE" "$BUILD_PATHS_FILE"; }
 restore_version_on_failure() {
   local status=$?
   cleanup_build_patch
@@ -74,29 +75,38 @@ if [[ -e "$BUILD_DIR" ]]; then
   BASE_VERSION="$(git -C "$BUILD_DIR" show HEAD:package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).version))")"
   node "$BUILD_DIR/scripts/set-version.mjs" "$BASE_VERSION"
   # NTFS mounted through WSL may report every file as executable when the
-  # shared repository config has core.filemode=true. Ignore mode-only noise
-  # for this dedicated Windows worktree without changing the source repo config.
-  BUILD_HEAD="$(git -C "$BUILD_DIR" rev-parse HEAD)"
-  if [[ "$BUILD_HEAD" == "$SOURCE_COMMIT" ]]; then
-    # A previous interrupted build can leave the exact same tracked patch in
-    # both worktrees. Compare the complete binary patches before synchronizing.
-    # Only when they match byte-for-byte is it safe to reset tracked files here;
-    # untracked Cargo/Tauri build outputs are deliberately left untouched.
-    git -c core.filemode=false -C "$BUILD_DIR" diff --binary HEAD > "$BUILD_PATCH_FILE"
-    if cmp -s "$PATCH_FILE" "$BUILD_PATCH_FILE"; then
-      if [[ -s "$BUILD_PATCH_FILE" ]]; then
-        echo "Dedicated worktree contains the exact source patch; preserving it during synchronization."
-        git -c core.filemode=false -C "$BUILD_DIR" reset --hard "$SOURCE_COMMIT"
+  # shared repository config has core.filemode=true. Ignore mode-only noise.
+  # Compare changed path sets and their final contents rather than patch bytes:
+  # the source and build worktrees may legitimately have different HEAD commits.
+  git -c core.filemode=false -C "$REPO_ROOT" diff --no-renames --name-only -z HEAD > "$SOURCE_PATHS_FILE"
+  git -c core.filemode=false -C "$BUILD_DIR" diff --no-renames --name-only -z HEAD > "$BUILD_PATHS_FILE"
+  if ! cmp -s "$SOURCE_PATHS_FILE" "$BUILD_PATHS_FILE"; then
+    echo "ERROR: The source repository and dedicated build worktree have different tracked change sets."
+    echo "Review both worktrees manually; nothing was reset or cleaned."
+    exit 1
+  fi
+
+  while IFS= read -r -d '' relative_path; do
+    source_path="$REPO_ROOT/$relative_path"
+    build_path="$BUILD_DIR/$relative_path"
+    if [[ -e "$source_path" || -L "$source_path" ]]; then
+      if [[ ! -e "$build_path" && ! -L "$build_path" ]] || ! cmp -s "$source_path" "$build_path"; then
+        echo "ERROR: Tracked file differs between source and build worktrees: $relative_path"
+        echo "Review both worktrees manually; nothing was reset or cleaned."
+        exit 1
       fi
-    elif [[ -n "$(git -c core.filemode=false -C "$BUILD_DIR" status --porcelain --untracked-files=no)" ]]; then
-      echo "ERROR: The dedicated Windows build worktree contains tracked changes that differ from the source repository."
-      echo "Review them manually; nothing was reset or cleaned."
+    elif [[ -e "$build_path" || -L "$build_path" ]]; then
+      echo "ERROR: Tracked file deletion differs between source and build worktrees: $relative_path"
+      echo "Review both worktrees manually; nothing was reset or cleaned."
       exit 1
     fi
-  elif [[ -n "$(git -c core.filemode=false -C "$BUILD_DIR" status --porcelain --untracked-files=no)" ]]; then
-    echo "ERROR: The dedicated Windows build worktree has tracked changes and is not at the source commit."
-    echo "Review them manually; nothing was reset or cleaned."
-    exit 1
+  done < "$SOURCE_PATHS_FILE"
+
+  # All tracked edits are byte-for-byte identical. Reset only tracked files
+  # in the dedicated worktree, preserving untracked Cargo/Tauri build outputs.
+  if [[ -s "$BUILD_PATHS_FILE" ]]; then
+    echo "Dedicated worktree tracked edits match the source repository; preserving them during synchronization."
+    git -c core.filemode=false -C "$BUILD_DIR" reset --hard HEAD
   fi
   echo "=== UPDATING DEDICATED BUILD WORKTREE ==="
   git -c core.filemode=false -C "$BUILD_DIR" checkout --detach "$SOURCE_COMMIT"
