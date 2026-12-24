@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, OpenOptions},
-    io::Write,
+    io::{Read, Seek, SeekFrom, Write},
     path::PathBuf,
     process::{Child, Command, Stdio},
     net::{TcpStream, UdpSocket},
@@ -439,6 +439,44 @@ pub fn stop_embedded_server(app: &AppHandle) {
         }
     }
     emit_status(app, "stopped", None);
+}
+
+#[tauri::command]
+pub fn read_host_server_log_tail(app: AppHandle, max_lines: Option<usize>) -> Result<String, String> {
+    let app_data = app.path().app_data_dir()
+        .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
+    let log_path = app_data.join("server.log");
+    let mut file = match fs::File::open(&log_path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok("No server log is available yet. Start file sharing and try again.".into());
+        }
+        Err(error) => return Err(format!("Could not open the Airling server log: {error}")),
+    };
+
+    const MAX_LOG_BYTES: u64 = 64 * 1024;
+    let file_length = file.metadata()
+        .map_err(|error| format!("Could not inspect the Airling server log: {error}"))?
+        .len();
+    let start = file_length.saturating_sub(MAX_LOG_BYTES);
+    file.seek(SeekFrom::Start(start))
+        .map_err(|error| format!("Could not read the Airling server log: {error}"))?;
+    let mut bytes = Vec::with_capacity((file_length - start) as usize);
+    file.read_to_end(&mut bytes)
+        .map_err(|error| format!("Could not read the Airling server log: {error}"))?;
+    let mut text = String::from_utf8_lossy(&bytes).into_owned();
+    if start > 0 {
+        if let Some(first_newline) = text.find('\n') {
+            text = text[first_newline + 1..].to_string();
+        } else {
+            text.clear();
+        }
+    }
+
+    let line_limit = max_lines.unwrap_or(120).clamp(1, 200);
+    let lines: Vec<&str> = text.lines().collect();
+    let tail = lines.iter().rev().take(line_limit).rev().copied().collect::<Vec<_>>().join("\n");
+    Ok(if tail.is_empty() { "The server log is currently empty.".into() } else { tail })
 }
 
 #[tauri::command]
