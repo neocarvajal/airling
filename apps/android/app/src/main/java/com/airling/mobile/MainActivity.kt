@@ -1678,11 +1678,11 @@ class MainActivity : AppCompatActivity() {
                         lineTo(112f, 10f)
                         lineTo(145f, 43f)
                         lineTo(145f, 149f)
-                        quadraticTo(145f, 155f, 138f, 155f)
+                        quadTo(145f, 155f, 138f, 155f)
                         lineTo(43f, 155f)
-                        quadraticTo(36f, 155f, 36f, 148f)
+                        quadTo(36f, 155f, 36f, 148f)
                         lineTo(36f, 17f)
-                        quadraticTo(36f, 10f, 43f, 10f)
+                        quadTo(36f, 10f, 43f, 10f)
                         close()
                     }
                     canvas.drawPath(page, paper)
@@ -1690,7 +1690,7 @@ class MainActivity : AppCompatActivity() {
                     val foldedCorner = android.graphics.Path().apply {
                         moveTo(112f, 11f)
                         lineTo(112f, 39f)
-                        quadraticTo(112f, 44f, 118f, 44f)
+                        quadTo(112f, 44f, 118f, 44f)
                         lineTo(144f, 44f)
                         close()
                     }
