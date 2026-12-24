@@ -1712,9 +1712,11 @@ footer {
 .shell { width: min(820px, 100%); min-height: 100vh; padding: 22px 30px 18px; }
 .topbar { min-height: 34px; }
 .topbar-actions { display: none !important; }
-.quick-settings-heading { display: grid; gap: 4px; min-width: 0; margin-bottom: 12px; }
+.quick-settings-heading { display: grid; grid-column: 1 / -1; gap: 4px; min-width: 0; margin-bottom: 4px; }
 .quick-settings-heading strong { color: #e4eaff; font-size: 12px; font-weight: 750; }
 .quick-settings-heading small { color: #98a8c6; font-size: 10px; line-height: 1.45; }
+.quick-settings > .host-switch-list,
+.quick-settings > .host-service-footer { grid-column: 1 / -1; }
 .quick-settings { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 20px; margin: 14px 0 16px; padding: 10px 14px; border: 1px solid rgba(85,230,223,.14); border-radius: 12px; background: rgba(20,29,51,.56); }
 .quick-settings .host-switch-list { display: flex; align-items: center; gap: 18px; min-width: 0; margin: 0; border: 0; }
 .quick-settings .host-switch-row { display: flex; align-items: center; gap: 9px; padding: 0; border: 0; }
