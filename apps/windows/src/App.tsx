@@ -850,7 +850,7 @@ export default function App() {
     return (
       <button
         type="button"
-        className={className + (airGrabFlashActive ? " is-active" : "")}
+        className={className + (airGrabFlashMode === "auto" ? " is-enabled" : "") + (airGrabFlashActive ? " is-active" : "")}
         onClick={toggleAirGrabAutoFlash}
         aria-label={`Automatic screen flash ${airGrabFlashMode === "auto" ? "enabled" : "disabled"}. Click to toggle.`}
         aria-pressed={airGrabFlashMode === "auto"}
@@ -1873,6 +1873,11 @@ export default function App() {
               )}
             </div>
           </section>
+        </div>
+      )}
+      {pendingHostFile && airGrabFlashActive && (
+        <div className="air-grab-screen-flash" aria-hidden="true">
+          <div className="air-grab-flash-window" />
         </div>
       )}
       {pendingHostFile && gestureModalOpen && (
