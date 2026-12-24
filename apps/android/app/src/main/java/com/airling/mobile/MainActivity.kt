@@ -284,7 +284,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
         findViewById<Button>(R.id.sharedFilesButton).setOnClickListener { showSharedFiles() }
         findViewById<Button>(R.id.activityHistoryButton).setOnClickListener { showActivityHistory() }
-        findViewById<Button>(R.id.sentFilesButton).setOnClickListener { showSentFiles() }
         receiveSwitch.setOnCheckedChangeListener { _, enabled ->
             receivingEnabled = enabled
             updateScreenAwakeState()
@@ -1783,38 +1782,6 @@ class MainActivity : AppCompatActivity() {
             updated.put(entries.getJSONObject(index))
         }
         preferences.edit().putString("entries", updated.toString()).apply()
-    }
-
-    private fun showSentFiles() {
-        val entries = readActivityEntries()
-        val sentItems = (0 until entries.length()).mapNotNull { index ->
-            val entry = entries.optJSONObject(index) ?: return@mapNotNull null
-            if (entry.optString("action") != "Sent to PC") return@mapNotNull null
-            entry
-        }
-        val list = android.widget.ListView(this)
-        val labels = sentItems.map { entry ->
-            "${entry.optString("fileName", "File")}\n${formatBytes(entry.optLong("size", 0))} · " +
-                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
-                    .format(java.util.Date(entry.optLong("occurredAt", 0)))
-        }
-        list.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
-        list.setOnItemClickListener { _, _, position, _ ->
-            val entry = sentItems[position]
-            val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
-                .format(java.util.Date(entry.optLong("occurredAt", 0)))
-            showFileDetails(entry.optString("fileName", "File"), entry.optLong("size", 0), time, "Sent to PC")
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Sent files · ${sentItems.size}")
-            .setView(list)
-            .setNegativeButton("Close", null)
-            .create()
-        dialog.show()
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * .94f).toInt(),
-            (resources.displayMetrics.heightPixels * .78f).toInt()
-        )
     }
 
     private fun showActivityHistory() {
