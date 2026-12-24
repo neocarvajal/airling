@@ -173,7 +173,7 @@ function fileTypeTone(fileName: string): string {
   return "generic";
 }
 
-export default function InteractivePairingQr({
+function InteractivePairingQr({
   qrSvg,
   onRefresh,
   disabled,
@@ -255,7 +255,7 @@ export default function InteractivePairingQr({
   );
 }
 
-function App() {
+export default function App() {
   const [themeMode, setThemeMode] = useState<"system" | "light" | "dark">(() => {
     try {
       const saved = window.localStorage.getItem("airling-theme");
