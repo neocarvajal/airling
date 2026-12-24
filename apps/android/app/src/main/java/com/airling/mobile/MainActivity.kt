@@ -1060,34 +1060,27 @@ class MainActivity : AppCompatActivity() {
         val loading = TextView(this).apply {
             text = "Loading shared files…"
             textSize = 14f
-            gravity = android.view.Gravity.CENTER
-            setTextColor(android.graphics.Color.rgb(160, 174, 200))
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(160, 178, 194))
             setPadding(24.toDp(), 36.toDp(), 24.toDp(), 36.toDp())
         }
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(loading, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, 6.toDp(), 0, 8.toDp())
+            addView(list)
         }
-        container.layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
-        )
         val dialog = AlertDialog.Builder(this)
             .setTitle("Shared files")
-            .setView(container)
-            .setPositiveButton("Close", null)
+            .setView(scroll)
+            .setNegativeButton("Close", null)
             .create()
-        dialog.setOnShowListener {
-            dialog.window?.setLayout(
-                (resources.displayMetrics.widthPixels * .94f).toInt(),
-                (resources.displayMetrics.heightPixels * .82f).toInt()
-            )
-        }
+        list.addView(loading)
         dialog.show()
         dialog.window?.setLayout(
             (resources.displayMetrics.widthPixels * .94f).toInt(),
-            (resources.displayMetrics.heightPixels * .82f).toInt()
+            (resources.displayMetrics.heightPixels * .78f).toInt()
         )
         networkExecutor.execute {
             try {
@@ -1099,134 +1092,97 @@ class MainActivity : AppCompatActivity() {
                 }
                 val items = client.listTransfers().filter { it.id !in sentIds && it.id !in locallyUploadedTransferIds }
                 runOnUiThread {
-                    container.removeAllViews()
+                    if (!dialog.isShowing) return@runOnUiThread
+                    list.removeAllViews()
                     if (items.isEmpty()) {
-                        val empty = TextView(this).apply {
+                        list.addView(TextView(this).apply {
                             text = "No shared files yet. Files received from your PC will appear here."
                             textSize = 13f
-                            gravity = android.view.Gravity.CENTER
-                            setTextColor(android.graphics.Color.rgb(160, 174, 200))
-                            setPadding(24.toDp(), 36.toDp(), 24.toDp(), 36.toDp())
-                        }
-                        container.addView(empty)
-                        transferStatus.text = "No shared files yet."
-                        findViewById<Button>(R.id.sharedFilesButton).text = "Shared files"
+                            gravity = Gravity.CENTER
+                            setTextColor(Color.rgb(160, 178, 194))
+                            setPadding(24.toDp(), 48.toDp(), 24.toDp(), 48.toDp())
+                        })
                     } else {
-                        val scroll = ScrollView(this).apply {
-                            isFillViewport = true
-                            clipToPadding = false
-                            setPadding(0, 4.toDp(), 0, 8.toDp())
-                        }
-                        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                        scroll.addView(list)
-                        container.addView(scroll, LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
-                        ))
-                        val arrivedId = lastArrivedTransferId
                         items.forEach { transfer ->
-                            val justArrived = transfer.id == arrivedId
                             val row = LinearLayout(this).apply {
-                                orientation = LinearLayout.VERTICAL
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
                                 setPadding(14.toDp(), 13.toDp(), 14.toDp(), 13.toDp())
                                 background = android.graphics.drawable.GradientDrawable().apply {
-                                    setColor(android.graphics.Color.rgb(20, 29, 51))
-                                    cornerRadius = 15.toDp().toFloat()
-                                    setStroke(1.toDp(), android.graphics.Color.rgb(44, 65, 102))
+                                    setColor(Color.rgb(25, 39, 58))
+                                    cornerRadius = 17.toDp().toFloat()
+                                    setStroke(1.toDp(), Color.rgb(57, 91, 111))
                                 }
+                                isClickable = true
+                                isFocusable = true
                                 layoutParams = LinearLayout.LayoutParams(
-                                    LinearLayout.LayoutParams.MATCH_PARENT,
-                                    LinearLayout.LayoutParams.WRAP_CONTENT
+                                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
                                 ).apply { bottomMargin = 9.toDp() }
+                                setOnClickListener {
+                                    showFileDetails(transfer.fileName, transfer.size, transfer.createdAt, "Received from PC", transfer)
+                                }
                             }
-                            val heading = LinearLayout(this).apply {
-                                orientation = LinearLayout.HORIZONTAL
-                                gravity = android.view.Gravity.CENTER_VERTICAL
-                            }
-                            val fileIcon = TextView(this).apply {
+                            val icon = TextView(this).apply {
                                 text = fileTypeIcon(transfer.fileName)
-                                textSize = 23f
-                                gravity = android.view.Gravity.CENTER
-                                setTextColor(android.graphics.Color.rgb(200, 251, 255))
+                                textSize = 24f
+                                gravity = Gravity.CENTER
+                                setTextColor(Color.rgb(137, 232, 216))
                                 background = android.graphics.drawable.GradientDrawable().apply {
-                                    setColor(android.graphics.Color.rgb(29, 49, 82))
-                                    cornerRadius = 11.toDp().toFloat()
-                                    setStroke(1.toDp(), android.graphics.Color.rgb(56, 107, 131))
+                                    setColor(Color.rgb(35, 58, 78))
+                                    cornerRadius = 13.toDp().toFloat()
                                 }
-                                layoutParams = LinearLayout.LayoutParams(46.toDp(), 48.toDp()).apply {
-                                    marginEnd = 12.toDp()
+                                layoutParams = LinearLayout.LayoutParams(52.toDp(), 54.toDp()).apply {
+                                    marginEnd = 13.toDp()
                                 }
                             }
-                            val title = TextView(this).apply {
+                            val info = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                            }
+                            info.addView(TextView(this).apply {
                                 text = transfer.fileName
                                 textSize = 14f
                                 maxLines = 2
                                 ellipsize = android.text.TextUtils.TruncateAt.END
-                                setTextColor(android.graphics.Color.rgb(243, 246, 255))
-                                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                            }
-                            heading.addView(fileIcon)
-                            heading.addView(title)
-                            if (justArrived) {
-                                val arrived = TextView(this).apply {
-                                    text = "JUST ARRIVED"
-                                    textSize = 10f
-                                    setTextColor(android.graphics.Color.rgb(168, 240, 208))
-                                    setPadding(0, 4.toDp(), 0, 8.toDp())
-                                }
-                                row.addView(arrived)
-                            }
-                            val detail = TextView(this).apply {
+                                setTextColor(Color.rgb(245, 249, 255))
+                                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            })
+                            info.addView(TextView(this).apply {
                                 text = "${formatBytes(transfer.size)} · ${transfer.createdAt}"
                                 textSize = 11f
-                                setTextColor(android.graphics.Color.rgb(160, 174, 200))
-                                setPadding(0, 9.toDp(), 0, 0)
-                            }
-                            val actions = LinearLayout(this).apply {
-                                orientation = LinearLayout.HORIZONTAL
-                                setPadding(0, 8.toDp(), 0, 0)
-                            }
-                            val open = Button(this).apply {
-                                text = "Open"
-                                isAllCaps = false
-                                layoutParams = LinearLayout.LayoutParams(0, 48.toDp(), 1f).apply {
-                                    marginEnd = 6.toDp()
-                                }
-                                setOnClickListener { openReceivedTransfer(transfer) }
-                            }
-                            val download = Button(this).apply {
-                                text = "Save to this phone"
-                                isAllCaps = false
-                                layoutParams = LinearLayout.LayoutParams(0, 48.toDp(), 1f).apply {
-                                    marginStart = 6.toDp()
-                                }
-                                setOnClickListener { pendingDownload = transfer; downloadPicker.launch(transfer.fileName) }
-                            }
-                            actions.addView(open)
-                            actions.addView(download)
-                            row.addView(heading)
-                            row.addView(detail)
-                            row.addView(actions)
+                                setTextColor(Color.rgb(160, 178, 194))
+                                setPadding(0, 5.toDp(), 0, 0)
+                            })
+                            row.addView(icon)
+                            row.addView(info)
+                            row.addView(TextView(this).apply {
+                                text = "›"
+                                textSize = 28f
+                                setTextColor(Color.rgb(112, 226, 208))
+                                setPadding(8.toDp(), 0, 2.toDp(), 0)
+                            })
                             list.addView(row)
-                            if (justArrived) {
+                            if (transfer.id == lastArrivedTransferId) {
                                 row.alpha = 0f
-                                row.translationY = 18f
-                                row.animate().alpha(1f).translationY(0f).setDuration(420).start()
+                                row.translationY = 14f
+                                row.animate().alpha(1f).translationY(0f).setDuration(360).start()
                             }
                         }
                         lastArrivedTransferId = null
-                        transferStatus.text = "${items.size} shared files"
-                        findViewById<Button>(R.id.sharedFilesButton).text = "Shared files · ${items.size}"
                     }
+                    transferStatus.text = if (items.isEmpty()) "No shared files yet." else "${items.size} shared files"
+                    findViewById<Button>(R.id.sharedFilesButton).text =
+                        if (items.isEmpty()) "Shared files" else "Shared files · ${items.size}"
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    container.removeAllViews()
-                    val failed = TextView(this).apply {
+                    if (!dialog.isShowing) return@runOnUiThread
+                    list.removeAllViews()
+                    list.addView(TextView(this).apply {
                         text = error.message ?: "Could not load shared files."
-                        setTextColor(android.graphics.Color.rgb(240, 150, 150))
+                        setTextColor(Color.rgb(240, 150, 150))
                         setPadding(20.toDp(), 24.toDp(), 20.toDp(), 24.toDp())
-                    }
-                    container.addView(failed)
+                    })
                 }
             }
         }
@@ -1542,163 +1498,131 @@ class MainActivity : AppCompatActivity() {
         val sentItems = (0 until entries.length()).mapNotNull { index ->
             val entry = entries.optJSONObject(index) ?: return@mapNotNull null
             if (entry.optString("action") != "Sent to PC") return@mapNotNull null
-            val name = entry.optString("fileName", "File")
-            val size = formatBytes(entry.optLong("size", 0))
-            val time = java.text.DateFormat.getDateTimeInstance(
-                java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
-            ).format(java.util.Date(entry.optLong("occurredAt", 0)))
-            "$name\\n$size · $time"
+            entry
         }
-        val list = android.widget.ListView(this).apply {
-            adapter = android.widget.ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_list_item_1,
-                sentItems
-            )
-            divider = android.graphics.drawable.ColorDrawable(android.graphics.Color.rgb(44, 65, 102))
-            dividerHeight = 1
+        val list = android.widget.ListView(this)
+        val labels = sentItems.map { entry ->
+            "${entry.optString("fileName", "File")}\n${formatBytes(entry.optLong("size", 0))} · " +
+                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                    .format(java.util.Date(entry.optLong("occurredAt", 0)))
         }
-        val empty = TextView(this).apply {
-            text = "Files you send from this phone to your PC will appear here after the transfer is verified."
-            textSize = 13f
-            gravity = android.view.Gravity.CENTER
-            setTextColor(android.graphics.Color.rgb(160, 174, 200))
-            setPadding(20.toDp(), 24.toDp(), 20.toDp(), 24.toDp())
+        list.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
+        list.setOnItemClickListener { _, _, position, _ ->
+            val entry = sentItems[position]
+            val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                .format(java.util.Date(entry.optLong("occurredAt", 0)))
+            showFileDetails(entry.optString("fileName", "File"), entry.optLong("size", 0), time, "Sent to PC")
         }
-        list.emptyView = empty
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(empty, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 150.toDp()
-            ))
-            addView(list, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 340.toDp()
-            ))
-        }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Sent files · ${sentItems.size}")
-            .setView(content)
-            .setPositiveButton("Close", null)
-            .show()
+            .setView(list)
+            .setNegativeButton("Close", null)
+            .create()
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * .94f).toInt(),
+            (resources.displayMetrics.heightPixels * .78f).toInt()
+        )
     }
 
     private fun showActivityHistory() {
         val entries = readActivityEntries()
         val historyItems = (0 until entries.length()).mapNotNull { index ->
             val entry = entries.optJSONObject(index) ?: return@mapNotNull null
-            val name = entry.optString("fileName", "File")
-            val action = entry.optString("action", "File activity")
-            val size = formatBytes(entry.optLong("size", 0))
-            val time = java.text.DateFormat.getDateTimeInstance(
-                java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
-            ).format(java.util.Date(entry.optLong("occurredAt", 0)))
-            (name + " " + action) to "$action\n$name · $size\n$time"
+            entry
         }
-        if (historyItems.isEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("Recent activity")
-                .setMessage("Completed sends, received files and saved downloads will appear here.")
-                .setPositiveButton("Close", null)
-                .show()
-            return
-        }
-
         val search = EditText(this).apply {
             hint = "Search files or actions"
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setPadding(14.toDp(), 8.toDp(), 14.toDp(), 8.toDp())
         }
-        val list = android.widget.ListView(this)
-        val emptyView = TextView(this).apply {
-            text = "No activity matches your search."
-            gravity = android.view.Gravity.CENTER
-            setTextColor(android.graphics.Color.rgb(160, 174, 200))
-            textSize = 13f
-            visibility = View.GONE
+        val filterRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
-        val adapter = android.widget.ArrayAdapter(
-            this,
-            android.R.layout.simple_list_item_1,
-            mutableListOf<String>()
-        )
+        val list = android.widget.ListView(this)
+        val adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf<String>())
         list.adapter = adapter
-        list.emptyView = emptyView
+        val empty = TextView(this).apply {
+            text = "No activity matches your search."
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(160, 178, 194))
+            textSize = 13f
+        }
+        list.emptyView = empty
         var selectedFilter = "all"
-        val filterButtons = linkedMapOf<String, Button>()
-        fun applyFilter(query: String) {
-            val normalized = query.trim().lowercase()
-            val filtered = historyItems.filter { item ->
-                val matchesSearch = item.first.lowercase().contains(normalized)
-                val isShared = item.second.startsWith("Sent to PC")
-                val matchesDirection = selectedFilter == "all" ||
-                    (selectedFilter == "shared" && isShared) ||
-                    (selectedFilter == "received" && !isShared)
-                matchesSearch && matchesDirection
+        val buttons = linkedMapOf<String, Button>()
+        fun updateList() {
+            val query = search.text?.toString().orEmpty().trim().lowercase()
+            val filtered = historyItems.filter { entry ->
+                val action = entry.optString("action", "File activity")
+                val isSent = action == "Sent to PC"
+                val directionMatches = selectedFilter == "all" ||
+                    (selectedFilter == "sent" && isSent) ||
+                    (selectedFilter == "received" && !isSent)
+                directionMatches && (entry.optString("fileName").lowercase().contains(query) || action.lowercase().contains(query))
             }
             adapter.clear()
-            adapter.addAll(filtered.map { it.second })
+            adapter.addAll(filtered.map { entry ->
+                val action = entry.optString("action", "File activity")
+                val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                    .format(java.util.Date(entry.optLong("occurredAt", 0)))
+                "$action\n${entry.optString("fileName", "File")} · ${formatBytes(entry.optLong("size", 0))}\n$time"
+            })
             adapter.notifyDataSetChanged()
-        }
-        fun updateFilterButtons() {
-            filterButtons.forEach { (key, button) ->
-                button.isSelected = key == selectedFilter
-                button.setTextColor(
-                    if (button.isSelected) android.graphics.Color.rgb(85, 230, 223)
-                    else android.graphics.Color.rgb(160, 174, 200)
+            list.setOnItemClickListener { _, _, position, _ ->
+                val entry = filtered[position]
+                val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                    .format(java.util.Date(entry.optLong("occurredAt", 0)))
+                showFileDetails(
+                    entry.optString("fileName", "File"),
+                    entry.optLong("size", 0),
+                    time,
+                    entry.optString("action", "File activity")
                 )
             }
         }
-        val filterRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER
-        }
-        listOf("all" to "All", "received" to "Received", "shared" to "Shared").forEach { (key, label) ->
+        listOf("all" to "All", "received" to "Received", "sent" to "Sent").forEach { (key, label) ->
             val button = Button(this).apply {
                 text = label
                 isAllCaps = false
-                textSize = 12f
+                textSize = 11f
                 setOnClickListener {
                     selectedFilter = key
-                    updateFilterButtons()
-                    applyFilter(search.text?.toString().orEmpty())
+                    buttons.forEach { (filter, control) ->
+                        control.isSelected = filter == selectedFilter
+                        control.alpha = if (control.isSelected) 1f else .68f
+                    }
+                    updateList()
                 }
             }
-            filterButtons[key] = button
-            filterRow.addView(button, LinearLayout.LayoutParams(
-                0, 42.toDp(), 1f
-            ))
+            buttons[key] = button
+            filterRow.addView(button, LinearLayout.LayoutParams(0, 42.toDp(), 1f))
         }
-        updateFilterButtons()
-        applyFilter("")
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                applyFilter(s?.toString().orEmpty())
-            }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updateList()
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
+        updateList()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18.toDp(), 4.toDp(), 18.toDp(), 4.toDp())
-            addView(search, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ))
-            addView(filterRow, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ))
-            addView(emptyView, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 72.toDp()
-            ))
-            addView(list, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 360.toDp()
-            ))
+            setPadding(14.toDp(), 4.toDp(), 14.toDp(), 4.toDp())
+            addView(search, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(filterRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Recent activity · ${historyItems.size}")
             .setView(content)
-            .setPositiveButton("Close", null)
-            .show()
+            .setNegativeButton("Close", null)
+            .create()
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * .94f).toInt(),
+            (resources.displayMetrics.heightPixels * .80f).toInt()
+        )
     }
 
     private fun cleanupExpiredPreviews() {
