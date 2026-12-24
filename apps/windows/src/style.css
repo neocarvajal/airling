@@ -2167,3 +2167,66 @@ button, input, textarea, select, summary {
 @media (max-width: 1039px) {
   .shell { display: flex; flex-direction: column; }
 }
+
+
+/* Keep troubleshooting available without crowding the transfer workspace. */
+.diagnostics-panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-top: 4px;
+  border: 1px solid var(--airling-border);
+  border-radius: 12px;
+  background: rgba(17, 26, 43, .62);
+}
+.diagnostics-panel > summary {
+  padding: 12px 14px;
+  color: #c6d3e9;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 750;
+  list-style-position: inside;
+}
+.diagnostics-panel[open] > summary {
+  border-bottom: 1px solid var(--airling-border);
+}
+.diagnostics-content {
+  display: grid;
+  gap: 12px;
+  padding: 13px 14px 15px;
+}
+.diagnostics-content p {
+  margin: 0;
+  color: var(--airling-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.diagnostics-content dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.diagnostics-content dl > div {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(143, 168, 204, .1);
+  border-radius: 8px;
+  background: rgba(9, 15, 29, .48);
+}
+.diagnostics-content dt {
+  color: var(--airling-muted);
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.diagnostics-content dd {
+  overflow-wrap: anywhere;
+  margin: 4px 0 0;
+  color: #edf4ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+@media (max-width: 560px) {
+  .diagnostics-content dl { grid-template-columns: minmax(0, 1fr); }
+}
