@@ -7000,3 +7000,66 @@ html[data-theme="dark"] :is(button, .scan, .pair, .select-device, .download-tran
   opacity: .72 !important;
   box-shadow: none !important;
 }
+
+
+/* Pairing is a focused dialog, never an expanding page accordion. */
+.compact-pairing { display: flex; justify-content: flex-end; min-width: 0; }
+.pairing-modal-backdrop {
+  position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center;
+  padding: 24px; background: rgba(8, 11, 16, .62); backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px); animation: pairing-backdrop-in .16s ease-out;
+}
+.pairing-modal {
+  width: min(660px, calc(100vw - 48px)); max-height: min(680px, calc(100dvh - 48px));
+  overflow: auto; border: 1px solid var(--air-line-strong); border-radius: 22px;
+  color: var(--air-text); background: var(--air-surface);
+  box-shadow: 0 28px 90px rgba(0,0,0,.38); animation: pairing-modal-in .18s ease-out;
+}
+.pairing-modal-header {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
+  padding: 24px 26px 18px; border-bottom: 1px solid var(--air-line);
+}
+.pairing-modal-header > div { min-width: 0; }
+.pairing-modal-eyebrow { color: var(--air-muted); font-size: 9px; font-weight: 750; letter-spacing: .16em; }
+.pairing-modal-header h2 { margin: 7px 0 5px; color: var(--air-text); font-size: 20px; letter-spacing: -.035em; }
+.pairing-modal-header p { margin: 0; color: var(--air-muted); font-size: 12px; line-height: 1.55; }
+.pairing-modal-close {
+  flex: 0 0 34px; width: 34px; height: 34px; padding: 0; border: 1px solid var(--air-line);
+  border-radius: 11px; color: var(--air-muted); background: var(--air-surface-raised);
+  font-size: 22px; line-height: 1; cursor: pointer;
+}
+.pairing-modal-close:hover { color: var(--air-text); border-color: var(--air-accent); }
+.pairing-modal-body { padding: 22px 26px 24px; }
+.pairing-modal-empty { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.pairing-modal-qr-placeholder {
+  display: grid; place-items: center; width: 88px; height: 88px; margin-bottom: 8px;
+  border: 1px dashed var(--air-line-strong); border-radius: 20px; color: var(--air-muted);
+  background: var(--air-surface-raised); font-size: 22px; font-weight: 800; letter-spacing: .08em;
+}
+.pairing-modal-empty strong { color: var(--air-text); font-size: 14px; }
+.pairing-modal-empty > span { max-width: 330px; color: var(--air-muted); font-size: 11px; line-height: 1.5; }
+.pairing-modal-empty .pair { margin-top: 8px; }
+.pairing-modal-details { display: block; margin: 0; padding: 0; border: 0; background: transparent; }
+.pairing-modal-details .host-qr-layout { display: grid; grid-template-columns: 210px minmax(0,1fr); align-items: center; gap: 24px; }
+.pairing-modal-details .host-qr-frame { width: 210px; height: 210px; padding: 12px; border-radius: 18px; background: #fff; }
+.pairing-modal-details .host-qr-copy { min-width: 0; display: grid; gap: 10px; }
+.pairing-modal-details .host-qr-copy > strong { color: var(--air-text); font-size: 15px; }
+.pairing-modal-details .host-qr-copy > small { color: var(--air-muted); font-size: 11px; line-height: 1.5; }
+.pairing-modal-details .host-code-row { margin-top: 4px; }
+.pairing-modal-details .host-verification-code { margin-top: 18px; }
+.pairing-modal-footer { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--air-line); }
+.pairing-modal-footer > span { color: var(--air-muted); font-size: 10px; }
+@keyframes pairing-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pairing-modal-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 620px) {
+  .pairing-modal-backdrop { padding: 12px; }
+  .pairing-modal { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+  .pairing-modal-header { padding: 19px 18px 15px; }
+  .pairing-modal-body { padding: 18px; }
+  .pairing-modal-details .host-qr-layout { grid-template-columns: 1fr; justify-items: center; }
+  .pairing-modal-details .host-qr-frame { width: min(210px, 72vw); height: auto; aspect-ratio: 1; }
+  .pairing-modal-footer { align-items: flex-start; flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pairing-modal-backdrop, .pairing-modal { animation: none; }
+}
