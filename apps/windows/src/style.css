@@ -6545,3 +6545,14 @@ body { overflow-x: hidden; }
   .host-dropzone-icon { grid-row: auto; }
   .host-dropzone-action { grid-column: 1; justify-self: center; }
 }
+
+
+/* Locally bundled typography: no runtime font requests. */
+body {
+  font-family: "Manrope Variable", "Segoe UI Variable", "Segoe UI", sans-serif !important;
+}
+.eyebrow, .host-control-heading .eyebrow {
+  font-family: "Doto", "Manrope Variable", sans-serif !important;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
