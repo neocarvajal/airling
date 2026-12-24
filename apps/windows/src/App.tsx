@@ -26,7 +26,7 @@ interface ServerEvent {
   type: "connection.ready" | "transfer.receiving" | "transfer.progress" | "transfer.created" | "transfer.failed" | "pairing.completed";
   protocolVersion: string;
   occurredAt: string;
-  transfer?: TransferMetadata | { id: string; fileName: string; size: number; receivedBytes?: number };
+  transfer?: Pick<TransferMetadata, "id" | "fileName" | "size"> & Partial<Pick<TransferMetadata, "sha256" | "createdAt">> & { receivedBytes?: number };
   transferId?: string;
   receivedBytes?: number;
   totalBytes?: number;
