@@ -187,6 +187,7 @@ function InteractivePairingQr({
   const [pointer, setPointer] = useState({ x: 50, y: 50, tiltX: 0, tiltY: 0, active: false });
   const [pressed, setPressed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
   const [lens, setLens] = useState<{ x: number; y: number; id: number } | null>(null);
   const lensSequence = useRef(0);
 
@@ -238,9 +239,12 @@ function InteractivePairingQr({
   async function refreshFromCrystal() {
     if (disabled || refreshing) return;
     setRefreshing(true);
+    setRefreshError(false);
     triggerLens(50, 50);
     try {
       await onRefresh();
+    } catch {
+      setRefreshError(true);
     } finally {
       setRefreshing(false);
       setPressed(false);
@@ -297,7 +301,7 @@ function InteractivePairingQr({
           <img src={airlingLogo} alt="" draggable={false} />
         </span>
         <span className="host-qr-trigger-copy">
-          {refreshing ? "Creating secure code…" : "Generate new QR"}
+          {refreshing ? "Creating secure code…" : refreshError ? "Could not refresh · Try again" : "Generate new QR"}
         </span>
         <span className="host-qr-trigger-spark" aria-hidden="true" />
       </button>
@@ -753,18 +757,21 @@ export default function App() {
     }
   }
 
-  async function createHostPairing() {
+  async function createHostPairing(silent = false) {
     if (!isTauri()) return;
     setCreatingHostPairing(true);
-    setError("");
-    setNotice("");
+    if (!silent) {
+      setError("");
+      setNotice("");
+    }
     try {
       const info = await invoke<HostPairingInfo>("create_host_pairing");
       setHostPairingClosing(false);
       setHostPairingInfo(info);
-      setNotice("A new one-time pairing code is ready. It expires in three minutes.");
+      if (!silent) setNotice("A new one-time pairing code is ready. It expires in three minutes.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (!silent) setError(cause instanceof Error ? cause.message : String(cause));
+      else throw cause;
     } finally {
       setCreatingHostPairing(false);
     }
@@ -1726,7 +1733,7 @@ export default function App() {
                           <div className="host-qr-layout">
                             <InteractivePairingQr
                               qrSvg={hostPairingInfo.qrSvg}
-                              onRefresh={createHostPairing}
+                              onRefresh={() => createHostPairing(true)}
                               disabled={creatingHostPairing || updatingHostSettings || !hostServerStatus.discoverable}
                             />
                             <div className="host-qr-copy">
