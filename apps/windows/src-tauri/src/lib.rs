@@ -713,22 +713,55 @@ fn open_host_transfer(app: AppHandle, transfer_id: String) -> Result<String, Str
     }
     let app_data = app.path().app_data_dir()
         .map_err(|error| format!("Could not locate Airling application data: {error}"))?;
-    let source = app_data.join("transfers").join(&transfer_id);
-    let metadata = fs::metadata(&source)
-        .map_err(|_| "The received file is no longer available in Airling.".to_string())?;
-    if !metadata.is_file() {
-        return Err("The received item is not a regular file.".into());
+    let transfers_dir = app_data.join("transfers");
+    let index_path = transfers_dir.join("transfers.json");
+    let index_content = fs::read_to_string(index_path)
+        .map_err(|_| "Could not read the received-file index.".to_string())?;
+    let transfers: Vec<TransferMetadata> = serde_json::from_str(&index_content)
+        .map_err(|_| "The local received-file index is invalid.".to_string())?;
+    let transfer = transfers.into_iter()
+        .find(|transfer| transfer.id == transfer_id)
+        .ok_or_else(|| "This received file is no longer available in Airling.".to_string())?;
+
+    if transfer.file_name.is_empty()
+        || transfer.file_name.len() > 255
+        || transfer.file_name.contains('/')
+        || transfer.file_name.contains('\\')
+        || transfer.file_name.chars().any(char::is_control)
+    {
+        return Err("The received file name is invalid.".into());
     }
 
-    #[cfg(target_os = "windows")]
-    let result = std::process::Command::new("explorer.exe").arg(&source).spawn();
-    #[cfg(target_os = "macos")]
-    let result = std::process::Command::new("open").arg(&source).spawn();
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let result = std::process::Command::new("xdg-open").arg(&source).spawn();
+    let source = transfers_dir.join(&transfer_id);
+    let metadata = fs::metadata(&source)
+        .map_err(|_| "The received file is no longer available in Airling.".to_string())?;
+    if !metadata.is_file() || metadata.len() != transfer.size {
+        return Err("The received file failed its size check.".into());
+    }
 
-    result.map_err(|_| "Windows could not open this file with its default application.".to_string())?;
-    Ok("Opened the received file.".into())
+    // Files are stored under opaque IDs without extensions. Give the OS a
+    // named copy so Windows can resolve the file's registered default app.
+    let open_dir = app_data.join("opened").join(&transfer_id);
+    fs::create_dir_all(&open_dir)
+        .map_err(|_| "Could not prepare the file for opening.".to_string())?;
+    let open_path = open_dir.join(&transfer.file_name);
+    fs::copy(&source, &open_path)
+        .map_err(|_| "Could not prepare the received file for its default application.".to_string())?;
+
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("cmd.exe")
+        .arg("/C")
+        .arg("start")
+        .arg("")
+        .arg(&open_path)
+        .spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(&open_path).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let result = std::process::Command::new("xdg-open").arg(&open_path).spawn();
+
+    result.map_err(|_| "Could not open the received file with its default application.".to_string())?;
+    Ok(format!("Opened {} with its default application.", transfer.file_name))
 }
 
 #[tauri::command]
