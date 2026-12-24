@@ -115,6 +115,23 @@ internal class TransferClient(
         })
     }
 
+    fun notifyEdgeTransferStarted(fileName: String) {
+        require(fileName.isNotBlank() && fileName.toByteArray(Charsets.UTF_8).size <= 255 &&
+            !fileName.contains('/') && !fileName.contains('\\') && fileName.none { it.isISOControl() }) {
+            "The selected file name is not supported."
+        }
+        val request = Request.Builder()
+            .url(baseUrl() + "/api/edge-transfer/start")
+            .header("Authorization", "Bearer $token")
+            .post(JSONObject().put("fileName", fileName).toString()
+                .toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
+            if (!response.isSuccessful) throw IllegalStateException("The host could not prepare the Edge Transfer animation.")
+        }
+    }
+
     fun listTransfers(): List<AirlingTransfer> {
         if (cancellationRequested.get()) throw IllegalStateException("Transfer cancelled.")
         val request = Request.Builder()
