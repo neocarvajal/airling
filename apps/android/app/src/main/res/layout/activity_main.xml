@@ -41,7 +41,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/status_pill"
-                android:paddingHorizontal="11dp"
+                android:paddingHorizontal="7dp"
                 android:paddingVertical="7dp"
                 android:text="PRIVATE · LOCAL"
                 android:textColor="@color/accent"
@@ -50,9 +50,9 @@
                 android:textStyle="bold" />
             <Spinner
                 android:id="@+id/themeSelector"
-                android:layout_width="92dp"
+                android:layout_width="84dp"
                 android:layout_height="48dp"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="4dp"
                 android:backgroundTint="@color/accent"
                 android:contentDescription="Appearance theme"
                 android:entries="@array/theme_modes"
