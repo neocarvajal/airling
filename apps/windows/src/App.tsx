@@ -1602,11 +1602,12 @@ export default function App() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="history-title"
+          aria-describedby="history-description"
           onClick={(event) => { if (event.target === event.currentTarget) setHistoryOpen(false); }}
         >
           <section id="history-window" className="history-window">
             <header className="history-window-header">
-              <div><p className="eyebrow">AIRLING FILES</p><h2 id="history-title">Files &amp; activity</h2><small>Files received and stored securely on this PC.</small></div>
+              <div><p className="eyebrow">AIRLING FILES</p><h2 id="history-title">Files &amp; activity</h2><small id="history-description">Files received and stored securely on this PC.</small></div>
               <button className="history-close" onClick={() => setHistoryOpen(false)} aria-label="Close files and activity">×</button>
             </header>
             <div className="activity-toolbar">
