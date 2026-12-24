@@ -13,8 +13,8 @@ body{display:grid;place-items:center;pointer-events:none}
 body.active .arc{animation:edge-hit 1.25s cubic-bezier(.16,.75,.2,1) both}
 body.active .arc:before{animation:edge-ring 1.25s ease-out both}
 body.active .arc:after{animation:edge-ring 1.25s .08s ease-out both}
-@keyframes edge-hit{0%{opacity:0;transform:translateY(-50%) scale(.62);border-left-color:rgba(153,255,235,0);filter:drop-shadow(0 0 8px rgba(101,255,224,0))}18%{opacity:1;border-right-color:rgba(153,255,235,.98);filter:drop-shadow(0 0 10px rgba(101,255,224,.9)) drop-shadow(0 0 32px rgba(60,225,202,.55))}68%{opacity:.9;transform:translateY(-50%) scale(1.12)}100%{opacity:0;transform:translateY(-50%) scale(1.32)}}
-@keyframes edge-ring{0%,100%{border-right-color:rgba(196,255,245,0);opacity:0}22%{border-right-color:rgba(196,255,245,.82);opacity:1}80%{opacity:.45}}
+@keyframes edge-hit{0%{opacity:0;transform:translateY(-50%) scale(.62);border-left-color:rgba(153,255,235,0);filter:drop-shadow(0 0 8px rgba(101,255,224,0))}18%{opacity:1;border-left-color:rgba(153,255,235,.98);filter:drop-shadow(0 0 10px rgba(101,255,224,.9)) drop-shadow(0 0 32px rgba(60,225,202,.55))}68%{opacity:.9;transform:translateY(-50%) scale(1.12)}100%{opacity:0;transform:translateY(-50%) scale(1.32)}}
+@keyframes edge-ring{0%,100%{border-left-color:rgba(196,255,245,0);opacity:0}22%{border-left-color:rgba(196,255,245,.82);opacity:1}80%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.arc,body.active .arc,.arc:before,.arc:after{animation-duration:.01ms!important}}
 </style>
 </head>
