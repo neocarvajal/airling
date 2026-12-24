@@ -75,6 +75,12 @@ html[data-theme] .sidebar-link.active::before {
 .velora-glow-card {
   position: relative;
   overflow: hidden;
+  border-radius: 28px;
+}
+
+.host-glow-shell > section {
+  position: relative;
+  z-index: 1;
 }
 
 .velora-glow-layer {

@@ -8,6 +8,7 @@ import { Button } from "@radix-ui/themes";
 import airlingLogo from "../../../docs/airling-logo.png";
 import { FolderReceive } from "./components/ui/folder-receive";
 import { CrystalSelect } from "./components/ui/crystal-select";
+import { GlowingCard } from "./components/ui/glowing-effect";
 import { BorderBeam } from "./components/ui/border-beam";
 import { MovingBorderButton } from "./components/ui/moving-border";
 import { DraggableCard } from "./components/ui/draggable-card";
@@ -1515,7 +1516,9 @@ export default function App() {
         {!error && notice && <p className="notice" role="status">{notice}</p>}
       </div>
 
+      <GlowingCard className="host-glow-shell">
       <section className="host-control-card">
+        <BorderBeam duration={9} />
         <div className="host-control-heading">
           <div>
             <p className="eyebrow">YOUR DEVICE</p>
@@ -1582,8 +1585,10 @@ export default function App() {
           </div>
         )}
 
-{hostServerStatus.status === "running" && (
+      {hostServerStatus.status === "running" && (
+        <GlowingCard className="host-glow-shell">
         <section className="host-send-panel">
+          <BorderBeam duration={11} />
           {!pendingHostFile && (
             <button
               type="button"
@@ -1672,11 +1677,13 @@ export default function App() {
             </>
           )}
         </section>
+        </GlowingCard>
         )}
 
 
 
       </section>
+      </GlowingCard>
       </>
       )}
 
