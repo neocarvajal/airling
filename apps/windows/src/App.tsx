@@ -1016,7 +1016,16 @@ export default function App() {
         </div>
       )}
       <header className="topbar">
-        <div className="wordmark"><img className="brand-mark" src="/airling-icon.png" alt="" /> airling</div>
+        <div className="wordmark"><img className="brand-mark" src="/airling-icon.png" alt="" /> <span>airling</span></div>
+        <nav className="app-nav" aria-label="Main navigation">
+          <span className="app-nav-item active" aria-current="page"><span aria-hidden="true">↗</span> Transfer</span>
+          <button type="button" className="app-nav-item" onClick={openTransferCenter}><span aria-hidden="true">▤</span> Files &amp; activity</button>
+        </nav>
+        <div className="topbar-meta">
+          <span className={"topbar-status " + (hostServerStatus.status === "running" ? "is-ready" : hostServerStatus.status === "error" ? "is-error" : "")}>
+            <i /> {hostServerStatus.status === "running" ? "PC ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Service issue"}
+          </span>
+        </div>
       </header>
       <section className="quick-settings" aria-label="Sharing controls">
         <div className="quick-settings-heading">
