@@ -224,17 +224,17 @@ export default function InteractivePairingQr({
           alt="Secure Airling device pairing QR code"
           draggable={false}
         />
-        <button
-          className="host-qr-crystal-trigger"
-          type="button"
-          aria-label="Generate a new secure pairing QR code"
-          title="Generate a new QR code"
-          disabled={disabled}
-          onClick={onRefresh}
-        >
-          <span aria-hidden="true">A</span>
-        </button>
       </div>
+      <button
+        className="host-qr-crystal-trigger"
+        type="button"
+        aria-label="Generate a new secure pairing QR code"
+        title="Generate a new QR code"
+        disabled={disabled}
+        onClick={onRefresh}
+      >
+        <span aria-hidden="true">A</span>
+      </button>
       <div className="host-qr-glass-sheen" aria-hidden="true" />
       <div className="host-qr-glass-edge" aria-hidden="true" />
     </div>
