@@ -8579,3 +8579,29 @@ html[data-theme="light"] .pairing-modal-empty .pair:disabled {
   color: #FFFFFF !important;
   opacity: .58 !important;
 }
+
+
+/* QR refresh label: dark ink on the Light theme button. */
+html[data-theme="light"] .host-qr-crystal-trigger .host-qr-trigger-copy {
+  color: #102A3A !important;
+}
+
+/* Dark theme interactions use Airling's cyan/teal accent, never coral. */
+html[data-theme="dark"] :is(.scan, .host-send-now, .host-pairing .pair, .host-send-panel .pair, .host-dropzone-action):hover:not(:disabled) {
+  color: #062028 !important;
+  border-color: #79F3ED !important;
+  background: #55E6DF !important;
+  box-shadow: 0 7px 20px rgba(85,230,223,.22) !important;
+}
+html[data-theme="dark"] .host-qr-crystal-trigger:hover:not(:disabled) .host-qr-trigger-copy {
+  color: #F4FBFF !important;
+}
+
+/* Separate the send-file surface from the Nearby devices section. */
+html[data-theme] .host-glow-shell {
+  display: block;
+  margin-bottom: 24px !important;
+}
+html[data-theme] .host-glow-shell + .devices {
+  margin-top: 24px !important;
+}
