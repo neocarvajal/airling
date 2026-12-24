@@ -18,6 +18,7 @@ let shaderGl = null;
 let shaderTimeLoc = null;
 let shaderResLoc = null;
 let shaderTime = 1.0;
+let lastEdgeSide = "right";
 
 function initEdgeShader() {
   if (!shaderCanvas || reducedMotion || shaderGl) return;
@@ -123,12 +124,17 @@ window.updateEdgeAura = (y, progress, side = "right") => {
   const active = strength > 0.02;
   document.body.classList.toggle("aura-active", active);
   const edge = normalizedSide(side);
+  lastEdgeSide = edge;
+  document.body.classList.remove("from-left", "from-right");
+  document.body.classList.add(edge === "left" ? "from-left" : "from-right");
   const centerX = edge === "left" ? 0 : 1000;
   const centerY = 180 + normalized * 340;
   const glass = edge === "left" ? edgeGlassLeft : edgeGlassRight;
   const inactiveGlass = edge === "left" ? edgeGlassRight : edgeGlassLeft;
+  glass.style.display = active ? "" : "none";
   glass.style.opacity = String(active ? 0.48 + strength * 0.48 : 0);
   glass.style.transform = `translateY(${centerY - 350}px) scale(${0.92 + strength * 0.1})`;
+  inactiveGlass.style.display = "none";
   inactiveGlass.style.opacity = "0";
   // Keep concentric rings hidden; only show the glass edge portal and shader.
   for (const ring of [outer, inner, core]) {
@@ -145,7 +151,7 @@ window.updateEdgeAura = (y, progress, side = "right") => {
   }
 };
 
-window.cancelEdgeAura = () => window.updateEdgeAura(0.5, 0, "right");
+window.cancelEdgeAura = () => window.updateEdgeAura(0.5, 0, lastEdgeSide);
 
 window.dropEdgeAura = (y, side = "right") => {
   const normalized = Math.max(0, Math.min(1, Number(y)));
