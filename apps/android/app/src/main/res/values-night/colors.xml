@@ -13,4 +13,6 @@
     <color name="accent_dark">#FF9B7E</color>
     <color name="overlay_camera_caption">#D9080A0F</color>
     <color name="text_hint">#858A94</color>
+    <color name="surface_outline">#26F3F3F5</color>
+    <color name="surface_glass">#E61A1C21</color>
 </resources>
