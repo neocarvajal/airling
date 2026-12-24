@@ -2401,6 +2401,7 @@ class MainActivity : AppCompatActivity() {
                     queueAuraUpdate("cancel", lastAuraY, 0f)
                     view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(170).start()
                     halo.active = false
+                    halo.progress = 0f
                     halo.invalidate()
                     true
                 }
