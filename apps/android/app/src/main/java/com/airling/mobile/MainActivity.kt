@@ -2247,7 +2247,7 @@ class MainActivity : AppCompatActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(22), dp(24), dp(22), dp(24))
+            setPadding(0, 0, 0, 0)
             setBackgroundColor(themeColor(R.color.screen_background))
         }
         val heading = TextView(this).apply {
@@ -2307,7 +2307,7 @@ class MainActivity : AppCompatActivity() {
         val cancel = Button(this).apply {
             text = "Cancelar archivo"
             isAllCaps = false
-            setTextColor(Color.WHITE)
+            setTextColor(themeColor(R.color.text_primary))
             backgroundTintList = android.content.res.ColorStateList.valueOf(themeColor(R.color.surface_control))
             setOnClickListener {
                 pendingUploadUri = null
@@ -2321,7 +2321,7 @@ class MainActivity : AppCompatActivity() {
         val gestureContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(22), dp(24), dp(22), dp(24))
+            setPadding(dp(22), dp(18), dp(22), dp(18))
             addView(heading, LinearLayout.LayoutParams(-1, -2))
             addView(fileLabel, LinearLayout.LayoutParams(-1, -2))
             val selectedPreview = createTransferPreview(uri, fileName).apply {
@@ -2530,7 +2530,7 @@ class MainActivity : AppCompatActivity() {
             gestureDepthStartedAt = 0L
             gestureBaselinePalm = 0f
             mainHandler.post {
-                gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.setDuration(160)?.start()
+                gestureFileBadge?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.alpha(1f)?.rotation(0f)?.setDuration(160)?.start()
                 gestureProgressView?.scaleX = .08f
                 showGestureInstruction("Hand lost · restart the sequence: open hand, close fist, then pull away.")
             }
