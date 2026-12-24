@@ -2891,16 +2891,16 @@ class MainActivity : AppCompatActivity() {
         val isPending = listOf("finding", "looking for", "verifying", "preparing", "compare the security", "point the camera", "searching").any(normalized::contains)
 
         val color = when {
-            isSuccess -> android.graphics.Color.rgb(85, 230, 223)
-            isError -> android.graphics.Color.rgb(251, 143, 155)
-            isPending -> android.graphics.Color.rgb(167, 139, 250)
-            else -> android.graphics.Color.rgb(152, 168, 198)
+            isSuccess -> themeColor(R.color.status_success)
+            isError -> themeColor(R.color.status_error)
+            isPending -> themeColor(R.color.status_pending)
+            else -> themeColor(R.color.text_secondary)
         }
         val backgroundColor = when {
-            isSuccess -> android.graphics.Color.rgb(29, 49, 82)
-            isError -> android.graphics.Color.rgb(58, 30, 48)
-            isPending -> android.graphics.Color.rgb(38, 32, 65)
-            else -> android.graphics.Color.rgb(20, 29, 51)
+            isSuccess -> themeColor(R.color.status_success_bg)
+            isError -> themeColor(R.color.status_error_bg)
+            isPending -> themeColor(R.color.status_pending_bg)
+            else -> themeColor(R.color.surface)
         }
         statusText.setTextColor(color)
         statusText.background = android.graphics.drawable.GradientDrawable().apply {
