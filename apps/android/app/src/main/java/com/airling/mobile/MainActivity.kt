@@ -2139,6 +2139,7 @@ class MainActivity : AppCompatActivity() {
                                 uploadSelectedFile(uri, edgeTransfer = true)
                             }.start()
                     } else {
+                        queueAuraUpdate("cancel", lastAuraY, 0f)
                         view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(240)
                             .setInterpolator(android.view.animation.OvershootInterpolator(1.08f)).start()
                         halo.active = false
