@@ -1163,8 +1163,7 @@ export default function App() {
               <small>Choose how Airling looks on this PC.</small>
             </div>
             <label className="theme-select-wrap">
-              <span className="sr-only">Appearance theme</span>
-              <select className="theme-select" value={themeMode} onChange={(event) => setThemeMode(event.target.value as "system" | "light" | "dark")}>
+              <select aria-label="Appearance theme" className="theme-select" value={themeMode} onChange={(event) => setThemeMode(event.target.value as "system" | "light" | "dark")}>
                 <option value="system">System</option>
                 <option value="light">Light</option>
                 <option value="dark">Dark</option>
