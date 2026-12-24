@@ -1265,6 +1265,7 @@ export default function App() {
       )}
 
       {activePage === "transfer" && (
+      <>
       <div className="app-feedback-slot" aria-live="polite">
         {error && <p className="error" role="alert">{error}</p>}
         {!error && notice && <p className="notice" role="status">{notice}</p>}
@@ -1400,6 +1401,8 @@ export default function App() {
 
 
       </section>
+      </>
+      )}
 
       {activePage === "transfer" && (
       <section className="devices" aria-live="polite">
