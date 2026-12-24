@@ -8627,3 +8627,18 @@ html[data-theme="dark"] .pair-device-cta:hover:not(:disabled) {
 html[data-theme="dark"] .pair-device-cta:hover:not(:disabled) :is(.pair-device-cta-icon, .pair-device-cta-action, .pair-device-cta-copy strong, .compact-pairing-chevron) {
   color: var(--v-accent-bright, #9EFFFF) !important;
 }
+
+/* Floating navigation rail — give the left dock the same breathing room as the workspace. */
+html[data-theme] main.shell > .app-sidebar {
+  inset: 12px auto 12px 12px !important;
+  height: calc(100vh - 24px) !important;
+  min-height: 0 !important;
+  border-radius: 22px !important;
+}
+@media (max-width: 560px) {
+  html[data-theme] main.shell > .app-sidebar {
+    inset: 10px auto 10px 10px !important;
+    height: calc(100vh - 20px) !important;
+    border-radius: 20px !important;
+  }
+}
