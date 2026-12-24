@@ -17,7 +17,9 @@
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "@mediapipe/tasks-vision": "^0.10.14",
-    "@radix-ui/themes": "^3.2.1"
+    "@radix-ui/themes": "^3.2.1",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource/doto": "5.3.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0",
