@@ -2048,8 +2048,9 @@ class MainActivity : AppCompatActivity() {
                 for (index in 0..5) {
                     val dotY = h * (.24f + index * .105f)
                     glowPaint.color = Color.argb(70, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-                    canvas.drawCircle(dp(28).toFloat(), dotY, dp(1.5f).toFloat(), glowPaint)
-                    canvas.drawCircle(w - dp(28).toFloat(), dotY, dp(1.5f).toFloat(), glowPaint)
+                    val dotRadius = 1.5f * resources.displayMetrics.density
+                    canvas.drawCircle(dp(28).toFloat(), dotY, dotRadius, glowPaint)
+                    canvas.drawCircle(w - dp(28).toFloat(), dotY, dotRadius, glowPaint)
                 }
             }
         }.apply { isClickable = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
