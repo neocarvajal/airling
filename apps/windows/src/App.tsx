@@ -934,6 +934,30 @@ export default function App() {
     }
   }
 
+
+  async function copyDiagnostics() {
+    const snapshot = [
+      "Airling diagnostic snapshot",
+      `Captured: ${new Date().toISOString()}`,
+      `Host service: ${hostServerStatus.status}`,
+      `File sharing: ${hostServerStatus.enabled ? "enabled" : "paused"}`,
+      `Network visibility: ${hostServerStatus.discoverable ? "visible" : "hidden"}`,
+      `Discovered devices: ${servers.length}`,
+      `Selected device: ${selectedServer?.serviceName ?? "none"}`,
+      `Paired session: ${paired ? "yes" : "no"}`,
+      `Peer connection: ${connectionStatus}`,
+      `Transfer: ${transferProgress ? `${transferProgress.direction} · ${transferProgress.totalBytes > 0 ? Math.round(transferProgress.transferredBytes / transferProgress.totalBytes * 100) : 0}%` : "idle"}`,
+      `Current error: ${error || hostServerStatus.message || "none"}`,
+    ].join("\\n");
+    try {
+      await navigator.clipboard.writeText(snapshot);
+      setNotice("Diagnostic snapshot copied. Review it before sharing.");
+      setError("");
+    } catch {
+      setError("Could not copy diagnostics. Check clipboard permissions and try again.");
+    }
+  }
+
   return (
     <main className={"shell " + (fileDropActive ? "file-drop-active" : "")}>
       {fileDropActive && (
@@ -1274,6 +1298,21 @@ export default function App() {
           )}
         </section>
       )}
+      <details className="diagnostics-panel">
+        <summary>Connection diagnostics</summary>
+        <div className="diagnostics-content">
+          <p>Review the current service and connection state when troubleshooting. No pairing codes, certificates, or session tokens are included.</p>
+          <dl>
+            <div><dt>Windows sharing</dt><dd>{hostServerStatus.status}</dd></div>
+            <div><dt>Network visibility</dt><dd>{hostServerStatus.discoverable ? "Visible" : "Hidden"}</dd></div>
+            <div><dt>Nearby devices</dt><dd>{servers.length}</dd></div>
+            <div><dt>Paired device</dt><dd>{selectedServer?.serviceName ?? "None"}</dd></div>
+            <div><dt>Peer connection</dt><dd>{connectionStatus}</dd></div>
+            <div><dt>Transfer</dt><dd>{transferProgress ? (transferProgress.direction === "upload" ? "Sending" : "Receiving") : "Idle"}</dd></div>
+          </dl>
+          <button type="button" className="select-device" onClick={() => void copyDiagnostics()}>Copy diagnostic snapshot</button>
+        </div>
+      </details>
       {historyOpen && (
         <div
           className="history-overlay"
