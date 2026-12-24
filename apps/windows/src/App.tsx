@@ -1448,6 +1448,11 @@ export default function App() {
                   <canvas ref={cameraOverlayRef} className="host-camera-overlay" />
                 </div>
                 <div className="host-gesture-copy">
+                  {airGrabFlashActive && (
+                    <div className="air-grab-screen-flash" aria-hidden="true">
+                      <div className="air-grab-flash-window" />
+                    </div>
+                  )}
                   <div className="host-gesture-heading">
                     <strong>Air Grab</strong>
                     {renderAirGrabFlashControl("host-gesture-flash-toggle")}
@@ -1875,14 +1880,14 @@ export default function App() {
           </section>
         </div>
       )}
-      {pendingHostFile && airGrabFlashActive && (
-        <div className="air-grab-screen-flash" aria-hidden="true">
-          <div className="air-grab-flash-window" />
-        </div>
-      )}
       {pendingHostFile && gestureModalOpen && (
         <div className={"air-grab-modal" + (gestureModalClosing ? " is-closing" : "")} role="dialog" aria-modal="true" aria-labelledby="air-grab-file-name" aria-describedby="air-grab-instruction">
           <div className={"air-grab-modal-card file-tone-" + fileTypeTone(pendingHostFile.fileName)}>
+            {airGrabFlashActive && (
+              <div className="air-grab-screen-flash" aria-hidden="true">
+                <div className="air-grab-flash-window" />
+              </div>
+            )}
             <div className="air-grab-modal-heading">
               <span className="air-grab-kicker">AIRLING · AIR GRAB</span>
               {renderAirGrabFlashControl("air-grab-flash-toggle")}
