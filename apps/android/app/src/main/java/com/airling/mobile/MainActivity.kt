@@ -2171,7 +2171,7 @@ class MainActivity : AppCompatActivity() {
             }
             private val lensStroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 style = android.graphics.Paint.Style.STROKE
-                strokeWidth = dp(1.5f).toFloat()
+                strokeWidth = dp(2).toFloat()
             }
             private val glow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 style = android.graphics.Paint.Style.STROKE
@@ -2226,7 +2226,7 @@ class MainActivity : AppCompatActivity() {
                     if (selected) {
                         val lensX = edgeX + inward * dp(19)
                         val lensY = (h * focusY).coerceIn(glassRect.top + dp(30), glassRect.bottom - dp(30))
-                        val lensRadius = dp(27 + progress * 20).toFloat()
+                        val lensRadius = (dp(27) + progress * dp(20)).toFloat()
                         lensFill.shader = android.graphics.RadialGradient(
                             lensX - lensRadius * .28f, lensY - lensRadius * .32f, lensRadius * 1.35f,
                             intArrayOf(
