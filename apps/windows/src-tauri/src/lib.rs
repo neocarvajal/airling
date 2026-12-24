@@ -5,7 +5,7 @@ use native_tls::{Certificate as TlsCertificate, TlsConnector as NativeTlsConnect
 use reqwest::Client;
 use serde_json::Value;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tokio_tungstenite::{connect_async_tls_with_config, tungstenite::{client::IntoClientRequest, http::header::{HeaderValue, SEC_WEBSOCKET_PROTOCOL}, Message}, Connector};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
@@ -997,6 +997,16 @@ struct HostWebSocketTaskState {
     connection_id: Mutex<Option<String>>,
 }
 
+fn trigger_edge_flash(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("edge-flash") else { return; };
+    let _ = window.show();
+    let _ = window.eval("window.restartEdgeFlash && window.restartEdgeFlash()");
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(1450)).await;
+        let _ = window.hide();
+    });
+}
+
 async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
     let mut retry_delay = Duration::from_secs(1);
     loop {
@@ -1029,6 +1039,9 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
                                         Some("transfer.created" | "pairing.completed")
                                     )
                                 {
+                                    if payload.get("type").and_then(Value::as_str) == Some("transfer.created") {
+                                        trigger_edge_flash(&app);
+                                    }
                                     let _ = app.emit("airling-host-transfer", payload);
                                 }
                             }
@@ -1338,6 +1351,40 @@ pub fn run() {
                     })
                     .build(app)?;
             }
+
+            // A tiny transparent edge overlay lives independently from the main
+            // window so incoming files can animate at the laptop's right edge while
+            // the dashboard is hidden in the system tray.
+            let monitor = app.primary_monitor()?.or_else(|| {
+                app.get_webview_window("main").and_then(|window| window.current_monitor().ok().flatten())
+            });
+            let (edge_x, edge_y) = if let Some(monitor) = monitor {
+                let scale = monitor.scale_factor();
+                let position = monitor.position();
+                let size = monitor.size();
+                (
+                    (position.x + size.width) as f64 / scale - 160.0,
+                    (position.y + size.height / 2) as f64 / scale - 140.0,
+                )
+            } else {
+                (0.0, 0.0)
+            };
+            let _edge_overlay = WebviewWindowBuilder::new(
+                app,
+                "edge-flash",
+                WebviewUrl::App("edge-flash.html".into()),
+            )
+            .title("Airling Edge Transfer")
+            .decorations(false)
+            .transparent(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .focused(false)
+            .visible(false)
+            .inner_size(160.0, 280.0)
+            .position(edge_x, edge_y)
+            .build()?;
 
             // Host preferences are persisted so sharing/discovery switches retain their
             // state across desktop restarts. A host startup failure does not block transfers
