@@ -16,7 +16,11 @@ window.updateEdgeAura = (y, progress) => {
 };
 
 window.cancelEdgeAura = () => window.updateEdgeAura(0.5, 0);
-window.dropEdgeAura = (y) => window.updateEdgeAura(y, 1);
+window.dropEdgeAura = (y) => {
+  const normalized = Math.max(0, Math.min(1, Number(y)));
+  document.documentElement.style.setProperty("--drop-offset", `${(normalized - 0.5) * 100}vh`);
+  window.updateEdgeAura(normalized, 1);
+};
 
 window.restartEdgeFlash = () => {
   document.body.classList.remove("active");
