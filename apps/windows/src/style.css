@@ -8560,3 +8560,22 @@ html[data-theme="light"] .sidebar-link.active {
   color: var(--air-accent-dark) !important;
   background: rgba(8,145,178,.10) !important;
 }
+
+
+/* Pairing modal — keep the Generate QR action readable in Light theme. */
+html[data-theme="light"] .pairing-modal-empty .pair {
+  border: 1px solid #08758F !important;
+  color: #FFFFFF !important;
+  background: linear-gradient(135deg, #0B8BA6, #086982) !important;
+  box-shadow: 0 5px 14px rgba(8,145,178,.20) !important;
+  text-shadow: none !important;
+}
+html[data-theme="light"] .pairing-modal-empty .pair:hover:not(:disabled) {
+  border-color: #075B73 !important;
+  color: #FFFFFF !important;
+  background: linear-gradient(135deg, #087A96, #075B73) !important;
+}
+html[data-theme="light"] .pairing-modal-empty .pair:disabled {
+  color: #FFFFFF !important;
+  opacity: .58 !important;
+}
