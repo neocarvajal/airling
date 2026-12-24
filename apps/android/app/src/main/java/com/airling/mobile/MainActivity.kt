@@ -228,6 +228,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.uploadButton).setOnClickListener { uploadPicker.launch(arrayOf("*/*")) }
         findViewById<Button>(R.id.edgeTransferButton).setOnClickListener { showEdgeTransferCategories() }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { refreshTransfers() }
+        findViewById<Button>(R.id.sharedFilesButton).setOnClickListener { showSharedFiles() }
         findViewById<Button>(R.id.activityHistoryButton).setOnClickListener { showActivityHistory() }
         findViewById<Button>(R.id.sentFilesButton).setOnClickListener { showSentFiles() }
         receiveSwitch.setOnCheckedChangeListener { _, enabled ->
@@ -1028,7 +1029,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshTransfers() {
         val client = transferClient ?: return
-        transferStatus.text = "Refreshing transfers…"
+        transferStatus.text = "Refreshing shared files…"
         networkExecutor.execute {
             try {
                 val sentIds = readActivityEntries().let { entries ->
@@ -1040,10 +1041,84 @@ class MainActivity : AppCompatActivity() {
                 val items = client.listTransfers().filter { it.id !in sentIds && it.id !in locallyUploadedTransferIds }
                 runOnUiThread {
                     transferList.removeAllViews()
-                    if (items.isEmpty()) {
-                        transferStatus.text = "No files shared yet. Send a file to get started."
+                    transferStatus.text = if (items.isEmpty()) {
+                        "No shared files yet."
                     } else {
-                        transferStatus.text = "${items.size} shared files"
+                        "${items.size} shared files · Open Shared files to browse"
+                    }
+                    findViewById<Button>(R.id.sharedFilesButton).text =
+                        if (items.isEmpty()) "Shared files" else "Shared files · ${items.size}"
+                }
+            } catch (error: Exception) {
+                runOnUiThread { transferStatus.text = error.message ?: "Could not load shared files." }
+            }
+        }
+    }
+
+    private fun showSharedFiles() {
+        val client = transferClient ?: return
+        val loading = TextView(this).apply {
+            text = "Loading shared files…"
+            textSize = 14f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(android.graphics.Color.rgb(160, 174, 200))
+            setPadding(24.toDp(), 36.toDp(), 24.toDp(), 36.toDp())
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(loading, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Shared files")
+            .setView(container)
+            .setPositiveButton("Close", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels * .94f).toInt(),
+                (resources.displayMetrics.heightPixels * .82f).toInt()
+            )
+        }
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * .94f).toInt(),
+            (resources.displayMetrics.heightPixels * .82f).toInt()
+        )
+        networkExecutor.execute {
+            try {
+                val sentIds = readActivityEntries().let { entries ->
+                    (0 until entries.length()).mapNotNull { index ->
+                        val entry = entries.optJSONObject(index) ?: return@mapNotNull null
+                        if (entry.optString("action") == "Sent to PC") entry.optString("transferId") else null
+                    }.toSet()
+                }
+                val items = client.listTransfers().filter { it.id !in sentIds && it.id !in locallyUploadedTransferIds }
+                runOnUiThread {
+                    container.removeAllViews()
+                    if (items.isEmpty()) {
+                        val empty = TextView(this).apply {
+                            text = "No shared files yet. Files received from your PC will appear here."
+                            textSize = 13f
+                            gravity = android.view.Gravity.CENTER
+                            setTextColor(android.graphics.Color.rgb(160, 174, 200))
+                            setPadding(24.toDp(), 36.toDp(), 24.toDp(), 36.toDp())
+                        }
+                        container.addView(empty)
+                        transferStatus.text = "No shared files yet."
+                        findViewById<Button>(R.id.sharedFilesButton).text = "Shared files"
+                    } else {
+                        val scroll = ScrollView(this).apply {
+                            isFillViewport = true
+                            clipToPadding = false
+                            setPadding(0, 4.toDp(), 0, 8.toDp())
+                        }
+                        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                        scroll.addView(list)
+                        container.addView(scroll, LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                        ))
                         val arrivedId = lastArrivedTransferId
                         items.forEach { transfer ->
                             val justArrived = transfer.id == arrivedId
@@ -1089,16 +1164,11 @@ class MainActivity : AppCompatActivity() {
                             heading.addView(fileIcon)
                             heading.addView(title)
                             if (justArrived) {
-                                row.background = android.graphics.drawable.GradientDrawable().apply {
-                                    setColor(android.graphics.Color.rgb(29, 53, 43))
-                                    cornerRadius = 16f
-                                    setStroke(1, android.graphics.Color.rgb(120, 201, 161))
-                                }
                                 val arrived = TextView(this).apply {
                                     text = "JUST ARRIVED"
                                     textSize = 10f
                                     setTextColor(android.graphics.Color.rgb(168, 240, 208))
-                                    setPadding(0, 4, 0, 8)
+                                    setPadding(0, 4.toDp(), 0, 8.toDp())
                                 }
                                 row.addView(arrived)
                             }
@@ -1110,7 +1180,7 @@ class MainActivity : AppCompatActivity() {
                             }
                             val actions = LinearLayout(this).apply {
                                 orientation = LinearLayout.HORIZONTAL
-                                setPadding(0, 8, 0, 0)
+                                setPadding(0, 8.toDp(), 0, 0)
                             }
                             val open = Button(this).apply {
                                 text = "Open"
@@ -1133,18 +1203,28 @@ class MainActivity : AppCompatActivity() {
                             row.addView(heading)
                             row.addView(detail)
                             row.addView(actions)
-                            transferList.addView(row)
+                            list.addView(row)
                             if (justArrived) {
                                 row.alpha = 0f
                                 row.translationY = 18f
-                                row.animate().alpha(1f).translationY(0f).setDuration(520).start()
+                                row.animate().alpha(1f).translationY(0f).setDuration(420).start()
                             }
                         }
                         lastArrivedTransferId = null
+                        transferStatus.text = "${items.size} shared files"
+                        findViewById<Button>(R.id.sharedFilesButton).text = "Shared files · ${items.size}"
                     }
                 }
             } catch (error: Exception) {
-                runOnUiThread { transferStatus.text = error.message ?: "Could not load transfers." }
+                runOnUiThread {
+                    container.removeAllViews()
+                    val failed = TextView(this).apply {
+                        text = error.message ?: "Could not load shared files."
+                        setTextColor(android.graphics.Color.rgb(240, 150, 150))
+                        setPadding(20.toDp(), 24.toDp(), 20.toDp(), 24.toDp())
+                    }
+                    container.addView(failed)
+                }
             }
         }
     }
