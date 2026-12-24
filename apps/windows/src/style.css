@@ -3578,12 +3578,3 @@ footer{color:#718a90;font-size:8px;letter-spacing:.1em}
 }
 .air-grab-modal-heading { width: 100%; }
 .air-grab-modal-heading .air-grab-kicker { text-align: left; }
-
-
-/* Edge Transfer arrival pulse: light faces inward from the laptop's right edge. */
-.edge-arrival-pulse{position:fixed;z-index:1200;top:50%;right:0;width:150px;height:320px;transform:translateY(-50%);pointer-events:none;overflow:hidden;animation:edge-arrival-hold 1.25s ease-out both}
-.edge-arrival-arc{position:absolute;top:50%;right:-76px;width:152px;height:230px;transform:translateY(-50%);border-radius:50%;border-left:3px solid rgba(135,255,231,.96);box-shadow:-10px 0 18px rgba(99,255,222,.55),-28px 0 52px rgba(58,226,204,.3),-62px 0 100px rgba(39,170,164,.18);animation:edge-arrival-expand 1.25s cubic-bezier(.16,.75,.2,1) both}
-.edge-arrival-arc:before{position:absolute;inset:22px 22px 22px -22px;content:"";border-radius:50%;border-left:1px solid rgba(175,255,240,.7);filter:blur(5px)}
-@keyframes edge-arrival-expand{0%{opacity:0;transform:translateY(-50%) scale(.55)}18%{opacity:1}68%{opacity:.82;transform:translateY(-50%) scale(1.12)}100%{opacity:0;transform:translateY(-50%) scale(1.3)}}
-@keyframes edge-arrival-hold{0%,85%{opacity:1}100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.edge-arrival-pulse,.edge-arrival-arc{animation-duration:.01ms}}
