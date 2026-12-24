@@ -363,29 +363,19 @@ function InteractivePairingQr({
 }
 
 export default function App() {
-  const [themeMode, setThemeMode] = useState<"system" | "light" | "dark">(() => {
+  const [themeMode, setThemeMode] = useState<"light" | "dark">(() => {
     try {
       const saved = window.localStorage.getItem("airling-theme");
-      return saved === "light" || saved === "dark" ? saved : "system";
+      return saved === "dark" ? "dark" : "light";
     } catch {
-      return "system";
+      return "light";
     }
   });
-  const [systemPrefersDark, setSystemPrefersDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
-
   useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const update = () => setSystemPrefersDark(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  useEffect(() => {
-    const resolved = themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : themeMode;
-    document.documentElement.dataset.theme = resolved;
-    document.documentElement.style.colorScheme = resolved;
+    document.documentElement.dataset.theme = themeMode;
+    document.documentElement.style.colorScheme = themeMode;
     if (isTauri()) {
-      void getCurrentWindow().setTheme(themeMode === "system" ? null : resolved).catch(() => {
+      void getCurrentWindow().setTheme(themeMode).catch(() => {
         // Native title-bar theming is optional; the in-app theme remains active.
       });
     }
@@ -394,7 +384,7 @@ export default function App() {
     } catch {
       // Theme selection still applies for the current session if storage is unavailable.
     }
-  }, [themeMode, systemPrefersDark]);
+  }, [themeMode]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [activePage, setActivePage] = useState<"transfer" | "files" | "settings">("transfer");
@@ -1409,7 +1399,7 @@ export default function App() {
   }
 
   return (
-    <main className={"shell " + (fileDropActive ? "file-drop-active" : "")} data-theme={themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : themeMode}>
+    <main className={"shell " + (fileDropActive ? "file-drop-active" : "")} data-theme={themeMode}>
       {fileDropActive && (
         <div className="file-drop-overlay" role="status" aria-live="polite" aria-label="File drop zone active">
           <div className="file-drop-card">
@@ -1487,7 +1477,6 @@ export default function App() {
               value={themeMode}
               onChange={(next) => setThemeMode(next)}
               options={[
-                { value: "system", label: "System", description: "Match Windows", icon: "◐" },
                 { value: "light", label: "Light", description: "Crystal ice", icon: "☀" },
                 { value: "dark", label: "Dark", description: "Obsidian glow", icon: "☾" },
               ]}
