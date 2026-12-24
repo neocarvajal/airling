@@ -5,6 +5,18 @@ import "@radix-ui/themes/styles.css";
 import App from "./App";
 import "./style.css";
 
+const initialTheme = (() => {
+  try {
+    const saved = window.localStorage.getItem("airling-theme");
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    // Fall back to the operating system preference when storage is unavailable.
+  }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+})();
+document.documentElement.dataset.theme = initialTheme;
+document.documentElement.style.colorScheme = initialTheme;
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Theme appearance="inherit" accentColor="jade" grayColor="slate" radius="large" scaling="100%">
