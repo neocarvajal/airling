@@ -8605,3 +8605,25 @@ html[data-theme] .host-glow-shell {
 html[data-theme] .host-glow-shell + .devices {
   margin-top: 24px !important;
 }
+
+/* Dark theme — Pair device CTA follows the same cyan/violet interaction palette as the rest of the app. */
+html[data-theme="dark"] .pair-device-cta {
+  color: var(--v-text, #F1F5FF) !important;
+  border: 1px solid var(--v-border, rgba(130,220,255,.16)) !important;
+  background: var(--v-control, rgba(30,42,68,.78)) !important;
+  box-shadow: none !important;
+  transition: color 180ms ease, background 180ms ease, border-color 180ms ease, box-shadow 200ms ease, transform 200ms ease !important;
+}
+html[data-theme="dark"] .pair-device-cta :is(.pair-device-cta-icon, .pair-device-cta-action, .pair-device-cta-copy strong, .compact-pairing-chevron) {
+  color: var(--v-accent, #55E6DF) !important;
+}
+html[data-theme="dark"] .pair-device-cta:hover:not(:disabled) {
+  color: var(--v-text, #F1F5FF) !important;
+  border-color: var(--v-accent, #55E6DF) !important;
+  background: color-mix(in srgb, var(--v-accent, #55E6DF) 14%, var(--v-control, #1E2A44)) !important;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--v-accent, #55E6DF) 14%, transparent) !important;
+  transform: translateY(-1px) !important;
+}
+html[data-theme="dark"] .pair-device-cta:hover:not(:disabled) :is(.pair-device-cta-icon, .pair-device-cta-action, .pair-device-cta-copy strong, .compact-pairing-chevron) {
+  color: var(--v-accent-bright, #9EFFFF) !important;
+}
