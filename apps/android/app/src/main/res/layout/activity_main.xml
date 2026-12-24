@@ -161,22 +161,31 @@
                 android:layout_marginBottom="8dp"
                 android:text="To send a file to Windows, attach it here. Air Grab will open the camera and guide you through the hand gesture."
                 android:textColor="#A0AEC8" android:textSize="12sp" />
-            <Button android:id="@+id/uploadButton" android:layout_width="match_parent"
-                android:layout_height="54dp" android:text="Examinar / Adjuntar archivo"
-                android:textAllCaps="false" android:textColor="#0b1020"
-                android:backgroundTint="#55E6DF" android:textStyle="bold" />
-            <Button android:id="@+id/refreshButton" android:layout_width="match_parent"
-                android:layout_height="48dp" android:text="Refresh transfers"
-                android:textAllCaps="false" android:textColor="#F3F6FF"
-                android:backgroundTint="#253d63" />
-            <Button android:id="@+id/sentFilesButton" android:layout_width="match_parent"
-                android:layout_height="44dp" android:layout_marginTop="6dp"
-                android:text="Sent files" android:textAllCaps="false"
-                android:textColor="#55E6DF" android:backgroundTint="#192541" />
-            <Button android:id="@+id/activityHistoryButton" android:layout_width="match_parent"
-                android:layout_height="44dp" android:layout_marginTop="6dp"
-                android:text="Recent activity" android:textAllCaps="false"
-                android:textColor="#A0AEC8" android:backgroundTint="#192541" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="8dp">
+                <Button android:id="@+id/uploadButton" android:layout_width="0dp"
+                    android:layout_height="52dp" android:layout_weight="1" android:layout_marginEnd="6dp"
+                    android:text="Choose file" android:textAllCaps="false" android:textColor="#0b1020"
+                    android:backgroundTint="#55E6DF" android:textStyle="bold" />
+                <Button android:id="@+id/refreshButton" android:layout_width="0dp"
+                    android:layout_height="52dp" android:layout_weight="1" android:layout_marginStart="6dp"
+                    android:text="Refresh" android:textAllCaps="false" android:textColor="#F3F6FF"
+                    android:backgroundTint="#253d63" />
+            </LinearLayout>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp" android:text="Attach a file to start Air Grab, or use the sent files and activity shortcuts below."
+                android:textColor="#A0AEC8" android:textSize="11sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:gravity="center_vertical">
+                <Button android:id="@+id/sentFilesButton" android:layout_width="0dp"
+                    android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="6dp"
+                    android:text="Sent files" android:textAllCaps="false"
+                    android:textColor="#55E6DF" android:backgroundTint="#192541" />
+                <Button android:id="@+id/activityHistoryButton" android:layout_width="0dp"
+                    android:layout_height="44dp" android:layout_weight="1" android:layout_marginStart="6dp"
+                    android:text="Recent activity" android:textAllCaps="false"
+                    android:textColor="#A0AEC8" android:backgroundTint="#192541" />
+            </LinearLayout>
         </LinearLayout>
         <TextView android:id="@+id/securityText" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="14dp"
