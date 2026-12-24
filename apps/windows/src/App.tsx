@@ -1278,7 +1278,20 @@ export default function App() {
         ) : (
           <ul className="device-list">
             {servers.map((server) => (
-              <li className={`device ${selectedServer?.serviceName === server.serviceName ? "selected" : ""}`} key={server.serviceName}>
+              <li
+                className={`device ${selectedServer?.serviceName === server.serviceName ? "selected" : ""}`}
+                key={server.serviceName}
+                role="button"
+                tabIndex={0}
+                aria-pressed={selectedServer?.serviceName === server.serviceName}
+                onClick={() => selectServer(server)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    selectServer(server);
+                  }
+                }}
+              >
                 <div className="device-icon">⌁</div>
                 <div className="device-info">
                   <strong>{server.serviceName}</strong>
