@@ -2099,31 +2099,29 @@ class MainActivity : AppCompatActivity() {
                 android.view.MotionEvent.ACTION_MOVE -> {
                     val delta = event.rawX - downRawX
                     view.x = (startX + delta).coerceIn(0f, (root.width - view.width).toFloat())
-                    val nearEdge = view.x < dp(118)
+                    val nearEdge = view.x + view.width > root.width - dp(118)
                     if (halo.active != nearEdge) {
                         halo.active = nearEdge
                         halo.animate().alpha(if (nearEdge) 1f else .62f).setDuration(90).start()
                         halo.invalidate()
                     }
-                    if (nearEdge && !edgeSignalSent) {
-                        edgeSignalSent = true
+                    meta.text = if (nearEdge) "Release to send to your PC" else "Drag toward the right edge"
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val crossed = view.x + view.width >= root.width - dp(42)
+                    if (crossed && !sending) {
+                        sending = true
+                        halo.animate().alpha(1f).setDuration(100).start()
                         val client = transferClient
                         if (client != null) networkExecutor.execute {
                             try { client.notifyEdgeTransferStarted(fileName) } catch (_: Exception) { }
                         }
-                    }
-                    meta.text = if (nearEdge) "Release to send to your PC" else "Drag toward the left edge"
-                    true
-                }
-                android.view.MotionEvent.ACTION_UP -> {
-                    val crossed = view.x <= dp(42)
-                    if (crossed && !sending) {
-                        sending = true
-                        halo.animate().alpha(1f).setDuration(100).start()
-                        view.animate().alpha(0f).scaleX(.72f).scaleY(.72f).setDuration(180).withEndAction {
-                            dialog.dismiss()
-                            uploadSelectedFile(uri, edgeTransfer = true)
-                        }.start()
+                        view.animate().translationX((root.width - view.x - view.width).toFloat())
+                            .alpha(0f).scaleX(.72f).scaleY(.72f).setDuration(180).withEndAction {
+                                dialog.dismiss()
+                                uploadSelectedFile(uri, edgeTransfer = true)
+                            }.start()
                     } else {
                         view.animate().x(startX).scaleX(1f).scaleY(1f).setDuration(240)
                             .setInterpolator(android.view.animation.OvershootInterpolator(1.08f)).start()
