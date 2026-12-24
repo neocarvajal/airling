@@ -6566,3 +6566,46 @@ body {
   .devices .section-heading > div { flex-wrap: wrap; }
   .pair-device-cta { max-width: 100%; white-space: normal; }
 }
+
+
+/* Restore the two-column desktop workspace and keep navigation out of the content flow. */
+main.shell {
+  display: grid !important;
+  grid-template-columns: 72px minmax(0, 1fr) !important;
+  grid-auto-rows: max-content;
+  column-gap: 24px !important;
+  row-gap: 0 !important;
+  align-content: start !important;
+  padding: 0 24px 24px 0 !important;
+}
+main.shell > .app-sidebar {
+  position: sticky !important;
+  inset: auto !important;
+  top: 0 !important;
+  grid-column: 1 !important;
+  grid-row: 1 / span 30 !important;
+  align-self: start !important;
+  width: 72px !important;
+  height: 100vh !important;
+  min-height: 100vh !important;
+}
+main.shell > :not(.app-sidebar):not(.file-drop-overlay) {
+  grid-column: 2 !important;
+  min-width: 0 !important;
+}
+:is(button, a, [role="button"], input, select, textarea):focus-visible {
+  outline: 2px solid var(--air-accent-strong) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--air-accent-strong) 18%, transparent) !important;
+}
+input:focus, textarea:focus, select:focus {
+  border-color: var(--air-accent-strong) !important;
+}
+@media (max-width: 560px) {
+  main.shell {
+    grid-template-columns: 64px minmax(0, 1fr) !important;
+    column-gap: 16px !important;
+    padding-right: 12px !important;
+  }
+  main.shell > .app-sidebar { width: 64px !important; }
+}
