@@ -6,6 +6,7 @@ import { Button } from "@radix-ui/themes";
 
 interface DiscoveredServer {
   serviceName: string;
+  deviceType: "android";
   host: string;
   addresses: string[];
   port: number;
@@ -533,10 +534,7 @@ export default function App() {
         { timeoutMs: 9000 },
       );
       setServers(results);
-      if (selectedServer) {
-        const refreshed = results.find((server) => server.serviceName === selectedServer.serviceName);
-        setSelectedServer(refreshed ?? null);
-      }
+      setSelectedServer(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -1275,7 +1273,7 @@ export default function App() {
           <div className="empty">
             <div className="radar"><span /><span /><span /></div>
             <p>{scanning ? "Searching for Airling devices…" : "No devices found yet"}</p>
-            <small>This search finds other Airling hosts. Pair your phone by scanning the QR code in the panel above.</small>
+            <small>Keep Airling open on your Android phone and connected to this local network. Scan this PC's QR code to pair securely.</small>
           </div>
         ) : (
           <ul className="device-list">
@@ -1286,10 +1284,8 @@ export default function App() {
                   <strong>{server.serviceName}</strong>
                   <small>{server.addresses.join(", ") || server.host}:{server.port}</small>
                 </div>
-                <span className="version">{server.scheme.toUpperCase()} · v{server.protocolVersion}</span>
-                <button className="select-device" onClick={() => selectServer(server)}>
-                  {selectedServer?.serviceName === server.serviceName ? "Selected" : "Select"}
-                </button>
+                <span className="version">Android · nearby</span>
+                <span className="device-presence-status">Airling is running</span>
               </li>
             ))}
           </ul>
