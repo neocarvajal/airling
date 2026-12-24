@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button } from "@radix-ui/themes";
 
 interface DiscoveredServer {
@@ -191,6 +192,11 @@ export default function App() {
     const resolved = themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : themeMode;
     document.documentElement.dataset.theme = resolved;
     document.documentElement.style.colorScheme = resolved;
+    if (isTauri()) {
+      void getCurrentWindow().setTheme(themeMode === "system" ? null : resolved).catch(() => {
+        // Native title-bar theming is optional; the in-app theme remains active.
+      });
+    }
     try {
       window.localStorage.setItem("airling-theme", themeMode);
     } catch {
