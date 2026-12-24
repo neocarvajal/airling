@@ -204,9 +204,9 @@ export default function App() {
   const [gestureGrabbed, setGestureGrabbed] = useState(false);
   const [gestureModalOpen, setGestureModalOpen] = useState(false);
   const [gestureModalClosing, setGestureModalClosing] = useState(false);
-  const [airGrabFlashMode, setAirGrabFlashMode] = useState<"auto" | "on" | "off">("auto");
+  const [airGrabFlashMode, setAirGrabFlashMode] = useState<"auto" | "off">("auto");
   const [airGrabFlashActive, setAirGrabFlashActive] = useState(false);
-  const airGrabFlashModeRef = useRef<"auto" | "on" | "off">("auto");
+  const airGrabFlashModeRef = useRef<"auto" | "off">("auto");
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const cameraOverlayRef = useRef<HTMLCanvasElement | null>(null);
   const [fileDropActive, setFileDropActive] = useState(false);
@@ -691,25 +691,23 @@ export default function App() {
     }
   }
 
-  function cycleAirGrabFlashMode() {
-    const nextMode = airGrabFlashModeRef.current === "auto"
-      ? "on"
-      : airGrabFlashModeRef.current === "on" ? "off" : "auto";
+  function toggleAirGrabAutoFlash() {
+    const nextMode = airGrabFlashModeRef.current === "auto" ? "off" : "auto";
     airGrabFlashModeRef.current = nextMode;
     setAirGrabFlashMode(nextMode);
-    setAirGrabFlashActive(nextMode === "on");
+    setAirGrabFlashActive(false);
   }
 
   function renderAirGrabFlashControl(className: string) {
-    const label = airGrabFlashMode === "auto" ? "Auto" : airGrabFlashMode === "on" ? "On" : "Off";
+    const label = airGrabFlashMode === "auto" ? "Auto flash" : "Flash off";
     return (
       <button
         type="button"
         className={className + (airGrabFlashActive ? " is-active" : "")}
-        onClick={cycleAirGrabFlashMode}
-        aria-label={`Screen flash: ${label}. Click to change mode.`}
-        aria-pressed={airGrabFlashActive}
-        title={`Screen flash: ${label}`}
+        onClick={toggleAirGrabAutoFlash}
+        aria-label={`Automatic screen flash ${airGrabFlashMode === "auto" ? "enabled" : "disabled"}. Click to toggle.`}
+        aria-pressed={airGrabFlashMode === "auto"}
+        title={`Automatic screen flash: ${airGrabFlashMode === "auto" ? "enabled" : "disabled"}`}
       >
         <span aria-hidden="true">⚡</span> {label}
       </button>
