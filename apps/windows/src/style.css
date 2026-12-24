@@ -6601,3 +6601,61 @@ input:focus, textarea:focus, select:focus {
   main.shell { padding-right: 12px !important; padding-left: 84px !important; }
   main.shell > .app-sidebar { width: 64px !important; }
 }
+
+
+/* Desktop shell layout: keep navigation out of document flow and content at the top. */
+html[data-theme] main.shell {
+  display: block !important;
+  position: relative !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  min-height: 100vh !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 24px 28px 96px !important;
+  overflow: visible !important;
+  align-items: initial !important;
+  justify-content: initial !important;
+  gap: 0 !important;
+}
+html[data-theme] main.shell > .app-sidebar {
+  position: fixed !important;
+  z-index: 30 !important;
+  inset: 0 auto 0 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  width: 72px !important;
+  height: 100vh !important;
+  min-height: 100vh !important;
+  margin: 0 !important;
+}
+html[data-theme] main.shell > :not(.app-sidebar):not(.file-drop-overlay) {
+  display: revert;
+  position: relative;
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: none;
+  min-width: 0 !important;
+  grid-area: auto !important;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+html[data-theme] main.shell > .topbar {
+  min-height: 68px;
+  margin: 0 0 18px !important;
+}
+html[data-theme] main.shell > .quick-settings,
+html[data-theme] main.shell > .host-control-card,
+html[data-theme] main.shell > .devices,
+html[data-theme] main.shell > .recent-activity,
+html[data-theme] main.shell > .pairing-panel,
+html[data-theme] main.shell > .diagnostics-panel {
+  margin-top: 0 !important;
+  margin-bottom: 16px !important;
+}
+@media (max-width: 560px) {
+  html[data-theme] main.shell { padding: 0 12px 20px 84px !important; }
+  html[data-theme] main.shell > .app-sidebar { width: 64px !important; }
+}
