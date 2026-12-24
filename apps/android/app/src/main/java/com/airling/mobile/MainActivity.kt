@@ -2460,9 +2460,9 @@ class MainActivity : AppCompatActivity() {
             serviceType = SERVICE_TYPE
             // Presence only: this advertisement is not a transfer endpoint.
             port = 4318
-            setAttribute("deviceType", "android".toByteArray(Charsets.UTF_8))
-            setAttribute("protocolVersion", "1".toByteArray(Charsets.UTF_8))
-            setAttribute("appState", "running".toByteArray(Charsets.UTF_8))
+            setAttribute("deviceType", "android")
+            setAttribute("protocolVersion", "1")
+            setAttribute("appState", "running")
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
