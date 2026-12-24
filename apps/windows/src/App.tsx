@@ -948,7 +948,7 @@ export default function App() {
       `Peer connection: ${connectionStatus}`,
       `Transfer: ${transferProgress ? `${transferProgress.direction} · ${transferProgress.totalBytes > 0 ? Math.round(transferProgress.transferredBytes / transferProgress.totalBytes * 100) : 0}%` : "idle"}`,
       `Current error: ${error || hostServerStatus.message || "none"}`,
-    ].join("\\n");
+    ].join("\n");
     try {
       await navigator.clipboard.writeText(snapshot);
       setNotice("Diagnostic snapshot copied. Review it before sharing.");
