@@ -7436,3 +7436,100 @@ html[data-theme] .files-page {
 @media (prefers-reduced-motion: reduce) {
   .air-grab-screen-flash { animation: none !important; }
 }
+
+
+/* Interactive liquid-glass pairing QR. Keep the QR artwork crisp and unobstructed. */
+.host-qr-glass {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 316px;
+  height: 316px;
+  padding: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.62);
+  border-radius: 34px;
+  background: linear-gradient(145deg,rgba(255,255,255,.2),rgba(110,160,255,.07) 48%,rgba(100,225,220,.12));
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.78), inset 0 -12px 28px rgba(88,133,255,.12), 0 24px 54px rgba(5,18,42,.28), 0 0 34px rgba(89,220,225,.1);
+  transform-style: preserve-3d;
+  transition: transform .18s ease-out, box-shadow .22s ease, filter .22s ease;
+  will-change: transform;
+}
+.host-qr-glass.is-interactive {
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.9), inset 0 -14px 34px rgba(88,133,255,.2), 0 28px 62px rgba(5,18,42,.34), 0 0 42px rgba(89,220,225,.2);
+}
+.host-qr-glass.is-pressed { filter: brightness(1.08) saturate(1.12); }
+.host-qr-glass-rim,.host-qr-glass-sheen,.host-qr-glass-edge {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.host-qr-glass-rim {
+  border: 1px solid rgba(255,255,255,.58);
+  box-shadow: inset 0 0 0 1px rgba(105,190,230,.12), inset 0 0 26px rgba(255,255,255,.16);
+}
+.host-qr-glass-sheen {
+  opacity: .72;
+  background: linear-gradient(118deg,transparent 22%,rgba(255,255,255,.42) 36%,rgba(255,255,255,.08) 43%,transparent 57%);
+  mix-blend-mode: screen;
+  transform: translateX(-24%);
+  transition: transform .35s ease, opacity .25s ease;
+}
+.host-qr-glass.is-interactive .host-qr-glass-sheen { transform: translateX(24%); opacity: .95; }
+.host-qr-glass-edge {
+  inset: 5px;
+  border: 1px solid rgba(123,221,239,.22);
+  box-shadow: 0 0 18px rgba(95,215,228,.13), inset 0 0 16px rgba(255,255,255,.1);
+}
+.host-qr-glass .host-qr-frame {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 13px;
+  border: 1px solid rgba(20,36,62,.08);
+  border-radius: 25px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(8,20,42,.18), inset 0 0 0 1px rgba(255,255,255,.95);
+}
+.host-qr-glass .host-pairing-qr { image-rendering: pixelated; user-select: none; }
+.host-qr-crystal-trigger {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,.95);
+  border-radius: 50%;
+  color: #f7fbff;
+  background: linear-gradient(145deg,rgba(28,55,83,.94),rgba(20,30,55,.9));
+  box-shadow: 0 4px 15px rgba(8,20,42,.35), inset 0 1px 1px rgba(255,255,255,.42), 0 0 0 5px rgba(255,255,255,.76);
+  transform: translate(-50%,-50%) translateZ(25px);
+  cursor: pointer;
+  transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease;
+}
+.host-qr-crystal-trigger span {
+  font: 800 22px/1 "Manrope", "Segoe UI", sans-serif;
+  text-shadow: 0 0 12px rgba(112,232,241,.65);
+}
+.host-qr-crystal-trigger:hover:not(:disabled) {
+  transform: translate(-50%,-50%) translateZ(32px) scale(1.1) rotateY(12deg);
+  box-shadow: 0 7px 20px rgba(8,20,42,.4), inset 0 1px 1px rgba(255,255,255,.5), 0 0 0 6px rgba(255,255,255,.86), 0 0 25px rgba(88,220,230,.5);
+}
+.host-qr-crystal-trigger:active:not(:disabled) { transform: translate(-50%,-50%) translateZ(18px) scale(.94); }
+.host-qr-crystal-trigger:focus-visible { outline: 2px solid var(--air-accent-strong); outline-offset: 5px; }
+.host-qr-crystal-trigger:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 560px) {
+  .host-qr-glass { width: 276px; height: 276px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-qr-glass,.host-qr-glass-sheen,.host-qr-crystal-trigger { transition: none !important; }
+}
