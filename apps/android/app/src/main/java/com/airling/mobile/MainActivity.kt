@@ -1031,9 +1031,9 @@ class MainActivity : AppCompatActivity() {
         val extension = fileName.substringAfterLast('.', "").lowercase()
         val preview = FrameLayout(this).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(20, 31, 47))
+                setColor(Color.rgb(20, 29, 51))
                 cornerRadius = 16.toDp().toFloat()
-                setStroke(1.toDp(), Color.rgb(57, 91, 111))
+                setStroke(1.toDp(), Color.rgb(44, 65, 102))
             }
             clipToOutline = true
             layoutParams = LinearLayout.LayoutParams(92.toDp(), 96.toDp()).apply {
@@ -1115,11 +1115,11 @@ class MainActivity : AppCompatActivity() {
             text = fileTypeIcon(fileName)
             textSize = 38f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(116, 225, 211))
+            setTextColor(Color.rgb(85, 230, 223))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(29, 49, 70))
+                setColor(Color.rgb(29, 49, 82))
                 cornerRadius = 22.toDp().toFloat()
-                setStroke(1.toDp(), Color.rgb(67, 117, 133))
+                setStroke(1.toDp(), Color.rgb(56, 107, 131))
             }
             layoutParams = LinearLayout.LayoutParams(84.toDp(), 88.toDp()).apply { bottomMargin = 16.toDp() }
         })
@@ -1128,14 +1128,14 @@ class MainActivity : AppCompatActivity() {
             textSize = 17f
             gravity = Gravity.CENTER
             maxLines = 3
-            setTextColor(Color.rgb(245, 249, 255))
+            setTextColor(Color.rgb(243, 246, 255))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         content.addView(TextView(this).apply {
             text = "${formatBytes(size)}  ·  $timestamp\n$action"
             textSize = 12f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(160, 178, 194))
+            setTextColor(Color.rgb(152, 168, 198))
             setPadding(0, 10.toDp(), 0, 18.toDp())
         })
         val builder = AlertDialog.Builder(this)
@@ -1157,9 +1157,9 @@ class MainActivity : AppCompatActivity() {
             (resources.displayMetrics.widthPixels * .88f).toInt(),
             WindowManager.LayoutParams.WRAP_CONTENT
         )
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(112, 226, 208))
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(176, 194, 207))
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(Color.rgb(112, 226, 208))
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(85, 230, 223))
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(152, 168, 198))
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(Color.rgb(85, 230, 223))
     }
 
     private fun refreshTransfers() {
@@ -1196,7 +1196,7 @@ class MainActivity : AppCompatActivity() {
             text = "Loading shared files…"
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(160, 178, 194))
+            setTextColor(Color.rgb(152, 168, 198))
             setPadding(24.toDp(), 36.toDp(), 24.toDp(), 36.toDp())
         }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1234,7 +1234,7 @@ class MainActivity : AppCompatActivity() {
                             text = "No shared files yet. Files received from your PC will appear here."
                             textSize = 13f
                             gravity = Gravity.CENTER
-                            setTextColor(Color.rgb(160, 178, 194))
+                            setTextColor(Color.rgb(152, 168, 198))
                             setPadding(24.toDp(), 48.toDp(), 24.toDp(), 48.toDp())
                         })
                     } else {
@@ -1244,9 +1244,9 @@ class MainActivity : AppCompatActivity() {
                                 gravity = Gravity.CENTER_VERTICAL
                                 setPadding(14.toDp(), 13.toDp(), 14.toDp(), 13.toDp())
                                 background = android.graphics.drawable.GradientDrawable().apply {
-                                    setColor(Color.rgb(25, 39, 58))
+                                    setColor(Color.rgb(20, 29, 51))
                                     cornerRadius = 17.toDp().toFloat()
-                                    setStroke(1.toDp(), Color.rgb(57, 91, 111))
+                                    setStroke(1.toDp(), Color.rgb(44, 65, 102))
                                 }
                                 isClickable = true
                                 isFocusable = true
@@ -1261,9 +1261,9 @@ class MainActivity : AppCompatActivity() {
                                 text = fileTypeIcon(transfer.fileName)
                                 textSize = 24f
                                 gravity = Gravity.CENTER
-                                setTextColor(Color.rgb(137, 232, 216))
+                                setTextColor(Color.rgb(85, 230, 223))
                                 background = android.graphics.drawable.GradientDrawable().apply {
-                                    setColor(Color.rgb(35, 58, 78))
+                                    setColor(Color.rgb(29, 49, 82))
                                     cornerRadius = 13.toDp().toFloat()
                                 }
                                 layoutParams = LinearLayout.LayoutParams(52.toDp(), 54.toDp()).apply {
@@ -1279,13 +1279,13 @@ class MainActivity : AppCompatActivity() {
                                 textSize = 14f
                                 maxLines = 2
                                 ellipsize = android.text.TextUtils.TruncateAt.END
-                                setTextColor(Color.rgb(245, 249, 255))
+                                setTextColor(Color.rgb(243, 246, 255))
                                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                             })
                             info.addView(TextView(this).apply {
                                 text = "${formatBytes(transfer.size)} · ${transfer.createdAt}"
                                 textSize = 11f
-                                setTextColor(Color.rgb(160, 178, 194))
+                                setTextColor(Color.rgb(152, 168, 198))
                                 setPadding(0, 5.toDp(), 0, 0)
                             })
                             row.addView(icon)
@@ -1293,7 +1293,7 @@ class MainActivity : AppCompatActivity() {
                             row.addView(TextView(this).apply {
                                 text = "›"
                                 textSize = 28f
-                                setTextColor(Color.rgb(112, 226, 208))
+                                setTextColor(Color.rgb(85, 230, 223))
                                 setPadding(8.toDp(), 0, 2.toDp(), 0)
                             })
                             list.addView(row)
@@ -1456,7 +1456,7 @@ class MainActivity : AppCompatActivity() {
                 gravity = android.view.Gravity.CENTER
                 setPadding(dp(28), dp(30), dp(28), dp(26))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.Color.rgb(18, 29, 51))
+                    setColor(android.graphics.Color.rgb(11, 16, 32))
                     cornerRadius = dp(28).toFloat()
                     setStroke(dp(1), android.graphics.Color.argb(190, android.graphics.Color.red(accent), android.graphics.Color.green(accent), android.graphics.Color.blue(accent)))
                 }
@@ -1474,7 +1474,7 @@ class MainActivity : AppCompatActivity() {
                 gravity = android.view.Gravity.CENTER
                 setPadding(dp(18), dp(16), dp(18), dp(16))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.Color.rgb(28, 39, 60))
+                    setColor(android.graphics.Color.rgb(20, 29, 51))
                     cornerRadius = dp(22).toFloat()
                     setStroke(dp(2), accent)
                 }
@@ -1520,7 +1520,7 @@ class MainActivity : AppCompatActivity() {
                 text = message
                 textSize = 14f
                 gravity = android.view.Gravity.CENTER
-                setTextColor(android.graphics.Color.rgb(190, 202, 222))
+                setTextColor(android.graphics.Color.rgb(152, 168, 198))
                 setPadding(0, dp(12), 0, 0)
             }
             document.addView(fileGlyph, android.widget.LinearLayout.LayoutParams(dp(142), dp(126)))
@@ -1682,7 +1682,7 @@ class MainActivity : AppCompatActivity() {
         val empty = TextView(this).apply {
             text = "No activity matches your search."
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(160, 178, 194))
+            setTextColor(Color.rgb(152, 168, 198))
             textSize = 13f
         }
         list.emptyView = empty
@@ -1948,7 +1948,7 @@ class MainActivity : AppCompatActivity() {
         val root = FrameLayout(this).apply {
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(246, 250, 253), Color.rgb(231, 241, 247), Color.rgb(240, 247, 249))
+                intArrayOf(Color.rgb(243, 246, 255), Color.rgb(228, 234, 255), Color.rgb(228, 234, 255))
             )
             isFocusableInTouchMode = true
         }
@@ -1958,13 +1958,13 @@ class MainActivity : AppCompatActivity() {
             letterSpacing = .2f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(20, 126, 128))
+            setTextColor(Color.rgb(85, 230, 223))
         }
         val subtitle = TextView(this).apply {
             text = "Drag the file to the glowing edge to send it to your PC"
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(75, 99, 119))
+            setTextColor(Color.rgb(64, 84, 119))
             setPadding(dp(28), dp(8), dp(28), dp(8))
         }
         val halo = object : View(this) {
@@ -2053,14 +2053,14 @@ class MainActivity : AppCompatActivity() {
             maxLines = 2
             gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(39, 60, 78))
+            setTextColor(Color.rgb(29, 49, 82))
             setPadding(0, dp(13), 0, dp(5))
         }
         val meta = TextView(this).apply {
             text = "Drag toward the left edge"
             textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(105, 126, 143))
+            setTextColor(Color.rgb(152, 168, 198))
         }
         card.addView(document, LinearLayout.LayoutParams(dp(112), dp(126)))
         card.addView(name, LinearLayout.LayoutParams(dp(244), -2))
@@ -2153,7 +2153,7 @@ class MainActivity : AppCompatActivity() {
             "xls", "xlsx", "csv" -> Color.rgb(33, 115, 70)
             "doc", "docx", "odt", "rtf" -> Color.rgb(24, 90, 189)
             "ppt", "pptx" -> Color.rgb(210, 71, 38)
-            else -> Color.rgb(22, 166, 161)
+            else -> Color.rgb(85, 230, 223)
         }
         stopGestureCamera()
         gestureStarted = true
@@ -2168,7 +2168,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(22), dp(24), dp(22), dp(24))
-            setBackgroundColor(Color.rgb(10, 16, 31))
+            setBackgroundColor(Color.rgb(11, 16, 32))
         }
         val heading = TextView(this).apply {
             text = "AIRLING · AIR GRAB"
@@ -2229,7 +2229,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
             setPadding(dp(16), dp(16), dp(16), dp(14))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(24, 43, 65))
+                setColor(Color.rgb(29, 49, 82))
                 cornerRadius = dp(14).toFloat()
                 setStroke(dp(1), Color.rgb(85, 230, 223))
             }
@@ -2258,14 +2258,14 @@ class MainActivity : AppCompatActivity() {
         }
         gestureProgressView = progress
         val progressTrack = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(40, 52, 75))
+            setBackgroundColor(Color.rgb(44, 65, 102))
             addView(progress, FrameLayout.LayoutParams(-1, dp(5)))
         }
         val cancel = Button(this).apply {
             text = "Cancelar archivo"
             isAllCaps = false
             setTextColor(Color.WHITE)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(43, 57, 82))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(44, 65, 102))
             setOnClickListener {
                 pendingUploadUri = null
                 gestureStarted = false
@@ -2303,7 +2303,7 @@ class MainActivity : AppCompatActivity() {
         )
         panel.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(7, 13, 25), Color.rgb(12, 25, 43), Color.rgb(7, 13, 25))
+            intArrayOf(Color.rgb(11, 16, 32), Color.rgb(20, 29, 51), Color.rgb(11, 16, 32))
         )
         val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         dialog.setContentView(panel)
@@ -2821,10 +2821,10 @@ class MainActivity : AppCompatActivity() {
             isSuccess -> android.graphics.Color.rgb(85, 230, 223)
             isError -> android.graphics.Color.rgb(251, 143, 155)
             isPending -> android.graphics.Color.rgb(167, 139, 250)
-            else -> android.graphics.Color.rgb(160, 174, 200)
+            else -> android.graphics.Color.rgb(152, 168, 198)
         }
         val backgroundColor = when {
-            isSuccess -> android.graphics.Color.rgb(20, 45, 55)
+            isSuccess -> android.graphics.Color.rgb(29, 49, 82)
             isError -> android.graphics.Color.rgb(58, 30, 48)
             isPending -> android.graphics.Color.rgb(38, 32, 65)
             else -> android.graphics.Color.rgb(20, 29, 51)
