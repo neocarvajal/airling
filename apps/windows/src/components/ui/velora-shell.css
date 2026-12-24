@@ -376,3 +376,30 @@ html[data-theme] .shell > :is(.host-control-card,.host-send-panel,.quick-setting
     gap: 16px !important;
   }
 }
+
+
+/* --- Final Windows window inset: center the workspace beside the fixed sidebar. --- */
+html[data-theme] main.shell {
+  box-sizing: border-box !important;
+  width: min(1500px, calc(100% - 72px)) !important;
+  max-width: 1500px !important;
+  margin-left: max(72px, calc((100% - 1500px + 72px) / 2)) !important;
+  margin-right: auto !important;
+  padding: 40px 36px 34px !important;
+}
+
+@media (max-width: 760px) {
+  html[data-theme] main.shell {
+    width: calc(100% - 72px) !important;
+    margin-left: 72px !important;
+    padding: 24px 18px 22px !important;
+  }
+}
+
+@media (max-width: 560px) {
+  html[data-theme] main.shell {
+    width: calc(100% - 64px) !important;
+    margin-left: 64px !important;
+    padding: 24px 12px 20px !important;
+  }
+}
