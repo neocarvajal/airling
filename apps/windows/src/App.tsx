@@ -1472,14 +1472,14 @@ export default function App() {
             </button>
             {pairingPanelOpen && (
               <div
-                className="pairing-modal-backdrop"
+                className={"pairing-modal-backdrop" + (hostPairingClosing ? " is-closing" : "")}
                 role="presentation"
                 onMouseDown={(event) => {
                   if (event.target === event.currentTarget) setPairingPanelOpen(false);
                 }}
               >
                 <section
-                  className="pairing-modal"
+                  className={"pairing-modal" + (hostPairingClosing ? " is-closing" : "")}
                   role="dialog"
                   aria-modal="true"
                   aria-labelledby="pairing-modal-title"
