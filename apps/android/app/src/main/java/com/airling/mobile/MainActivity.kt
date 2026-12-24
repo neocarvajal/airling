@@ -19,6 +19,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.graphics.Color
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.view.Gravity
 import android.view.WindowManager
 import android.content.pm.PackageManager
@@ -34,6 +35,7 @@ import android.app.AlertDialog
 import android.widget.Switch
 import android.widget.LinearLayout
 import android.view.View
+import android.view.ViewGroup
 import android.view.HapticFeedbackConstants
 import android.view.animation.LinearInterpolator
 import android.widget.ScrollView
@@ -1110,7 +1112,6 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(24.toDp(), 18.toDp(), 24.toDp(), 8.toDp())
         }
-        val previewUri = transfer?.let { Uri.parse(it.downloadUri ?: "") }
         content.addView(TextView(this).apply {
             text = fileTypeIcon(fileName)
             textSize = 38f
