@@ -172,16 +172,6 @@ struct UploadResponse {
     protocol_version: String,
     transfer: TransferMetadata,
 }
-fn supports_airling_protocol(
-    version: Option<&str>,
-    http_path: Option<&str>,
-    events_path: Option<&str>,
-) -> bool {
-    version == Some(PROTOCOL_VERSION)
-        && http_path == Some(HTTP_PATH)
-        && events_path == Some(EVENTS_PATH)
-}
-
 fn is_local_address(address: IpAddr) -> bool {
     match address {
         IpAddr::V4(ip) => ip.is_private() || ip.is_loopback() || ip.is_link_local(),
