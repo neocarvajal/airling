@@ -4,19 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:dark}
+:root{color-scheme:light}
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent}
-body{display:grid;place-items:center;pointer-events:none}
-.arc{position:absolute;top:50%;right:-92px;width:184px;height:248px;transform:translateY(-50%) scale(.62);border-left:3px solid rgba(153,255,235,0);border-radius:50%;filter:drop-shadow(0 0 8px rgba(101,255,224,0)) drop-shadow(0 0 26px rgba(60,225,202,0))}
-.arc:before,.arc:after{position:absolute;inset:15px 15px 15px -15px;content:"";border-left:1px solid rgba(196,255,245,0);border-radius:50%;filter:blur(5px)}
-body.active .arc{animation:edge-hit 1.25s cubic-bezier(.16,.75,.2,1) both}
-body.active .arc:before{animation:edge-ring 1.25s ease-out both}
-body.active .arc:after{animation:edge-ring 1.25s .08s ease-out both}
-@keyframes edge-hit{0%{opacity:0;transform:translateY(-50%) scale(.62);border-left-color:rgba(153,255,235,0);filter:drop-shadow(0 0 8px rgba(101,255,224,0))}18%{opacity:1;border-left-color:rgba(153,255,235,.98);filter:drop-shadow(0 0 10px rgba(101,255,224,.9)) drop-shadow(0 0 32px rgba(60,225,202,.55))}68%{opacity:.9;transform:translateY(-50%) scale(1.12)}100%{opacity:0;transform:translateY(-50%) scale(1.32)}}
-@keyframes edge-ring{0%,100%{border-left-color:rgba(196,255,245,0);opacity:0}22%{border-left-color:rgba(196,255,245,.82);opacity:1}80%{opacity:.45}}
-@media(prefers-reduced-motion:reduce){.arc,body.active .arc,.arc:before,.arc:after{animation-duration:.01ms!important}}
+body{pointer-events:none}
+.edge-gate{position:absolute;right:-3px;top:50%;width:226px;height:min(78vh,420px);min-height:230px;transform:translateY(-50%);overflow:visible;opacity:0}
+.edge-gate path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.edge-gate .core{stroke:rgba(222,255,249,0);stroke-width:3.5}
+.edge-gate .glow{stroke:rgba(54,219,194,0);stroke-width:15;filter:blur(10px)}
+.edge-gate .echo{stroke:rgba(127,255,230,0);stroke-width:1.5}
+body.active .edge-gate{animation:gate-arrive 1.25s cubic-bezier(.16,.72,.18,1) both}
+body.active .edge-gate .core{animation:gate-core 1.25s ease-out both}
+body.active .edge-gate .glow{animation:gate-glow 1.25s ease-out both}
+body.active .edge-gate .echo{animation:gate-echo 1.25s .06s ease-out both}
+@keyframes gate-arrive{0%{opacity:0;transform:translate(24px,-50%) scale(.88)}18%{opacity:1;transform:translate(0,-50%) scale(1)}66%{opacity:.95;transform:translate(-5px,-50%) scale(1.035)}100%{opacity:0;transform:translate(-14px,-50%) scale(1.08)}}
+@keyframes gate-core{0%,100%{stroke:rgba(222,255,249,0)}20%{stroke:rgba(235,255,251,1)}72%{stroke:rgba(174,255,241,.9)}}
+@keyframes gate-glow{0%,100%{stroke:rgba(54,219,194,0)}18%{stroke:rgba(54,219,194,.42)}56%{stroke:rgba(54,219,194,.24)}}
+@keyframes gate-echo{0%,100%{stroke:rgba(127,255,230,0)}25%{stroke:rgba(127,255,230,.8)}76%{stroke:rgba(127,255,230,.3)}}
+@media(prefers-reduced-motion:reduce){.edge-gate,body.active .edge-gate,.edge-gate path{animation-duration:.01ms!important}}
 </style>
 </head>
-<body><span class="arc"></span><script src="/edge-flash.js"></script></body>
+<body>
+<svg class="edge-gate" viewBox="0 0 226 360" preserveAspectRatio="none" aria-hidden="true">
+  <path class="glow" d="M 226 14 C 92 14 92 346 226 346"/>
+  <path class="echo" d="M 226 42 C 128 42 128 318 226 318"/>
+  <path class="core" d="M 226 14 C 92 14 92 346 226 346"/>
+</svg>
+<script src="/edge-flash.js"></script>
+</body>
 </html>
