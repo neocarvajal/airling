@@ -1129,7 +1129,7 @@ export default function App() {
         </button>
       </aside>
       <header className="topbar">
-        <div className="topbar-title"><strong>{activePage === "settings" ? "Settings" : "Transfer"}</strong><small>{activePage === "settings" ? "Manage your Airling PC" : "Send files privately on your local network"}</small></div>
+        <div className="topbar-title"><strong>{activePage === "settings" ? "Settings" : "Airling"}</strong><small>{activePage === "settings" ? "Manage your Airling PC" : "Private file transfer"}</small></div>
         <div className="topbar-meta">
           <span className={"topbar-status " + (hostServerStatus.status === "running" ? "is-ready" : hostServerStatus.status === "error" ? "is-error" : "")}>
             <i /> {hostServerStatus.status === "running" ? "PC ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Service issue"}
@@ -1342,7 +1342,7 @@ export default function App() {
       {activePage === "transfer" && (
       <section className="devices" aria-live="polite">
         <div className="section-heading devices-heading">
-          <div><h2>Devices</h2><span>{servers.length}</span></div>
+          <div><h2>Nearby devices</h2><span>{servers.length}</span></div>
           <Button className="scan" color="jade" variant="solid" size="2" onClick={discover} disabled={scanning || pairing}>
             {scanning ? "Searching…" : "Find Devices"}
           </Button>
