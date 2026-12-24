@@ -7175,3 +7175,37 @@ html[data-theme="dark"] :is(button, .scan, .pair, .select-device, .download-tran
   .files-view-tabs { width: 100%; }
   .files-view-tabs button { flex: 1; padding-inline: 8px; }
 }
+
+
+/* Keep the search field's focus treatment on its rounded wrapper only. */
+html[data-theme] .activity-search:focus-within {
+  border-color: var(--air-accent-strong) !important;
+  outline: 2px solid var(--air-accent-strong) !important;
+  outline-offset: 1px !important;
+  box-shadow: none !important;
+}
+html[data-theme] .activity-search > input,
+html[data-theme] .activity-search > input:focus,
+html[data-theme] .activity-search > input:focus-visible {
+  min-width: 0;
+  border: 0 !important;
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: var(--air-text) !important;
+  -webkit-appearance: none;
+  appearance: none;
+}
+html[data-theme] .activity-search > span {
+  display: grid;
+  flex: 0 0 20px;
+  align-self: center;
+  place-items: center;
+  height: 20px;
+  color: var(--air-muted) !important;
+  line-height: 1;
+}
+html[data-theme] .files-page {
+  gap: 16px !important;
+}
