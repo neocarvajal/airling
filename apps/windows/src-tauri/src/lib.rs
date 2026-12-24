@@ -1036,10 +1036,10 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
                                 if payload.get("protocolVersion").and_then(Value::as_str) == Some(PROTOCOL_VERSION)
                                     && matches!(
                                         payload.get("type").and_then(Value::as_str),
-                                        Some("transfer.created" | "pairing.completed")
+                                        Some("transfer.created" | "pairing.completed" | "edge.transfer.started")
                                     )
                                 {
-                                    if payload.get("type").and_then(Value::as_str) == Some("transfer.created") {
+                                    if payload.get("type").and_then(Value::as_str) == Some("edge.transfer.started") {
                                         trigger_edge_flash(&app);
                                     }
                                     let _ = app.emit("airling-host-transfer", payload);
