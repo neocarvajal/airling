@@ -205,7 +205,7 @@ export default function App() {
   }, [themeMode, systemPrefersDark]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [activePage, setActivePage] = useState<"transfer" | "settings">("transfer");
+  const [activePage, setActivePage] = useState<"transfer" | "files" | "settings">("transfer");
   const [activitySearch, setActivitySearch] = useState("");
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
@@ -694,7 +694,8 @@ export default function App() {
   }
 
   function openTransferCenter() {
-    setHistoryOpen(true);
+    setHistoryOpen(false);
+    setActivePage("files");
     setActivitySearch("");
     void refreshHostTransfers();
     void refreshTransfers();
@@ -1183,7 +1184,7 @@ export default function App() {
         <button type="button" className={"sidebar-link " + (activePage === "transfer" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("transfer"); }} aria-current={activePage === "transfer" ? "page" : undefined} title="Transfer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg><span>Transfer</span>
         </button>
-        <button type="button" className={"sidebar-link " + (historyOpen ? "active" : "")} onClick={openTransferCenter} aria-haspopup="dialog" aria-expanded={historyOpen} aria-controls="history-window" title="Files">
+        <button type="button" className={"sidebar-link " + (activePage === "files" ? "active" : "")} onClick={openTransferCenter} aria-current={activePage === "files" ? "page" : undefined} title="Files">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M3 10h18"/></svg><span>Files</span>
         </button>
         <button type="button" className={"sidebar-link " + (activePage === "settings" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("settings"); }} aria-current={activePage === "settings" ? "page" : undefined} title="Settings">
@@ -1191,7 +1192,7 @@ export default function App() {
         </button>
       </aside>
       <header className="topbar">
-        <div className="topbar-title"><strong>{activePage === "settings" ? "Settings" : "Airling"}</strong><small>{activePage === "settings" ? "Manage your Airling PC" : "Private file transfer"}</small></div>
+        <div className="topbar-title"><strong>{activePage === "settings" ? "Settings" : activePage === "files" ? "Files" : "Airling"}</strong><small>{activePage === "settings" ? "Manage your Airling PC" : activePage === "files" ? "Received files on this PC" : "Private file transfer"}</small></div>
         <div className="topbar-meta">
           <span role="status" aria-live="polite" className={"topbar-status " + (hostServerStatus.status === "running" ? "is-ready" : hostServerStatus.status === "error" ? "is-error" : "")}>
             <i /> {hostServerStatus.status === "running" ? "PC ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Service issue"}
@@ -1630,6 +1631,60 @@ export default function App() {
           </section>
         </div>
       </details>
+      )}
+      {activePage === "files" && (
+        <section className="files-page" aria-labelledby="files-page-title">
+          <header className="files-page-header">
+            <div>
+              <p className="eyebrow">AIRLING FILES</p>
+              <h1 id="files-page-title">Files &amp; activity</h1>
+              <p>Files received and stored securely on this PC.</p>
+            </div>
+            <span className="files-page-count">{filteredHostTransfers.length} files</span>
+          </header>
+          <div className="files-page-toolbar">
+            <label className="activity-search">
+              <span aria-hidden="true">⌕</span>
+              <input
+                type="search"
+                value={activitySearch}
+                onChange={(event) => setActivitySearch(event.target.value)}
+                placeholder="Search received files"
+                aria-label="Search received files by name"
+              />
+              {activitySearch && <button type="button" onClick={() => setActivitySearch("")} aria-label="Clear search">×</button>}
+            </label>
+          </div>
+          <div className="files-page-list">
+            <div className="history-section-heading">
+              <h2>Received files</h2>
+              <span>{filteredHostTransfers.length}</span>
+            </div>
+            {filteredHostTransfers.length === 0 ? (
+              <p className="transfer-empty">{normalizedActivitySearch ? "No received files match your search." : "Files you receive will appear here after you view or download them."}</p>
+            ) : (
+              <ul className="transfer-list">
+                {filteredHostTransfers.map((transfer) => (
+                  <li key={transfer.id} className="transfer-item">
+                    <span className={"transfer-file-icon file-tone-" + fileTypeTone(transfer.fileName)} aria-hidden="true">{fileTypeIcon(transfer.fileName)}</span>
+                    <div className="transfer-info">
+                      <strong>{transfer.fileName}</strong>
+                      <small>{(transfer.size / 1024 / 1024).toFixed(2)} MB · {new Date(transfer.createdAt).toLocaleString()}</small>
+                    </div>
+                    <button
+                      type="button"
+                      className="download-transfer"
+                      onClick={() => void viewHostTransfer(transfer)}
+                      aria-label={`View ${transfer.fileName}`}
+                    >
+                      View
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
       )}
       {historyOpen && (
         <div
