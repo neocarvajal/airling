@@ -409,3 +409,48 @@ test("cancelled uploads discard partial data and never enter transfer history", 
   assert.equal(storedFiles.some((name) => name.endsWith(".part")), false);
   assert.equal(storedFiles.some((name) => name === "transfers.json"), false);
 });
+
+
+test("authenticated Edge Transfer updates reach the resident host overlay", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-edge-update-"));
+  const port = 48500 + Math.floor(Math.random() * 400);
+  const running = await startServer(storageDirectory, port);
+  let socket;
+  t.after(async () => {
+    if (socket && socket.readyState !== WebSocket.CLOSED) socket.close();
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const token = await pair(running.baseUrl);
+  socket = new WebSocket(`ws://127.0.0.1:${port}/api/host/events`);
+  await once(socket, "open");
+  const [ready] = await once(socket, "message");
+  assert.equal(JSON.parse(ready.toString()).type, "connection.ready");
+
+  const nextEvent = once(socket, "message");
+  const response = await fetch(`${running.baseUrl}/api/edge-transfer/update`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      fileName: "edge document.pdf",
+      phase: "drag",
+      y: 0.37,
+      progress: 0.82
+    })
+  });
+  assert.equal(response.status, 202);
+  const [rawEvent] = await nextEvent;
+  const event = JSON.parse(rawEvent.toString());
+  assert.equal(event.type, "edge.transfer.update");
+  assert.equal(event.fileName, "edge document.pdf");
+  assert.equal(event.phase, "drag");
+  assert.equal(event.y, 0.37);
+  assert.equal(event.progress, 0.82);
+});
