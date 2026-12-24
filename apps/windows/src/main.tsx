@@ -19,7 +19,7 @@ document.documentElement.style.colorScheme = initialTheme;
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Theme appearance="inherit" accentColor="jade" grayColor="slate" radius="large" scaling="100%">
+    <Theme appearance="inherit" accentColor="tomato" grayColor="gray" radius="large" scaling="100%">
       <App />
     </Theme>
   </React.StrictMode>,
