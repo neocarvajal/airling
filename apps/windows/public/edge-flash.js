@@ -2,6 +2,8 @@ const outer = document.getElementById("aura-ring-outer");
 const inner = document.getElementById("aura-ring-inner");
 const core = document.getElementById("aura-core");
 const motionPath = document.getElementById("file-motion-path");
+const leftRoute = document.getElementById("route-from-left");
+const rightRoute = document.getElementById("route-from-right");
 const fileMotion = document.getElementById("file-motion");
 const fileOpacity = document.getElementById("file-opacity");
 const fileScale = document.getElementById("file-scale");
@@ -37,10 +39,15 @@ window.cancelEdgeAura = () => window.updateEdgeAura(0.5, 0, "right");
 window.dropEdgeAura = (y, side = "right") => {
   const normalized = Math.max(0, Math.min(1, Number(y)));
   const edge = normalizedSide(side);
-  const offset = Math.max(-18, Math.min(18, (normalized - 0.5) * 36));
+  const startY = 180 + normalized * 340;
+  // Keep the dotted guide and the file's actual motion on the same SVG path,
+  // starting at the vertical position where the phone released the file.
+  leftRoute.setAttribute("d",
+    `M 20 ${startY} C 240 ${startY - 90} 420 ${startY - 60} 535 ${startY + 15} S 790 ${Math.min(680, startY + 160)} 965 618`);
+  rightRoute.setAttribute("d",
+    `M 980 ${startY} C 890 ${startY} 880 ${startY + 75} 900 ${startY + 150} S 940 ${Math.min(680, startY + 220)} 965 618`);
   motionPath.setAttribute("href", edge === "left" ? "#route-from-left" : "#route-from-right");
   motionPath.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", edge === "left" ? "#route-from-left" : "#route-from-right");
-  document.documentElement.style.setProperty("--drop-offset", `${offset}vh`);
   document.body.classList.remove("from-left", "from-right");
   document.body.classList.add(edge === "left" ? "from-left" : "from-right");
   window.updateEdgeAura(normalized, 1, edge);
