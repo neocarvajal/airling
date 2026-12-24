@@ -1705,10 +1705,7 @@ function App() {
                           </div>
                         </div>
                         <footer className="pairing-modal-footer">
-                          <span>QR code expires automatically for your security.</span>
-                          <button className="pair" onClick={createHostPairing} disabled={creatingHostPairing || updatingHostSettings || !hostServerStatus.discoverable}>
-                            {creatingHostPairing ? "Generating…" : "Generate new QR"}
-                          </button>
+                          <span>To generate a new QR code, click the Airling logo in the center of the card. The current code expires automatically for your security.</span>
                         </footer>
                       </>
                     )}
