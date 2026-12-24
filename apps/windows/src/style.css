@@ -4775,3 +4775,150 @@ footer { grid-area:footer; display:flex; align-items:center; justify-content:cen
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
 }
+
+
+/* Air Grab light canvas + premium frosted-glass surfaces.
+   Keep this final block authoritative over legacy dark Air Grab rules above. */
+.air-grab-modal {
+  position: fixed !important;
+  z-index: 1400 !important;
+  inset: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: clamp(12px, 3vw, 24px) !important;
+  overflow: auto !important;
+  background: #fff !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  pointer-events: auto !important;
+}
+.air-grab-modal-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-items: unset !important;
+  gap: clamp(10px, 1.8vh, 16px) !important;
+  width: min(440px, 100%) !important;
+  max-width: 100% !important;
+  max-height: calc(100dvh - 28px) !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding: clamp(18px, 3.2vh, 28px) clamp(16px, 4vw, 26px) !important;
+  border: 1px solid rgba(255,255,255,.94) !important;
+  border-radius: 26px !important;
+  color: #243b50 !important;
+  background: linear-gradient(145deg,rgba(255,255,255,.78),rgba(238,247,250,.58)) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(165%) !important;
+  backdrop-filter: blur(28px) saturate(165%) !important;
+  box-shadow: 0 22px 64px rgba(54,86,112,.16), inset 0 1px rgba(255,255,255,.98) !important;
+  text-align: center !important;
+}
+.air-grab-modal-heading { width: 100% !important; flex: 0 0 auto !important; }
+.air-grab-kicker {
+  color: #187e80 !important;
+  font-size: 10px !important;
+  font-weight: 850 !important;
+  letter-spacing: .15em !important;
+}
+.air-grab-file-visual {
+  flex: 0 0 auto !important;
+  width: clamp(112px, 25vw, 148px) !important;
+  height: clamp(118px, 26vw, 154px) !important;
+  margin: 2px 0 !important;
+  border-color: color-mix(in srgb,var(--file-accent) 48%,rgba(255,255,255,.9)) !important;
+  box-shadow: 0 16px 38px var(--file-accent-glow), inset 0 1px rgba(255,255,255,.35) !important;
+}
+.air-grab-file-name {
+  flex: 0 0 auto !important;
+  max-width: 100% !important;
+  color: #263f54 !important;
+  font-size: clamp(13px, 2vw, 16px) !important;
+  line-height: 1.35 !important;
+  overflow-wrap: anywhere !important;
+}
+.air-grab-instruction {
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 13px 15px !important;
+  border: 1px solid rgba(19,143,140,.24) !important;
+  border-radius: 16px !important;
+  color: #24465a !important;
+  background: rgba(255,255,255,.48) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+  backdrop-filter: blur(18px) saturate(150%) !important;
+  box-shadow: 0 8px 24px rgba(50,92,112,.07), inset 0 1px rgba(255,255,255,.88) !important;
+  font-size: clamp(17px, 2.1vw, 21px) !important;
+  font-weight: 780 !important;
+  line-height: 1.28 !important;
+  text-align: center !important;
+  overflow-wrap: anywhere !important;
+  text-wrap: balance;
+}
+.air-grab-meter {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-height: 4px !important;
+  overflow: hidden !important;
+  border-radius: 99px !important;
+  background: rgba(81,112,132,.13) !important;
+}
+.air-grab-hint {
+  flex: 0 0 auto !important;
+  max-width: 34em !important;
+  color: #60778a !important;
+  font-size: 11px !important;
+  line-height: 1.5 !important;
+  text-align: center !important;
+}
+.air-grab-cancel {
+  flex: 0 0 auto !important;
+  min-height: 42px !important;
+  margin-top: 2px !important;
+  padding: 0 20px !important;
+  border: 1px solid rgba(8,123,125,.18) !important;
+  border-radius: 12px !important;
+  color: #fff !important;
+  background: linear-gradient(135deg,#20b6a6,#087f82) !important;
+  box-shadow: 0 8px 20px rgba(8,127,130,.18) !important;
+}
+.air-grab-flash-toggle {
+  border-color: rgba(8,127,130,.2) !important;
+  color: #087b7d !important;
+  background: rgba(255,255,255,.72) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
+/* Match the reference certification card's translucent surface treatment. */
+.quick-settings, .devices, .pairing-panel, .diagnostics-panel,
+.host-control-card, .history-window, .history-entry-row,
+.host-gesture-row, .transfer-progress, .host-arrival-banner {
+  border-color: rgba(255,255,255,.78);
+  background-color: rgba(255,255,255,.54);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  backdrop-filter: blur(24px) saturate(155%);
+  box-shadow: 0 16px 42px rgba(54,86,112,.09), inset 0 1px rgba(255,255,255,.86);
+}
+@media (max-height: 560px) {
+  .air-grab-modal { place-items: start center !important; }
+  .air-grab-modal-card { gap: 8px !important; padding: 12px 16px !important; }
+  .air-grab-file-visual { width: 88px !important; height: 92px !important; }
+  .air-grab-instruction { padding: 9px 12px !important; font-size: 16px !important; }
+  .air-grab-hint { font-size: 10px !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .air-grab-modal-card, .air-grab-instruction,
+  .quick-settings, .devices, .pairing-panel, .diagnostics-panel,
+  .host-control-card, .history-window, .history-entry-row,
+  .host-gesture-row, .transfer-progress, .host-arrival-banner {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: rgba(255,255,255,.96) !important;
+  }
+}
