@@ -2175,6 +2175,32 @@ button, input, textarea, select, summary {
 
 
 /* Keep troubleshooting available without crowding the transfer workspace. */
+.diagnostic-state { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--airling-border); border-radius: 999px; color: #c6d3e9; font-size: 10px; font-weight: 700; line-height: 1.4; }
+.diagnostic-state::before { width: 6px; height: 6px; border-radius: 50%; background: #8190a8; content: ""; }
+.diagnostic-state.state-running::before,
+.diagnostic-state.state-connected::before,
+.diagnostic-state.state-visible::before,
+.diagnostic-state.state-active::before { background: #55e6a5; box-shadow: 0 0 8px rgba(85,230,165,.45); }
+.diagnostic-state.state-starting::before,
+.diagnostic-state.state-connecting::before,
+.diagnostic-state.state-reconnecting::before { background: #f4c66a; }
+.diagnostic-state.state-error::before,
+.diagnostic-state.state-disconnected::before,
+.diagnostic-state.state-hidden::before { background: #f07d86; }
+.server-log-panel { display: grid; gap: 10px; min-width: 0; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--airling-border); }
+.server-log-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.server-log-heading > div:first-child { display: grid; gap: 4px; min-width: 0; }
+.server-log-heading strong { color: #e4eaff; font-size: 12px; }
+.server-log-heading small,
+.server-log-empty { color: #98a8c6; font-size: 10px; line-height: 1.5; }
+.server-log-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.server-log-actions button { padding: 4px 0; font-size: 10px; }
+.server-log-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.server-log-output { max-height: 260px; min-height: 80px; overflow: auto; margin: 0; padding: 12px; border: 1px solid var(--airling-border); border-radius: 9px; background: #0a1020; color: #b8c8e5; font: 10px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.server-log-empty { margin: 0; padding: 10px 12px; border: 1px dashed var(--airling-border); border-radius: 9px; }
+@media (max-width: 560px) {
+  .server-log-heading { align-items: flex-start; flex-direction: column; }
+}
 .diagnostics-panel {
   grid-column: 1 / -1;
   min-width: 0;
