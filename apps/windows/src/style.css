@@ -7135,3 +7135,43 @@ html[data-theme="dark"] :is(button, .scan, .pair, .select-device, .download-tran
 @media (prefers-reduced-motion: reduce) {
   .pair-device-cta, .pairing-modal-backdrop.is-closing, .pairing-modal.is-closing { animation: none !important; transition: none !important; }
 }
+
+
+/* Files workspace sections keep transfer history off the main Transfer screen. */
+.files-view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--air-line);
+  border-radius: 13px;
+  background: var(--air-surface-2);
+}
+.files-view-tabs button {
+  min-height: 36px;
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--air-muted);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+.files-view-tabs button:hover { color: var(--air-text); background: var(--air-surface); }
+.files-view-tabs button.active {
+  color: var(--air-text);
+  border-color: var(--air-line-strong);
+  background: var(--air-surface);
+  box-shadow: 0 2px 7px rgba(0,0,0,.07);
+}
+.files-page-list .activity-list { display: grid; gap: 8px; }
+.files-page-list .activity-item { cursor: default; }
+.files-page-list .activity-item .transfer-info small { line-height: 1.5; }
+@media (max-width: 620px) {
+  .files-view-tabs { width: 100%; }
+  .files-view-tabs button { flex: 1; padding-inline: 8px; }
+}
