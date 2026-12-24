@@ -1,1 +1,8 @@
-<resources><string name="app_name">Airling</string></resources>
+<resources>
+    <string name="app_name">Airling</string>
+    <string-array name="theme_modes">
+        <item>System</item>
+        <item>Light</item>
+        <item>Dark</item>
+    </string-array>
+</resources>
