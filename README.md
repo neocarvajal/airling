@@ -8,15 +8,25 @@ Airling is a local-first file transfer app for Windows and Android. It sends fil
   <img src="docs/airling-banner-app.jpg" alt="Airling — Files move naturally" width="100%">
 </p>
 
-## Overview
+## Signature features
 
-- **Direct local transfers:** files stay on your local network.
-- **Large-file streaming:** transfer files without buffering the entire payload in memory.
-- **Device discovery:** find Airling hosts over mDNS.
-- **Secure pairing:** connect with a short-lived QR code and verify the host certificate.
-- **Encrypted connections:** use HTTPS/WSS with authenticated sessions.
-- **Transfer feedback:** see transfer progress and delivery notifications.
-- **Gesture-driven interaction:** launch and receive files with natural interactions, alongside conventional controls.
+Airling turns nearby file sharing into a physical, gesture-driven experience.
+
+### Edge Transfer
+
+**Move a file from one screen edge to the other.** Edge Transfer makes the space between your Windows PC and Android device feel like a shared workspace: start the transfer at the edge of one device, and follow the animated handoff as the file travels toward its destination. Direction is reflected across devices, so the movement feels natural whether you're sending from Windows to Android or the other way around.
+
+### Air Grab
+
+**Grab a file with your hand.** Air Grab uses camera-based hand tracking to recognize a deliberate sequence: show an open hand, close it into a fist, then pull your hand away from the camera to grab and send. The pull-away motion is intentional—closing your hand alone is not enough to trigger a transfer. It gives file sharing a tactile, hands-free interaction while keeping conventional controls available.
+
+### Local-first, private transfers
+
+- **Direct device-to-device delivery:** file contents stay on your local network instead of passing through cloud storage.
+- **Secure pairing:** connect devices with a short-lived QR code and verify the host certificate.
+- **Encrypted sessions:** transfers use authenticated HTTPS/WSS connections.
+- **Large-file streaming:** stream file data without buffering the entire payload in memory.
+- **Live transfer feedback:** follow transfer progress and delivery notifications.
 
 Airling is under active development. Features and platform behavior are still being refined, and public builds should be considered early-access software.
 
