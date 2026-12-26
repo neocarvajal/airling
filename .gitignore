@@ -66,3 +66,7 @@ local.properties
 # Local QR liquid-glass prototype
 /docs/QR de cristal líquido.html
 /docs/QR de cristal líquido.html
+
+# Local-only contributor guidance and distribution notes
+/AGENTS.md
+/docs/WINDOWS_CODE_SIGNING.md
