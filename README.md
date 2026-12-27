@@ -155,6 +155,12 @@ The publisher checks the version metadata and versioned artifacts, creates a che
 
 See [server documentation](apps/server/README.md) for additional configuration and security details.
 
+## Official website and privacy
+
+- [Airling website](https://neocarvajal.github.io/airling/)
+- [Privacy policy](https://neocarvajal.github.io/airling/privacy/)
+- [Support](https://neocarvajal.github.io/airling/support/)
+
 ## Project status
 
 Airling is an early-access project. The core Windows host, local server, Android pairing and file-transfer flows are implemented, while gesture interactions, background behavior and broader real-device validation continue to evolve.
