@@ -20,7 +20,7 @@ git -C "$REPO_ROOT" merge-base --is-ancestor "$BUILD_COMMIT" "$SOURCE_COMMIT" ||
   exit 1
 }
 mapfile -t CHANGED_PATHS < <(git -C "$REPO_ROOT" diff --name-only "$BUILD_COMMIT..$SOURCE_COMMIT")
-for path in "\${CHANGED_PATHS[@]}"; do
+while IFS= read -r path; do
   case "$path" in
     package.json|scripts/build-windows-msix.sh|apps/windows/scripts/build-msix.ps1) ;;
     *)
@@ -29,7 +29,7 @@ for path in "\${CHANGED_PATHS[@]}"; do
       exit 1
       ;;
   esac
-done
+done < <(git -C "$REPO_ROOT" diff --name-only "$BUILD_COMMIT..$SOURCE_COMMIT")
 node - "$REPO_ROOT/package.json" "$BUILD_DIR/package.json" <<'NODE'
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
