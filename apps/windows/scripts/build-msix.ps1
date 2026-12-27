@@ -1,34 +1,38 @@
 param(
-    [Parameter(Mandatory = $true)][string]$RepositoryRoot,
+    [Parameter(Mandatory = $true)][string]$SourceRepositoryRoot,
+    [Parameter(Mandatory = $true)][string]$BuildRoot,
     [Parameter(Mandatory = $true)][string]$OutputDirectory
 )
 $ErrorActionPreference = "Stop"
-$RepositoryRoot = (Resolve-Path -LiteralPath $RepositoryRoot).Path
+$SourceRepositoryRoot = (Resolve-Path -LiteralPath $SourceRepositoryRoot).Path
+$BuildRoot = (Resolve-Path -LiteralPath $BuildRoot).Path
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
-
-$configPath = Join-Path $RepositoryRoot "apps\windows\src-tauri\tauri.conf.json"
+$configPath = Join-Path $SourceRepositoryRoot "apps\windows\src-tauri\tauri.conf.json"
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 $version = [string]$config.version
 if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw "Invalid stable Airling version: $version" }
 $packageVersion = "$version.0"
 $identityName = "neocarvajal.AirlingMoveDesktop"
 $publisher = "CN=433F5F40-D0B5-4AF7-81B4-0FE6716ADAB3"
+$publisherDisplayName = "neocarvajal"
 $displayName = "Airling Move Desktop"
+$buildConfigPath = Join-Path $BuildRoot "apps\windows\src-tauri\tauri.conf.json"
+$buildConfig = Get-Content -LiteralPath $buildConfigPath -Raw | ConvertFrom-Json
+if ([string]$buildConfig.version -ne $version) { throw "Existing Windows build version does not match source version ($($buildConfig.version) vs $version)." }
 
-$release = Join-Path $RepositoryRoot "apps\windows\src-tauri\target\release"
+$release = Join-Path $BuildRoot "apps\windows\src-tauri\target\release"
 $exe = Join-Path $release "airling-windows.exe"
-$resources = Join-Path $RepositoryRoot "apps\windows\src-tauri\resources"
+$resources = Join-Path $BuildRoot "apps\windows\src-tauri\resources"
 $node = Join-Path $resources "node.exe"
 $serverEntry = Join-Path $resources "airling-server\src\server.mjs"
 $serverPackage = Join-Path $resources "airling-server\package.json"
 $serverModules = Join-Path $resources "airling-server\node_modules"
-$logo = Join-Path $RepositoryRoot "apps\windows\src-tauri\icons\icon.png"
+$logo = Join-Path $SourceRepositoryRoot "apps\windows\src-tauri\icons\icon.png"
 foreach ($file in @($exe, $node, $serverEntry, $serverPackage, $logo)) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing build input: $file. Run pnpm windows:installer first." }
 }
 if (-not (Test-Path -LiteralPath $serverModules -PathType Container)) { throw "Bundled server node_modules is missing." }
-
 Add-Type -AssemblyName System.Drawing
 $image = [System.Drawing.Image]::FromFile($logo)
 try {
@@ -45,7 +49,6 @@ if (Test-Path -LiteralPath $outputFile) { throw "Output already exists; it will 
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ("AirlingMsix-" + [guid]::NewGuid().ToString("N"))
 $layout = Join-Path $temp "Package"
 New-Item -ItemType Directory -Path $layout -Force | Out-Null
-
 try {
     Write-Host "=== STAGING EXISTING AIRLING BUILD ==="
     Copy-Item -LiteralPath $exe -Destination (Join-Path $layout "airling-windows.exe")
@@ -61,7 +64,6 @@ try {
     $generateArgs = @("manifest", "generate", $layout, "--package-name", $identityName, "--publisher-name", $publisher, "--version", $packageVersion, "--description", $displayName, "--entrypoint", "airling-windows.exe", "--template", "Packaged", "--logo-path", $logo, "--if-exists", "Overwrite")
     & $winapp.Source @generateArgs
     if ($LASTEXITCODE -ne 0) { throw "winapp manifest generate failed ($LASTEXITCODE)." }
-
     $manifest = Get-ChildItem -LiteralPath $layout -File | Where-Object { $_.Name -ieq "Package.appxmanifest" -or $_.Name -ieq "AppxManifest.xml" } | Select-Object -First 1
     if (-not $manifest) { throw "Generated package manifest was not found in $layout." }
 
@@ -69,7 +71,7 @@ try {
     & $winapp.Source @assetArgs
     if ($LASTEXITCODE -ne 0) { throw "winapp manifest update-assets failed ($LASTEXITCODE)." }
 
-    Write-Host "=== CONFIGURING FULL-TRUST DESKTOP APP ==="
+    Write-Host "=== CONFIGURING FULL-TRUST DESKTOP MANIFEST ==="
     $xml = New-Object System.Xml.XmlDocument
     $xml.PreserveWhitespace = $true
     $xml.Load($manifest.FullName)
@@ -77,30 +79,42 @@ try {
     $foundationNs = "http://schemas.microsoft.com/appx/manifest/foundation/windows10"
     $restrictedNs = "http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
     $uap10Ns = "http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
-
     $identity = $package.SelectSingleNode("./*[local-name()='Identity']")
     if (-not $identity) { throw "Manifest is missing Identity." }
     if ($identity.GetAttribute("Name") -ne $identityName -or $identity.GetAttribute("Publisher") -ne $publisher) { throw "Manifest identity does not match Partner Center." }
     $identity.SetAttribute("Version", $packageVersion)
 
+    $properties = $package.SelectSingleNode("./*[local-name()='Properties']")
+    if (-not $properties) { throw "Manifest is missing Properties." }
+    foreach ($propertyName in @("DisplayName", "PublisherDisplayName", "Description")) {
+        $propertyNode = $properties.SelectSingleNode("./*[local-name()='$propertyName']")
+        if (-not $propertyNode) { $propertyNode = $xml.CreateElement($propertyName, $foundationNs); [void]$properties.AppendChild($propertyNode) }
+        switch ($propertyName) {
+            "DisplayName" { $propertyNode.InnerText = $displayName }
+            "PublisherDisplayName" { $propertyNode.InnerText = $publisherDisplayName }
+            "Description" { $propertyNode.InnerText = $displayName }
+        }
+    }
+
     $applications = $package.SelectSingleNode("./*[local-name()='Applications']")
     $application = if ($applications) { $applications.SelectSingleNode("./*[local-name()='Application']") } else { $null }
     if (-not $application) { throw "Manifest is missing Application." }
     $application.SetAttribute("Executable", "airling-windows.exe")
+    $visualElements = $application.SelectSingleNode(".//*[local-name()='VisualElements']")
+    if ($visualElements) { $visualElements.SetAttribute("DisplayName", $displayName) }
 
-    $uap10Prefix = $package.GetPrefixOfNamespace($uap10Ns)
-    if ([string]::IsNullOrWhiteSpace($uap10Prefix)) {
-        $uap10Prefix = "uap10"
-        $package.SetAttribute("xmlns:uap10", "http://www.w3.org/2000/xmlns/", $uap10Ns)
-    }
+    if ([string]::IsNullOrWhiteSpace($package.GetPrefixOfNamespace($uap10Ns))) { $package.SetAttribute("xmlns:uap10", $uap10Ns) }
     $application.SetAttribute("RuntimeBehavior", $uap10Ns, "packagedClassicApp")
     $application.SetAttribute("TrustLevel", $uap10Ns, "mediumIL")
-
     $rescapPrefix = $package.GetPrefixOfNamespace($restrictedNs)
     if ([string]::IsNullOrWhiteSpace($rescapPrefix)) {
+        $package.SetAttribute("xmlns:rescap", $restrictedNs)
         $rescapPrefix = "rescap"
-        $package.SetAttribute("xmlns:rescap", "http://www.w3.org/2000/xmlns/", $restrictedNs)
     }
+    $ignorable = @(([string]$package.GetAttribute("IgnorableNamespaces") -split '\s+') | Where-Object { $_ })
+    if ($ignorable -notcontains "uap10") { $ignorable += "uap10" }
+    $package.SetAttribute("IgnorableNamespaces", ($ignorable -join " "))
+
     $capabilities = $package.SelectSingleNode("./*[local-name()='Capabilities']")
     if (-not $capabilities) {
         $capabilities = $xml.CreateElement("Capabilities", $foundationNs)
@@ -121,7 +135,6 @@ try {
     if (-not (Test-Path -LiteralPath $outputFile -PathType Leaf)) { throw "MSIX output was not created: $outputFile" }
     $item = Get-Item -LiteralPath $outputFile
     if ($item.Length -le 0) { throw "Generated MSIX is empty." }
-
     Write-Host "MSIX created: $outputFile"
     Write-Host "Size: $([math]::Round($item.Length / 1MB, 2)) MB"
     Write-Host "SHA256: $((Get-FileHash -LiteralPath $outputFile -Algorithm SHA256).Hash)"
