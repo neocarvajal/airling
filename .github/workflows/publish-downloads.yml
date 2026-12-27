@@ -43,6 +43,7 @@ jobs:
           fi
 
           VERSION="${RELEASE_TAG#v}"
+          export VERSION
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Invalid Airling release tag: $RELEASE_TAG"
             exit 1
@@ -66,9 +67,7 @@ jobs:
           versions.sort(compare);
           fs.writeFileSync(file, JSON.stringify(versions, null, 2) + "\n");
           NODE
-        env:
-          VERSION: ${{ github.event.release.tag_name && startsWith(github.event.release.tag_name, 'v') && github.event.release.tag_name || inputs.tag || '' }}
-
+ 
       - name: Commit updated version list
         shell: bash
         run: |
