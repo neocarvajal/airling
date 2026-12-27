@@ -171,6 +171,7 @@ class MainActivity : AppCompatActivity() {
     private var latestPreviewGeneration = 0
     private var receivingEnabled = true
     private var activityResumed = false
+    @Volatile private var androidHostServer: AndroidHostServer? = null
 
     private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -3337,12 +3338,35 @@ class MainActivity : AppCompatActivity() {
         activityResumed = true
         updateScreenAwakeState()
         startAndroidPresenceAdvertisement()
+        if (::networkExecutor.isInitialized && !networkExecutor.isShutdown) {
+            networkExecutor.execute {
+                try {
+                    if (androidHostServer?.isRunning() != true) {
+                        val identity = AndroidTlsIdentityStore.loadOrCreate()
+                        val server = AndroidHostServer(identity)
+                        val port = server.start()
+                        androidHostServer = server
+                        android.util.Log.i("AirlingAndroidHost", "Local HTTPS health endpoint ready on port $port")
+                    }
+                } catch (error: Exception) {
+                    android.util.Log.e("AirlingAndroidHost", "Could not start the local HTTPS listener", error)
+                    androidHostServer?.stop()
+                    androidHostServer = null
+                }
+            }
+        }
     }
 
     override fun onPause() {
         activityResumed = false
         updateScreenAwakeState()
         stopAndroidPresenceAdvertisement()
+        if (::networkExecutor.isInitialized && !networkExecutor.isShutdown) {
+            networkExecutor.execute {
+                androidHostServer?.stop()
+                androidHostServer = null
+            }
+        }
         super.onPause()
     }
 
