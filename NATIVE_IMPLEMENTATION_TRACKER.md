@@ -14,7 +14,7 @@ Status: **In progress — architecture review**
 - [x] Confirm Android already has an encrypted persistent session store backed by Android Keystore.
 - [x] Confirm the existing Windows/Node host contract: HTTPS, one-time six-digit pairing code, bearer session token, authenticated transfers, and WebSocket events.
 - [ ] Define Android HTTPS server lifecycle and bind behavior (foreground/background, screen off, app pause, network changes).
-- [ ] Provision a stable Android TLS identity using Android Keystore; expose its certificate fingerprint for explicit trust verification.
+- [x] Add an Android Keystore-backed P-256 TLS identity with a stable public certificate and SHA-256 fingerprint helper (physical-device validation pending).
 - [ ] Implement one-time pairing code creation/claim, expiry, rate limiting, token hashing, and revocation.
 - [ ] Implement authenticated transfer list, upload, download, integrity verification, and event stream compatible with the current protocol.
 - [ ] Add Android-side host UI for pairing/acceptance and transfer consent.
@@ -83,4 +83,4 @@ Status: **Pending**
 
 - 2026-12-27: Confirmed Android currently advertises presence only; it does not host the HTTPS transfer API.
 - 2026-12-27: Confirmed Android already stores its outbound Windows pairing session with Android Keystore. This does not provide an inbound Android host service.
-- 2026-12-27: Phase 1 must establish the Android HTTPS host and pairing contract before Windows Quick Connect can be completed.
+- 2026-12-27: Phase 1 must establish the Android HTTPS host and pairing contract before Windows Quick Connect can be completed.\n- 2026-12-27: Added the Android Keystore-backed TLS identity primitive; it does not start a listener or advertise an endpoint yet.
