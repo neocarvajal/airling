@@ -33,8 +33,10 @@ foreach ($file in @($exe, $node, $serverEntry, $serverPackage, $logo)) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing build input: $file. Run pnpm windows:installer first." }
 }
 if (-not (Test-Path -LiteralPath $serverModules -PathType Container)) { throw "Bundled server node_modules is missing." }
+$logoForWindows = Join-Path ([System.IO.Path]::GetTempPath()) ("AirlingMsixLogo-" + [guid]::NewGuid().ToString("N") + ".png")
+Copy-Item -LiteralPath $logo -Destination $logoForWindows
 Add-Type -AssemblyName System.Drawing
-$image = [System.Drawing.Image]::FromFile($logo)
+$image = [System.Drawing.Image]::FromFile($logoForWindows)
 try {
     if ($image.Width -lt 400 -or $image.Height -lt 400) { throw "Logo must be at least 400x400; found $($image.Width)x$($image.Height)." }
 } finally { $image.Dispose() }
@@ -61,15 +63,16 @@ try {
     if ($sourceHash -ne $copyHash) { throw "Staged server source does not match the build worktree." }
 
     Write-Host "=== GENERATING PACKAGE MANIFEST ==="
-    $generateArgs = @("manifest", "generate", $layout, "--package-name", $identityName, "--publisher-name", $publisher, "--version", $packageVersion, "--description", $displayName, "--entrypoint", "airling-windows.exe", "--template", "Packaged", "--logo-path", $logo, "--if-exists", "Overwrite")
+    $generateArgs = @("manifest", "generate", $layout, "--package-name", $identityName, "--publisher-name", $publisher, "--version", $packageVersion, "--description", $displayName, "--entrypoint", "airling-windows.exe", "--template", "Packaged", "--logo-path", $logoForWindows, "--if-exists", "Overwrite")
     & $winapp.Source @generateArgs
     if ($LASTEXITCODE -ne 0) { throw "winapp manifest generate failed ($LASTEXITCODE)." }
     $manifest = Get-ChildItem -LiteralPath $layout -File | Where-Object { $_.Name -ieq "Package.appxmanifest" -or $_.Name -ieq "AppxManifest.xml" } | Select-Object -First 1
     if (-not $manifest) { throw "Generated package manifest was not found in $layout." }
 
-    $assetArgs = @("manifest", "update-assets", $logo, "--manifest", $manifest.FullName)
+    $assetArgs = @("manifest", "update-assets", $logoForWindows, "--manifest", $manifest.FullName)
     & $winapp.Source @assetArgs
     if ($LASTEXITCODE -ne 0) { throw "winapp manifest update-assets failed ($LASTEXITCODE)." }
+    Remove-Item -LiteralPath $logoForWindows -Force -ErrorAction SilentlyContinue
 
     Write-Host "=== CONFIGURING FULL-TRUST DESKTOP MANIFEST ==="
     $xml = New-Object System.Xml.XmlDocument
