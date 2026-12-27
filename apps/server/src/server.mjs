@@ -105,14 +105,14 @@ async function provisionTlsCertificate() {
     if (isTlsCertificateCurrent(certificate, privateKey, addresses)) {
       const parsed = new X509Certificate(certificate);
       const fingerprint = createHash("sha256").update(parsed.raw).digest("hex").match(/.{2}/gu).join(":").toUpperCase();
-      process.stdout.write(`Airling TLS certificate: ${tlsCertPath}\\n`);
-      process.stdout.write(`Airling TLS SHA-256 fingerprint: ${fingerprint}\\n`);
+      process.stdout.write(`Airling TLS certificate: ${tlsCertPath}\n`);
+      process.stdout.write(`Airling TLS SHA-256 fingerprint: ${fingerprint}\n`);
       return;
     }
-    process.stdout.write("Airling TLS certificate is expired, mismatched, or missing a current network address; renewing it.\\n");
+    process.stdout.write("Airling TLS certificate is expired, mismatched, or missing a current network address; renewing it.\n");
   } catch (error) {
     if (error.code !== "ENOENT") {
-      process.stderr.write(`Airling TLS certificate could not be reused; renewing it: ${error.message}\\n`);
+      process.stderr.write(`Airling TLS certificate could not be reused; renewing it: ${error.message}\n`);
     }
   }
 
@@ -145,8 +145,8 @@ async function provisionTlsCertificate() {
 
   const parsed = new X509Certificate(generated.cert);
   const fingerprint = createHash("sha256").update(parsed.raw).digest("hex").match(/.{2}/gu).join(":").toUpperCase();
-  process.stdout.write(`Airling TLS certificate: ${tlsCertPath}\\n`);
-  process.stdout.write(`Airling TLS SHA-256 fingerprint: ${fingerprint}\\n`);
+  process.stdout.write(`Airling TLS certificate: ${tlsCertPath}\n`);
+  process.stdout.write(`Airling TLS SHA-256 fingerprint: ${fingerprint}\n`);
 }
 
 function sendJson(response, status, body) {
