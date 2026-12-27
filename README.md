@@ -4,6 +4,12 @@
 
 Airling is a local-first file transfer app for Windows and Android. It sends files directly between devices on the same local network, without routing file contents through cloud storage.
 
+## About Airling
+
+Airling explores a more natural way to move files between devices, combining edge-based handoffs, camera-based hand gestures and direct local-network transfers. The project is actively evolving, with Windows and Android as its supported platforms.
+
+**Project website:** https://neocarvajal.github.io/airling/
+
 <p align="center">
   <img src="docs/airling-banner-app.jpg" alt="Airling — Files move naturally" width="100%">
 </p>
