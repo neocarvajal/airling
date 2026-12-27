@@ -70,3 +70,6 @@ local.properties
 
 # Local-only future implementation plans (keep outside the published website)
 /SCRCPY_IMPLEMENTATION.md
+
+# Local-only implementation planning
+/NATIVE_IMPLEMENTATION_TRACKER.md
