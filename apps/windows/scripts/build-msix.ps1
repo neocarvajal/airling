@@ -47,7 +47,6 @@ $cliVersion = (& $winapp.Source --version 2>&1 | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $cliVersion -notmatch '0\.9\.0') { throw "Expected winapp 0.9.0; found '$cliVersion'." }
 
 $outputFile = Join-Path $OutputDirectory "Airling_Move_Desktop_$($version)_x64.msix"
-if (Test-Path -LiteralPath $outputFile) { throw "Output already exists; it will not be overwritten: $outputFile" }
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ("AirlingMsix-" + [guid]::NewGuid().ToString("N"))
 $layout = Join-Path $temp "Package"
 New-Item -ItemType Directory -Path $layout -Force | Out-Null
@@ -164,7 +163,16 @@ try {
     if (-not (Test-Path -LiteralPath $stagedOutputFile -PathType Leaf)) { throw "MSIX output was not created: $stagedOutputFile" }
     $stagedItem = Get-Item -LiteralPath $stagedOutputFile
     if ($stagedItem.Length -le 0) { throw "Generated MSIX is empty." }
-    [System.IO.File]::Copy($stagedOutputFile, $outputFile, $false)
+    # Copy to a sibling temporary file first; replace the previous package only
+    # after the new MSIX has been created and verified in Windows temp.
+    $pendingOutputFile = "$outputFile.$([guid]::NewGuid().ToString('N')).tmp"
+    try {
+        [System.IO.File]::Copy($stagedOutputFile, $pendingOutputFile, $false)
+        if (-not (Test-Path -LiteralPath $pendingOutputFile -PathType Leaf)) { throw "MSIX staging copy failed: $pendingOutputFile" }
+        Move-Item -LiteralPath $pendingOutputFile -Destination $outputFile -Force
+    } finally {
+        Remove-Item -LiteralPath $pendingOutputFile -Force -ErrorAction SilentlyContinue
+    }
     if (-not (Test-Path -LiteralPath $outputFile -PathType Leaf)) { throw "MSIX was not copied to output directory: $outputFile" }
     $item = Get-Item -LiteralPath $outputFile
     Write-Host "MSIX created: $outputFile"
