@@ -1,0 +1,113 @@
+name: Publish download site
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional release tag to add before rebuilding (for example v0.1.10)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: airling-download-site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and deploy versioned downloads
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out website source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Add the published release to the keep list
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || '' }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$RELEASE_TAG" ]]; then
+            echo "No new tag supplied; rebuilding the currently selected versions."
+            exit 0
+          fi
+
+          VERSION="${RELEASE_TAG#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid Airling release tag: $RELEASE_TAG"
+            exit 1
+          fi
+
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const file = "docs/downloads/versions.json";
+          const version = process.env.VERSION;
+          const versions = JSON.parse(fs.readFileSync(file, "utf8"));
+          if (!Array.isArray(versions) || versions.some((item) => typeof item !== "string")) {
+            throw new Error("docs/downloads/versions.json must be a JSON array of version strings.");
+          }
+          if (!versions.includes(version)) versions.push(version);
+          const compare = (a, b) => {
+            const aa = a.split(".").map(Number);
+            const bb = b.split(".").map(Number);
+            for (let i = 0; i < 3; i++) if (aa[i] !== bb[i]) return bb[i] - aa[i];
+            return 0;
+          };
+          versions.sort(compare);
+          fs.writeFileSync(file, JSON.stringify(versions, null, 2) + "\n");
+          NODE
+        env:
+          VERSION: ${{ github.event.release.tag_name && startsWith(github.event.release.tag_name, 'v') && github.event.release.tag_name || inputs.tag || '' }}
+
+      - name: Commit updated version list
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- docs/downloads/versions.json; then
+            git add docs/downloads/versions.json
+            git commit -m "chore(downloads): retain release ${RELEASE_TAG#v}"
+            git push origin HEAD:main
+          fi
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || '' }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare static website
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site
+          cp -a docs/. _site/
+          rm -rf _site/downloads
+          node scripts/build-download-site.mjs _site
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
