@@ -387,7 +387,7 @@ export default function App() {
   }, [themeMode]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [activePage, setActivePage] = useState<"transfer" | "files" | "settings">("transfer");
+  const [activePage, setActivePage] = useState<"transfer" | "nearby" | "files" | "settings">("transfer");
   const [activitySearch, setActivitySearch] = useState("");
   const [filesView, setFilesView] = useState<"received" | "activity">("received");
   const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
@@ -1415,15 +1415,22 @@ export default function App() {
         <button type="button" className={"sidebar-link " + (activePage === "transfer" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("transfer"); }} aria-current={activePage === "transfer" ? "page" : undefined} title="Transfer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg><span>Transfer</span>
         </button>
+        <button type="button" className={"sidebar-link " + (activePage === "nearby" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("nearby"); }} aria-current={activePage === "nearby" ? "page" : undefined} title="Nearby devices">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.4 8.4a5 5 0 0 0 0 7.2M15.6 8.4a5 5 0 0 1 0 7.2"/></svg><span>Nearby</span>
+        </button>
         <button type="button" className={"sidebar-link " + (activePage === "files" ? "active" : "")} onClick={openTransferCenter} aria-current={activePage === "files" ? "page" : undefined} title="Files">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M3 10h18"/></svg><span>Files</span>
         </button>
         <button type="button" className={"sidebar-link " + (activePage === "settings" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("settings"); }} aria-current={activePage === "settings" ? "page" : undefined} title="Settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z"/></svg><span>Settings</span>
         </button>
+        <div className="sidebar-spacer" />
+        <button type="button" role="switch" aria-checked={themeMode === "dark"} aria-label="Dark theme" title={themeMode === "dark" ? "Switch to light theme" : "Switch to dark theme"} className={"sidebar-theme-toggle " + (themeMode === "dark" ? "on" : "")} onClick={() => setThemeMode(themeMode === "dark" ? "light" : "dark")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z"/></svg><span className="sidebar-theme-track"><i /></span>
+        </button>
       </aside>
       <header className="topbar">
-        <div className="topbar-title"><strong>{activePage === "settings" ? "Settings" : activePage === "files" ? "Files" : "Airling"}</strong><small>{activePage === "settings" ? "Manage your Airling PC" : activePage === "files" ? "Received files on this PC" : "Private file transfer"}</small></div>
+        <div className="topbar-title"><strong>{activePage === "settings" ? "Settings" : activePage === "files" ? "Files" : activePage === "nearby" ? "Nearby devices" : "Airling"}</strong><small>{activePage === "settings" ? "Manage your Airling PC" : activePage === "files" ? "Received files on this PC" : activePage === "nearby" ? "Discover and pair devices on your local network" : "Private file transfer"}</small></div>
         <div className="topbar-meta">
           <span role="status" aria-live="polite" className={"topbar-status " + (hostServerStatus.status === "running" ? "is-ready" : hostServerStatus.status === "error" ? "is-error" : "")}>
             <i /> {hostServerStatus.status === "running" ? "PC ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Service issue"}
@@ -1676,9 +1683,7 @@ export default function App() {
       </>
       )}
 
-      {activePage === "transfer" && (
-      <>
-      <section className="devices" aria-live="polite">
+      {activePage === "nearby" && (\n      <>\n      <section className="devices" aria-live="polite">
         <div className="section-heading devices-heading">
           <div><h2>Nearby devices</h2><span>{servers.length}</span></div>
           <Button className="scan" color="jade" variant="solid" size="2" onClick={discover} disabled={scanning || pairing}>
