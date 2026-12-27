@@ -144,6 +144,15 @@ try {
         $runFullTrust.SetAttribute("Name", "runFullTrust")
         [void]$capabilities.AppendChild($runFullTrust)
     }
+
+    # Declare camera access so Windows can expose Airling in camera privacy settings.
+    # Medium-IL desktop apps should declare privacy-sensitive capabilities for package identity.
+    $webcam = $capabilities.SelectSingleNode("./*[local-name()='DeviceCapability' and @Name='webcam']")
+    if (-not $webcam) {
+        $webcam = $xml.CreateElement("DeviceCapability", $foundationNs)
+        $webcam.SetAttribute("Name", "webcam")
+        [void]$capabilities.AppendChild($webcam)
+    }
     $xml.Save($manifest.FullName)
 
     Write-Host "=== CREATING UNSIGNED MSIX FOR STORE SUBMISSION ==="
