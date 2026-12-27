@@ -61,14 +61,10 @@ internal object AndroidTlsIdentityStore {
             "The Airling Android TLS certificate is not currently valid."
         }
 
-        // Build a KeyStore view for KeyManagerFactory. The private key object
-        // remains a Keystore-backed handle; its key material is never exported.
-        val tlsKeyStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
-            load(null, null)
-            setKeyEntry(KEY_ALIAS, signingKey, CharArray(0), arrayOf(publicCertificate))
-        }
+        // Initialize directly from AndroidKeyStore. Keystore-backed private
+        // keys are non-exportable and cannot be copied into a software keystore.
         val keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
-        keyManagerFactory.init(tlsKeyStore, CharArray(0))
+        keyManagerFactory.init(keyStore, null)
 
         return AndroidTlsIdentity(
             certificate = publicCertificate,
