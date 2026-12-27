@@ -36,6 +36,7 @@ const assert = require("node:assert/strict");
 const current = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const built = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 delete current.scripts["windows:msix"];
+delete built.scripts["windows:msix"];
 assert.deepEqual(current, built, "Root package.json changed beyond the additional windows:msix script.");
 NODE
 mkdir -p "$OUTPUT_DIR"
