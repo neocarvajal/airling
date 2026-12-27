@@ -23,6 +23,8 @@ jobs:
   publish:
     name: Build and deploy versioned downloads
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
     timeout-minutes: 20
     steps:
       - name: Check out website source
