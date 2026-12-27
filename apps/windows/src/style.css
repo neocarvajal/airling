@@ -8642,3 +8642,36 @@ html[data-theme] main.shell > .app-sidebar {
     border-radius: 20px !important;
   }
 }
+
+/* Nearby navigation and quick appearance control. */
+.app-sidebar .sidebar-spacer { flex: 1 1 auto; min-height: 18px; }
+.app-sidebar .sidebar-theme-toggle {
+  width: 54px; min-height: 58px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 7px;
+  border: 0; border-radius: 14px; color: var(--air-muted);
+  background: transparent; cursor: pointer;
+  transition: color .18s ease, background .18s ease;
+}
+.app-sidebar .sidebar-theme-toggle:hover {
+  color: var(--air-text); background: var(--air-surface-2);
+}
+.app-sidebar .sidebar-theme-toggle > svg {
+  width: 19px; height: 19px; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.sidebar-theme-track {
+  position: relative; display: block; width: 30px; height: 16px;
+  border: 1px solid var(--air-line); border-radius: 999px;
+  background: var(--air-surface-2); transition: background .18s ease;
+}
+.sidebar-theme-track i {
+  position: absolute; top: 2px; left: 2px; width: 10px; height: 10px;
+  border-radius: 50%; background: var(--air-muted);
+  transition: transform .18s ease, background .18s ease;
+}
+.sidebar-theme-toggle.on .sidebar-theme-track {
+  background: color-mix(in srgb,var(--air-accent) 24%,var(--air-surface));
+}
+.sidebar-theme-toggle.on .sidebar-theme-track i {
+  transform: translateX(14px); background: var(--air-accent);
+}
