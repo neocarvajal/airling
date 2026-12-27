@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 $SourceRepositoryRoot = (Resolve-Path -LiteralPath $SourceRepositoryRoot).Path
 $BuildRoot = (Resolve-Path -LiteralPath $BuildRoot).Path
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
-$OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
+$OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
 $configPath = Join-Path $SourceRepositoryRoot "apps\windows\src-tauri\tauri.conf.json"
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 $version = [string]$config.version
@@ -147,12 +147,17 @@ try {
     $xml.Save($manifest.FullName)
 
     Write-Host "=== CREATING UNSIGNED MSIX FOR STORE SUBMISSION ==="
-    $packageArgs = @("package", $layout, "--manifest", $manifest.FullName, "--no-sign", "--output", $outputFile)
+    # winapp must write to a native Windows path; the final destination may be a WSL UNC path.
+    $stagedOutputFile = Join-Path $temp "Airling_Move_Desktop_$($version)_x64.msix"
+    $packageArgs = @("package", $layout, "--manifest", $manifest.FullName, "--no-sign", "--output", $stagedOutputFile)
     & $winapp.Source @packageArgs
     if ($LASTEXITCODE -ne 0) { throw "winapp package failed ($LASTEXITCODE)." }
-    if (-not (Test-Path -LiteralPath $outputFile -PathType Leaf)) { throw "MSIX output was not created: $outputFile" }
+    if (-not (Test-Path -LiteralPath $stagedOutputFile -PathType Leaf)) { throw "MSIX output was not created: $stagedOutputFile" }
+    $stagedItem = Get-Item -LiteralPath $stagedOutputFile
+    if ($stagedItem.Length -le 0) { throw "Generated MSIX is empty." }
+    [System.IO.File]::Copy($stagedOutputFile, $outputFile, $false)
+    if (-not (Test-Path -LiteralPath $outputFile -PathType Leaf)) { throw "MSIX was not copied to output directory: $outputFile" }
     $item = Get-Item -LiteralPath $outputFile
-    if ($item.Length -le 0) { throw "Generated MSIX is empty." }
     Write-Host "MSIX created: $outputFile"
     Write-Host "Size: $([math]::Round($item.Length / 1MB, 2)) MB"
     Write-Host "SHA256: $((Get-FileHash -LiteralPath $outputFile -Algorithm SHA256).Hash)"
