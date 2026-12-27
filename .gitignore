@@ -63,12 +63,10 @@ local.properties
 **/target/
 **/.gradle/
 
-# Local QR liquid-glass prototype
+# Local prototypes and private contributor notes
 /docs/QR de cristal líquido.html
-/docs/QR de cristal líquido.html
-
-# Local-only contributor guidance and distribution notes
 /AGENTS.md
 /docs/WINDOWS_CODE_SIGNING.md
-# Future implementation notes kept local and excluded from commits
-/docs/SCRCPY_IMPLEMENTATION.md
+
+# Local-only future implementation plans (keep outside the published website)
+/SCRCPY_IMPLEMENTATION.md
