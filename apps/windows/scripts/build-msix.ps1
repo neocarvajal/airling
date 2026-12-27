@@ -64,8 +64,15 @@ try {
 
     Write-Host "=== GENERATING PACKAGE MANIFEST ==="
     $generateArgs = @("manifest", "generate", $layout, "--package-name", $identityName, "--publisher-name", $publisher, "--version", $packageVersion, "--description", $displayName, "--entrypoint", "airling-windows.exe", "--template", "Packaged", "--logo-path", $logoForWindows, "--if-exists", "Overwrite")
-    & $winapp.Source @generateArgs
-    if ($LASTEXITCODE -ne 0) { throw "winapp manifest generate failed ($LASTEXITCODE)." }
+    # winapp 0.9.0 validates --entrypoint relative to its current working directory.
+    # Run it from the staged package so the already-copied executable is discoverable.
+    Push-Location -LiteralPath $layout
+    try {
+        & $winapp.Source @generateArgs
+        if ($LASTEXITCODE -ne 0) { throw "winapp manifest generate failed ($LASTEXITCODE)." }
+    } finally {
+        Pop-Location
+    }
     $manifest = Get-ChildItem -LiteralPath $layout -File | Where-Object { $_.Name -ieq "Package.appxmanifest" -or $_.Name -ieq "AppxManifest.xml" } | Select-Object -First 1
     if (-not $manifest) { throw "Generated package manifest was not found in $layout." }
 
