@@ -1683,7 +1683,9 @@ export default function App() {
       </>
       )}
 
-      {activePage === "nearby" && (\n      <>\n      <section className="devices" aria-live="polite">
+      {activePage === "nearby" && (
+      <>
+      <section className="devices" aria-live="polite">
         <div className="section-heading devices-heading">
           <div><h2>Nearby devices</h2><span>{servers.length}</span></div>
           <Button className="scan" color="jade" variant="solid" size="2" onClick={discover} disabled={scanning || pairing}>
