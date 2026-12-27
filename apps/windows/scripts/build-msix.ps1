@@ -103,12 +103,18 @@ try {
     $visualElements = $application.SelectSingleNode(".//*[local-name()='VisualElements']")
     if ($visualElements) { $visualElements.SetAttribute("DisplayName", $displayName) }
 
-    if ([string]::IsNullOrWhiteSpace($package.GetPrefixOfNamespace($uap10Ns))) { $package.SetAttribute("xmlns:uap10", $uap10Ns) }
+    if ([string]::IsNullOrWhiteSpace($package.GetPrefixOfNamespace($uap10Ns))) {
+        $uap10Declaration = $xml.CreateAttribute("xmlns", "uap10", "http://www.w3.org/2000/xmlns/")
+        $uap10Declaration.Value = $uap10Ns
+        [void]$package.Attributes.Append($uap10Declaration)
+    }
     $application.SetAttribute("RuntimeBehavior", $uap10Ns, "packagedClassicApp")
     $application.SetAttribute("TrustLevel", $uap10Ns, "mediumIL")
     $rescapPrefix = $package.GetPrefixOfNamespace($restrictedNs)
     if ([string]::IsNullOrWhiteSpace($rescapPrefix)) {
-        $package.SetAttribute("xmlns:rescap", $restrictedNs)
+        $rescapDeclaration = $xml.CreateAttribute("xmlns", "rescap", "http://www.w3.org/2000/xmlns/")
+        $rescapDeclaration.Value = $restrictedNs
+        [void]$package.Attributes.Append($rescapDeclaration)
         $rescapPrefix = "rescap"
     }
     $ignorable = @(([string]$package.GetAttribute("IgnorableNamespaces") -split '\s+') | Where-Object { $_ })
