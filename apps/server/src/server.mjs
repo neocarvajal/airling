@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
+import { createHash, createPrivateKey, randomBytes, randomInt, randomUUID, X509Certificate } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, rename, rm, stat, readFile, readdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -63,6 +63,29 @@ async function setMdnsEnabled(enabled) {
 const metadataPath = join(storageDirectory, "transfers.json");
 const sessionsPath = join(storageDirectory, "sessions.json");
 
+function currentTlsAddresses() {
+  const addresses = new Set(["127.0.0.1", "::1"]);
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (!entry.internal) addresses.add(entry.address.split("%")[0]);
+    }
+  }
+  return addresses;
+}
+
+function isTlsCertificateCurrent(certificatePem, privateKeyPem, addresses) {
+  try {
+    const certificate = new X509Certificate(certificatePem);
+    const privateKey = createPrivateKey(privateKeyPem);
+    if (!certificate.checkPrivateKey(privateKey)) return false;
+    if (Date.parse(certificate.validTo) <= Date.now()) return false;
+    if (!certificate.checkHost("localhost")) return false;
+    return [...addresses].every((address) => Boolean(certificate.checkIP(address)));
+  } catch {
+    return false;
+  }
+}
+
 async function provisionTlsCertificate() {
   if (tlsCertPath || tlsKeyPath || process.env.AIRLING_TLS_AUTO === "false") return;
   const isLanHost = host !== "127.0.0.1" && host !== "::1" && host !== "localhost";
@@ -73,28 +96,26 @@ async function provisionTlsCertificate() {
   tlsCertPath = join(tlsDirectory, "server-cert.pem");
   tlsKeyPath = join(tlsDirectory, "server-key.pem");
 
+  const addresses = currentTlsAddresses();
   try {
     const [certificate, privateKey] = await Promise.all([
       readFile(tlsCertPath, "utf8"),
       readFile(tlsKeyPath, "utf8")
     ]);
-    if (certificate.includes("-----BEGIN CERTIFICATE-----") && privateKey.includes("-----BEGIN PRIVATE KEY-----")) {
-      const der = Buffer.from(certificate.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s/g, ""), "base64");
-      const fingerprint = createHash("sha256").update(der).digest("hex").match(/.{2}/gu).join(":").toUpperCase();
-      process.stdout.write(`Airling TLS certificate: ${tlsCertPath}\n`);
-      process.stdout.write(`Airling TLS SHA-256 fingerprint: ${fingerprint}\n`);
+    if (isTlsCertificateCurrent(certificate, privateKey, addresses)) {
+      const parsed = new X509Certificate(certificate);
+      const fingerprint = createHash("sha256").update(parsed.raw).digest("hex").match(/.{2}/gu).join(":").toUpperCase();
+      process.stdout.write(`Airling TLS certificate: ${tlsCertPath}\\n`);
+      process.stdout.write(`Airling TLS SHA-256 fingerprint: ${fingerprint}\\n`);
       return;
     }
+    process.stdout.write("Airling TLS certificate is expired, mismatched, or missing a current network address; renewing it.\\n");
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
-
-  const addresses = new Set(["127.0.0.1", "::1"]);
-  for (const entries of Object.values(networkInterfaces())) {
-    for (const entry of entries ?? []) {
-      if (!entry.internal) addresses.add(entry.address.split("%")[0]);
+    if (error.code !== "ENOENT") {
+      process.stderr.write(`Airling TLS certificate could not be reused; renewing it: ${error.message}\\n`);
     }
   }
+
   const altNames = [...addresses].map((address) => ({ type: 7, ip: address }));
   altNames.push({ type: 2, value: "localhost" });
   const generated = await selfsigned.generate(
@@ -112,12 +133,20 @@ async function provisionTlsCertificate() {
       ]
     }
   );
-  await writeFile(tlsCertPath, generated.cert, { mode: 0o644 });
-  await writeFile(tlsKeyPath, generated.private, { mode: 0o600 });
-  const der = Buffer.from(generated.cert.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s/g, ""), "base64");
-  const fingerprint = createHash("sha256").update(der).digest("hex").match(/.{2}/gu).join(":").toUpperCase();
-  process.stdout.write(`Airling TLS certificate: ${tlsCertPath}\n`);
-  process.stdout.write(`Airling TLS SHA-256 fingerprint: ${fingerprint}\n`);
+
+  // Write both files to temporary paths first. If the process is interrupted,
+  // the next startup detects the incomplete/mismatched pair and renews it.
+  const temporaryCertPath = `${tlsCertPath}.${process.pid}.tmp`;
+  const temporaryKeyPath = `${tlsKeyPath}.${process.pid}.tmp`;
+  await writeFile(temporaryCertPath, generated.cert, { mode: 0o644 });
+  await writeFile(temporaryKeyPath, generated.private, { mode: 0o600 });
+  await rename(temporaryKeyPath, tlsKeyPath);
+  await rename(temporaryCertPath, tlsCertPath);
+
+  const parsed = new X509Certificate(generated.cert);
+  const fingerprint = createHash("sha256").update(parsed.raw).digest("hex").match(/.{2}/gu).join(":").toUpperCase();
+  process.stdout.write(`Airling TLS certificate: ${tlsCertPath}\\n`);
+  process.stdout.write(`Airling TLS SHA-256 fingerprint: ${fingerprint}\\n`);
 }
 
 function sendJson(response, status, body) {
