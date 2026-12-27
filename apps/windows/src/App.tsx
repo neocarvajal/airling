@@ -1415,7 +1415,7 @@ export default function App() {
         <button type="button" className={"sidebar-link " + (activePage === "transfer" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("transfer"); }} aria-current={activePage === "transfer" ? "page" : undefined} title="Transfer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg><span>Transfer</span>
         </button>
-        <button type="button" className={"sidebar-link " + (activePage === "nearby" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("nearby"); }} aria-current={activePage === "nearby" ? "page" : undefined} title="Nearby devices">
+        <button type="button" className={"sidebar-link " + (activePage === "nearby" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("nearby"); void discover(); }} aria-current={activePage === "nearby" ? "page" : undefined} title="Nearby devices">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.4 8.4a5 5 0 0 0 0 7.2M15.6 8.4a5 5 0 0 1 0 7.2"/></svg><span>Nearby</span>
         </button>
         <button type="button" className={"sidebar-link " + (activePage === "files" ? "active" : "")} onClick={openTransferCenter} aria-current={activePage === "files" ? "page" : undefined} title="Files">
