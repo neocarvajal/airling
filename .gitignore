@@ -70,3 +70,5 @@ local.properties
 # Local-only contributor guidance and distribution notes
 /AGENTS.md
 /docs/WINDOWS_CODE_SIGNING.md
+# Future implementation notes kept local and excluded from commits
+/docs/SCRCPY_IMPLEMENTATION.md
