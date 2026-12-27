@@ -43,6 +43,8 @@ function pageShell({ title, description, depth, content }) {
   const home = depth === 1 ? "../" : "../../";
   const downloads = depth === 1 ? "./" : "../";
   const support = depth === 1 ? "../support/" : "../../support/";
+  const license = depth === 1 ? "../license/" : "../../license/";
+  const privacy = depth === 1 ? "../privacy/" : "../../privacy/";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -51,7 +53,8 @@ function pageShell({ title, description, depth, content }) {
   <meta name="theme-color" content="#0b0d10">
   <meta name="description" content="${escapeHtml(description)}">
   <title>${escapeHtml(title)} — Airling</title>
-  <link rel="icon" href="${root}airling-logo.png">
+  <link rel="icon" type="image/png" href="${root}airling-logo.png">
+  <link rel="apple-touch-icon" href="${root}airling-logo.png">
   <link rel="stylesheet" href="${css}">
 </head>
 <body>
@@ -71,7 +74,8 @@ function pageShell({ title, description, depth, content }) {
     <div class="wrap footer-inner">
       <a class="brand" href="${home}"><img src="${root}airling-logo.png" alt="">airling</a>
       <div class="footer-links">
-        <a href="${downloads}">Downloads</a><a href="${support}">Support</a>
+        <a href="${home}">Home</a><a href="${downloads}">Downloads</a><a href="${support}">Support</a>
+        <a href="${license}">License</a><a href="${privacy}">Privacy</a>
         <a href="https://github.com/${repository}">GitHub</a>
       </div>
       <span>© 2026 Airling. Files move naturally.</span>
