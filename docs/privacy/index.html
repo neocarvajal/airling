@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0d10">
+  <meta name="description" content="Privacy policy for Airling on Windows and Android.">
+  <title>Privacy Policy — Airling</title><link rel="icon" href="../../apps/windows/public/airling-icon.png"><link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header"><div class="wrap nav"><a class="brand" href="../"><img src="../../apps/windows/public/airling-icon.png" alt="">airling</a><nav class="nav-links" aria-label="Main navigation"><a href="../#features">Features</a><a href="../support/">Support</a><a class="nav-cta" href="../">Back to Airling ↗</a></nav></div></header>
+  <main id="main">
+    <section class="page-hero"><div class="wrap"><div class="eyebrow">Legal / Transparency</div><h1>Privacy policy.</h1><p class="lead">Airling is designed to move files directly between devices on your local network. This page explains what the apps process, where it stays, and which external services are involved.</p></div></section>
+    <div class="wrap legal-layout">
+      <nav class="legal-nav" aria-label="On this page"><a href="#overview">Overview</a><a href="#information">Information processed</a><a href="#camera">Camera and gestures</a><a href="#transfers">Files and retention</a><a href="#third-parties">Third parties</a><a href="#security">Security</a><a href="#choices">Your choices</a><a href="#children">Children</a><a href="#changes">Changes and contact</a></nav>
+      <article class="prose">
+        <h2 id="overview">1. Overview</h2>
+        <p><strong>Effective date: December 26, 2026</strong></p>
+        <p>Airling (“the app”) is a Windows and Android file-transfer application maintained as an independent software project. This policy applies to the Airling desktop app, Android app, and the official Airling website hosted at <a href="https://neocarvajal.github.io/airling/">neocarvajal.github.io/airling</a>.</p>
+        <p>Airling does not require you to create an account with the developer. The current app builds do not include advertising, third-party analytics, or an in-app account system. The developer does not receive the files you transfer or the app's local pairing records through an Airling cloud service.</p>
+        <p>Airling is local-first, not a promise that no data is ever processed. The apps exchange connection details and file metadata, and they contact external hosting services to retrieve the hand-tracking resources described below.</p>
+
+        <h2 id="information">2. Information processed by the apps</h2>
+        <ul>
+          <li><strong>Pairing and connection information:</strong> the Windows host's local network address, port, device/service name, public TLS certificate and its fingerprint, a short-lived pairing code, and a random session token. These are used to establish and authenticate a connection between your own devices.</li>
+          <li><strong>Transfer information:</strong> file name, file size, SHA-256 checksum, transfer identifier and timestamp. This metadata is used to validate, list and display transfers.</li>
+          <li><strong>File contents:</strong> the files you choose to send. They are streamed between the paired Windows and Android devices over the local network. Airling does not upload those file contents to a developer-operated cloud-storage service.</li>
+          <li><strong>Technical and diagnostic information:</strong> the Windows host maintains a local server log for operational diagnostics. Your operating system and local network also process ordinary connection information, such as local IP addresses.</li>
+          <li><strong>Preferences:</strong> the apps save local settings such as theme selection and receiving preferences.</li>
+        </ul>
+        <p>Airling does not ask for your name, email address, contacts, precise location, or advertising identifier as part of its normal file-transfer workflow.</p>
+
+        <h2 id="camera">3. Camera and hand gestures</h2>
+        <p>Camera access is used to scan a pairing QR code and, when you choose Air Grab, to recognize hand movements. Camera frames are processed on your device by the QR scanner or hand-landmark model. The app does not send camera frames, photos, or hand-tracking results to the Airling developer or to a remote recognition API.</p>
+        <p>The camera is used only while the relevant scanning or gesture feature is active. You can deny or revoke camera permission in your device settings; QR scanning and gesture sending will then be unavailable, while other features that do not need the camera may continue to work.</p>
+
+        <h2 id="transfers">4. File storage and retention</h2>
+        <p>When a file is received by the Windows host, its contents and transfer metadata are stored in the Airling application data directory on that PC. The host also stores a SHA-256 digest of each paired session token and its TLS certificate and private key. The raw session token is not stored by the server.</p>
+        <p>Android stores the paired host details, pinned public certificate and session token in an encrypted local preference, protected using AES-GCM and a key held by Android Keystore. Files selected for sending are read from the location you choose; received files are saved only when you choose a destination.</p>
+        <p>Transfer records and received file data remain on the host until you remove them or uninstall/clear the app's local data. The current app does not provide an automatic retention period or cloud backup. Removing the Airling host data directory also removes its local transfer records, stored transfer files, pairing records and TLS material. Take care: deleting this data may prevent a previously paired phone from reconnecting.</p>
+
+        <h2 id="third-parties">5. Third-party services and website hosting</h2>
+        <p>The apps retrieve MediaPipe hand-tracking resources from Google-hosted infrastructure (<a href="https://storage.googleapis.com/">storage.googleapis.com</a>). The Windows app also retrieves the MediaPipe WebAssembly runtime from jsDelivr (<a href="https://www.jsdelivr.com/">jsdelivr.com</a>). These requests are made to download the resources required for gesture recognition. The providers may receive standard request information such as your IP address, user-agent or network metadata under their own privacy terms. Airling does not send your selected files or camera frames in these resource requests.</p>
+        <p>The official website is hosted by GitHub Pages. When you visit it, GitHub may process server logs and technical information, including IP addresses, for hosting, security and service operation. The website does not intentionally use advertising pixels, analytics scripts, or non-essential cookies. The page uses a remotely hosted font stylesheet; your browser may contact Google Fonts to retrieve the font files, and Google may receive standard request information. The site remains usable with system fonts if that request is blocked.</p>
+        <p>These services operate under their own privacy policies and terms. Airling does not control their independent processing.</p>
+
+        <h2 id="security">6. Security</h2>
+        <p>Pairing uses a short-lived, single-use code and verifies the host certificate. LAN transfers use authenticated HTTPS and WebSocket connections when the host is configured for LAN use. The server stores a SHA-256 digest of the bearer token rather than the raw token, and Android encrypts its saved session using Android Keystore-backed AES-GCM protection.</p>
+        <p>No method of storage or transmission is completely secure. Keep your devices and local network protected, pair only with devices you trust, and do not share pairing codes, session credentials, or the host's private TLS key.</p>
+
+        <h2 id="choices">7. Your choices and controls</h2>
+        <ul>
+          <li>You choose which files to select, send, receive and save.</li>
+          <li>You can turn off camera permission in Windows or Android settings.</li>
+          <li>You can disable receiving or stop using Airling at any time.</li>
+          <li>You can revoke local access by clearing the app's pairing data or removing the host's local application data. Clearing host data also deletes locally stored transfers and server credentials.</li>
+          <li>You can block the optional external model/runtime downloads, but gesture recognition will not work until the required resources are available.</li>
+        </ul>
+        <p>Because Airling does not operate a central account or transfer service, the developer generally has no copy of your locally stored files or pairing data to retrieve, correct or delete.</p>
+
+        <h2 id="children">8. Children</h2>
+        <p>Airling is a general-purpose utility and is not designed to collect personal information from children. The app has no account registration, advertising profile or social features.</p>
+
+        <h2 id="changes">9. Changes and contact</h2>
+        <p>This policy may be updated when app functionality, dependencies or legal requirements change. The effective date at the top of this page indicates the latest revision. Material changes will be reflected here.</p>
+        <p>For privacy questions or requests, contact the project maintainer through the <a href="https://github.com/neocarvajal">GitHub developer profile</a>. Please do not post private information, files, pairing codes or credentials in public issue trackers.</p>
+        <p>For general product help, visit the <a href="../support/">Airling support page</a>.</p>
+        <p class="updated">Last updated: December 26, 2026 · Applies to current early-access builds.</p>
+      </article>
+    </div>
+  </main>
+  <footer class="site-footer"><div class="wrap footer-inner"><a class="brand" href="../"><img src="../../apps/windows/public/airling-icon.png" alt="">airling</a><div class="footer-links"><a href="../">Home</a><a href="../support/">Support</a><a href="https://github.com/neocarvajal/airling">GitHub</a></div><span>© 2026 Airling</span></div></footer>
+</body>
+</html>
