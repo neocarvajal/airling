@@ -112,7 +112,9 @@ try {
         $rescapPrefix = "rescap"
     }
     $ignorable = @(([string]$package.GetAttribute("IgnorableNamespaces") -split '\s+') | Where-Object { $_ })
-    if ($ignorable -notcontains "uap10") { $ignorable += "uap10" }
+    foreach ($prefix in @("uap10", "rescap")) {
+        if ($ignorable -notcontains $prefix) { $ignorable += $prefix }
+    }
     $package.SetAttribute("IgnorableNamespaces", ($ignorable -join " "))
 
     $capabilities = $package.SelectSingleNode("./*[local-name()='Capabilities']")
