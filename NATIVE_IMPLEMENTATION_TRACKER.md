@@ -8,12 +8,12 @@ Scope: Native Airling capabilities (scrcpy is explicitly out of scope).
 Goal: allow a previously paired Windows or Android device to connect securely to the other device, discover real capabilities, and support bidirectional file actions without repeating QR pairing.
 
 ### Phase 1 — Android inbound service
-Status: **In progress — architecture review**
+Status: **In progress — initial HTTPS listener implemented; pairing and transfer API pending**
 
 - [x] Confirm Android currently advertises mDNS presence only; its current announcement is not a transfer endpoint.
 - [x] Confirm Android already has an encrypted persistent session store backed by Android Keystore.
 - [x] Confirm the existing Windows/Node host contract: HTTPS, one-time six-digit pairing code, bearer session token, authenticated transfers, and WebSocket events.
-- [ ] Define Android HTTPS server lifecycle and bind behavior (foreground/background, screen off, app pause, network changes).
+- [x] Define initial listener lifecycle: start while the app is foregrounded, bind on an ephemeral LAN port, and stop on activity pause. Background/foreground-service operation, screen-off behavior, and network-change recovery remain pending.
 - [x] Add an Android Keystore-backed P-256 TLS identity with a stable public certificate and SHA-256 fingerprint helper (physical-device validation pending).
 - [ ] Implement one-time pairing code creation/claim, expiry, rate limiting, token hashing, and revocation.
 - [ ] Implement authenticated transfer list, upload, download, integrity verification, and event stream compatible with the current protocol.
@@ -83,4 +83,4 @@ Status: **Pending**
 
 - 2026-12-27: Confirmed Android currently advertises presence only; it does not host the HTTPS transfer API.
 - 2026-12-27: Confirmed Android already stores its outbound Windows pairing session with Android Keystore. This does not provide an inbound Android host service.
-- 2026-12-27: Phase 1 must establish the Android HTTPS host and pairing contract before Windows Quick Connect can be completed.\n- 2026-12-27: Added the Android Keystore-backed TLS identity primitive; it does not start a listener or advertise an endpoint yet.
+- 2026-12-27: Phase 1 must establish the Android HTTPS host and pairing contract before Windows Quick Connect can be completed.\n- 2026-12-27: Added the Android Keystore-backed TLS identity primitive.\n- 2026-12-27: Added an initial NanoHTTPD HTTPS listener exposing only `/health`; it starts while MainActivity is resumed and stops on pause. It is deliberately not advertised through mDNS because pairing and transfer routes are not implemented yet.
