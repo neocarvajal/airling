@@ -22,7 +22,7 @@ git -C "$REPO_ROOT" merge-base --is-ancestor "$BUILD_COMMIT" "$SOURCE_COMMIT" ||
 mapfile -t CHANGED_PATHS < <(git -C "$REPO_ROOT" diff --name-only "$BUILD_COMMIT..$SOURCE_COMMIT")
 while IFS= read -r path; do
   case "$path" in
-    package.json|scripts/build-windows-msix.sh|apps/windows/scripts/build-msix.ps1|.github/workflows/publish-downloads.yml) ;;
+    package.json|scripts/build-windows-msix.sh|apps/windows/scripts/build-msix.ps1|.github/workflows/publish-downloads.yml|.gitignore) ;;
     *)
       echo "ERROR: Windows build inputs changed since the existing EXE was compiled: $path"
       echo "Run pnpm windows:installer before creating the MSIX."
