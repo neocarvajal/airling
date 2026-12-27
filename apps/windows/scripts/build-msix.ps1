@@ -28,7 +28,7 @@ $node = Join-Path $resources "node.exe"
 $serverEntry = Join-Path $resources "airling-server\src\server.mjs"
 $serverPackage = Join-Path $resources "airling-server\package.json"
 $serverModules = Join-Path $resources "airling-server\node_modules"
-$logo = Join-Path $SourceRepositoryRoot "apps\windows\src-tauri\icons\icon.png"
+$logo = Join-Path $SourceRepositoryRoot "docs\airling-logo-ms.png"
 foreach ($file in @($exe, $node, $serverEntry, $serverPackage, $logo)) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing build input: $file. Run pnpm windows:installer first." }
 }
