@@ -13,6 +13,8 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -27,6 +29,17 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class AirlingBackgroundService : Service() {
     private val worker = Executors.newSingleThreadExecutor()
     private val startupPending = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var presenceRetryAttempt = 0
+    @Volatile private var shuttingDown = false
+    @Volatile private var presenceFingerprint: String? = null
+    private val presenceRetry = Runnable {
+        if (shuttingDown || registrationListener != null) return@Runnable
+        val currentPort = port
+        val fingerprint = presenceFingerprint ?: return@Runnable
+        if (currentPort !in 1..65535) return@Runnable
+        worker.execute { advertisePresence(currentPort, fingerprint) }
+    }
     private var nsdManager: NsdManager? = null
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var multicastLock: WifiManager.MulticastLock? = null
@@ -68,7 +81,9 @@ internal class AirlingBackgroundService : Service() {
                 val listeningPort = host.start()
                 server = host
                 port = listeningPort
-                advertisePresence(listeningPort, identity.sha256Fingerprint())
+                val fingerprint = identity.sha256Fingerprint()
+                presenceFingerprint = fingerprint
+                advertisePresence(listeningPort, fingerprint)
                 Log.i(TAG, "Background host is ready on port $listeningPort")
                 updateNotification("Connected and ready")
             } catch (error: Exception) {
@@ -133,7 +148,7 @@ internal class AirlingBackgroundService : Service() {
 
     @Suppress("DEPRECATION")
     private fun advertisePresence(listeningPort: Int, fingerprint: String) {
-        if (registrationListener != null || listeningPort !in 1..65535) return
+        if (shuttingDown || registrationListener != null || listeningPort !in 1..65535) return
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         multicastLock = wifi.createMulticastLock("airling-background-presence").apply {
             setReferenceCounted(false)
@@ -154,19 +169,28 @@ internal class AirlingBackgroundService : Service() {
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(info: NsdServiceInfo) {
+                presenceRetryAttempt = 0
+                mainHandler.removeCallbacks(presenceRetry)
                 Log.i(TAG, "Nearby presence advertised")
             }
             override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) {
-                registrationListener = null
+                if (registrationListener === this) registrationListener = null
                 releaseMulticastLock()
                 Log.w(TAG, "Nearby presence registration failed: $errorCode")
+                schedulePresenceRetry()
             }
             override fun onServiceUnregistered(info: NsdServiceInfo) {
-                registrationListener = null
+                if (registrationListener === this) registrationListener = null
+                releaseMulticastLock()
+                if (!shuttingDown) {
+                    Log.w(TAG, "Nearby presence was unregistered; scheduling recovery")
+                    schedulePresenceRetry()
+                }
             }
             override fun onUnregistrationFailed(info: NsdServiceInfo, errorCode: Int) {
-                registrationListener = null
+                if (registrationListener === this) registrationListener = null
                 Log.w(TAG, "Nearby presence unregistration failed: $errorCode")
+                if (!shuttingDown) schedulePresenceRetry()
             }
         }
         registrationListener = listener
@@ -177,10 +201,21 @@ internal class AirlingBackgroundService : Service() {
             registrationListener = null
             releaseMulticastLock()
             Log.w(TAG, "Could not advertise Nearby presence", error)
+            schedulePresenceRetry()
         }
     }
 
+    private fun schedulePresenceRetry() {
+        if (shuttingDown) return
+        mainHandler.removeCallbacks(presenceRetry)
+        val exponent = presenceRetryAttempt.coerceAtMost(4)
+        val delayMs = (2_000L shl exponent).coerceAtMost(30_000L)
+        presenceRetryAttempt += 1
+        mainHandler.postDelayed(presenceRetry, delayMs)
+    }
+
     private fun stopPresenceAdvertisement() {
+        mainHandler.removeCallbacks(presenceRetry)
         val listener = registrationListener
         registrationListener = null
         if (listener != null) {
@@ -195,6 +230,7 @@ internal class AirlingBackgroundService : Service() {
     }
 
     override fun onDestroy() {
+        shuttingDown = true
         stopPresenceAdvertisement()
         worker.execute {
             server?.stop()
