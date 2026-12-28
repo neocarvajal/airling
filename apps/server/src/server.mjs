@@ -568,6 +568,29 @@ const requestHandler = async (request, response) => {
       return;
     }
 
+    if (url.pathname === "/api/clipboard") {
+      if (!isAuthorized(request)) {
+        sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "A valid paired-device token is required." } });
+        request.resume();
+        return;
+      }
+      if (request.method !== "POST") {
+        sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is supported." } });
+        request.resume();
+        return;
+      }
+      const body = await readJson(request);
+      if (typeof body.text !== "string" || body.text.trim().length === 0 ||
+          Buffer.byteLength(body.text, "utf8") > 32 * 1024 ||
+          /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/u.test(body.text)) {
+        sendJson(response, 400, { error: { code: "INVALID_CLIPBOARD", message: "Clipboard text must be plain text up to 32 KB." } });
+        return;
+      }
+      publishHostEvent("clipboard.updated", { text: body.text });
+      sendJson(response, 202, { status: "clipboard-updated", protocolVersion });
+      return;
+    }
+
     if (url.pathname.startsWith("/api/transfers") && !isAuthorized(request)) {
       sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "A valid paired-device token is required." } });
       request.resume();
