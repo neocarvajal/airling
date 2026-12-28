@@ -622,11 +622,11 @@ const requestHandler = async (request, response) => {
       const appName = typeof body.appName === "string" ? body.appName.trim() : "";
       const title = typeof body.title === "string" ? body.title.trim() : "";
       const text = typeof body.text === "string" ? body.text.trim() : "";
-      if (!/^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$/u.test(packageName) ||
+      if (!/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/u.test(packageName) ||
           !appName || Buffer.byteLength(appName, "utf8") > 480 ||
           Buffer.byteLength(title, "utf8") > 1600 || Buffer.byteLength(text, "utf8") > 6000 ||
           (!title && !text) ||
-          /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/u.test(appName + title + text)) {
+          /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(appName + title + text)) {
         sendJson(response, 400, { error: { code: "INVALID_NOTIFICATION", message: "The notification payload is invalid or exceeds its sharing limits." } });
         return;
       }
