@@ -43,6 +43,7 @@ internal class AndroidHostServer(
     private val transferLock = Any()
     private val pairingAttempts = ConcurrentHashMap<String, MutableList<Long>>()
     private val pairingLock = Any()
+    private val pendingPairingRequests = ConcurrentHashMap<String, PendingPairingRequest>()
     private var pairingCodeDigest: String? = null
     private var pairingExpiresAt = 0L
     private var httpd: HostHttpServer? = null
@@ -65,6 +66,8 @@ internal class AndroidHostServer(
         val server = HostHttpServer(
             identity.sha256Fingerprint(),
             ::handlePairingClaim,
+            ::createPairingRequest,
+            ::getPairingRequestStatus,
             ::revokeSession,
             ::isAuthorized,
             ::listTransfers,
@@ -182,6 +185,145 @@ internal class AndroidHostServer(
             JSONObject().put("token", token).put("tokenType", "Bearer")
         )
     }
+
+    internal data class PairingRequestPrompt(val id: String, val deviceName: String, val expiresAtUnixMs: Long)
+
+    internal fun getPendingPairingRequests(): List<PairingRequestPrompt> {
+        val now = System.currentTimeMillis()
+        pendingPairingRequests.entries.removeIf { (_, request) ->
+            request.expiresAtUnixMs <= now && request.status == "pending"
+        }
+        return pendingPairingRequests.values
+            .filter { it.status == "pending" && it.expiresAtUnixMs > now }
+            .sortedBy { it.createdAtUnixMs }
+            .map { PairingRequestPrompt(it.id, it.deviceName, it.expiresAtUnixMs) }
+    }
+
+    @Synchronized
+    internal fun approvePairingRequest(id: String): Boolean {
+        val request = pendingPairingRequests[id] ?: return false
+        if (request.status != "pending" || request.expiresAtUnixMs <= System.currentTimeMillis()) {
+            pendingPairingRequests.remove(id)
+            return false
+        }
+        val token = ByteArray(32).also(SecureRandom()::nextBytes).let {
+            Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        }
+        val digest = sha256(token)
+        sessionDigests.add(digest)
+        if (!persistSessionDigests()) {
+            sessionDigests.remove(digest)
+            return false
+        }
+        request.token = token
+        request.status = "approved"
+        return true
+    }
+
+    @Synchronized
+    internal fun rejectPairingRequest(id: String): Boolean {
+        val request = pendingPairingRequests[id] ?: return false
+        if (request.status != "pending") return false
+        request.status = "rejected"
+        return true
+    }
+
+    private fun createPairingRequest(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val now = System.currentTimeMillis()
+        val address = session.remoteIpAddress ?: "unknown"
+        synchronized(pairingLock) {
+            val recent = pairingAttempts.getOrPut(address) { mutableListOf() }
+                .filter { now - it < 60_000L }.toMutableList()
+            if (recent.size >= MAX_PAIRING_ATTEMPTS_PER_MINUTE) {
+                pairingAttempts[address] = recent
+                return rateLimitResponse()
+            }
+            recent.add(now)
+            pairingAttempts[address] = recent
+        }
+        val body = readPairingJsonBody(session) ?: return errorResponse(
+            NanoHTTPD.Response.Status.BAD_REQUEST, "INVALID_REQUEST", "A valid JSON pairing request is required."
+        )
+        val deviceName = body.optString("deviceName").trim()
+            .filter { !it.isISOControl() }.take(48).ifBlank { "Windows device" }
+        if (pendingPairingRequests.values.count {
+                it.status == "pending" && it.expiresAtUnixMs > now
+            } >= MAX_PENDING_PAIRING_REQUESTS) {
+            return errorResponse(
+                NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE,
+                "PAIRING_BUSY",
+                "The phone already has pending connection requests."
+            )
+        }
+        val id = java.util.UUID.randomUUID().toString()
+        val pollSecret = ByteArray(32).also(SecureRandom()::nextBytes).let {
+            Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        }
+        val request = PendingPairingRequest(
+            id = id,
+            deviceName = deviceName,
+            pollSecretDigest = sha256(pollSecret),
+            createdAtUnixMs = now,
+            expiresAtUnixMs = now + PAIRING_REQUEST_TTL_MS
+        )
+        pendingPairingRequests[id] = request
+        return jsonResponse(
+            NanoHTTPD.Response.Status.CREATED,
+            JSONObject().put("requestId", id)
+                .put("pollSecret", pollSecret)
+                .put("expiresAtUnixMs", request.expiresAtUnixMs)
+        )
+    }
+
+    private fun getPairingRequestStatus(
+        session: NanoHTTPD.IHTTPSession,
+        id: String
+    ): NanoHTTPD.Response {
+        val request = pendingPairingRequests[id] ?: return errorResponse(
+            NanoHTTPD.Response.Status.NOT_FOUND, "PAIRING_REQUEST_NOT_FOUND", "The pairing request is no longer available."
+        )
+        val suppliedSecret = session.headers["x-airling-pairing-secret"].orEmpty()
+        if (suppliedSecret.length !in 40..64 ||
+            sha256(suppliedSecret) != request.pollSecretDigest
+        ) {
+            return errorResponse(
+                NanoHTTPD.Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "The pairing request secret is invalid."
+            )
+        }
+        if (request.expiresAtUnixMs <= System.currentTimeMillis() && request.status == "pending") {
+            request.status = "expired"
+        }
+        val response = JSONObject().put("status", request.status)
+        if (request.status == "approved") {
+            response.put("token", request.token).put("tokenType", "Bearer")
+        }
+        if (request.status == "pending") response.put("expiresAtUnixMs", request.expiresAtUnixMs)
+        return jsonResponse(NanoHTTPD.Response.Status.OK, response)
+    }
+
+    private fun readPairingJsonBody(session: NanoHTTPD.IHTTPSession): JSONObject? {
+        val declaredLength = session.headers["content-length"]?.toLongOrNull() ?: 0L
+        if (declaredLength !in 1..MAX_PAIRING_BODY_CHARS.toLong()) return null
+        return try {
+            val files = HashMap<String, String>()
+            session.parseBody(files)
+            val raw = files["postData"] ?: return null
+            if (raw.length > MAX_PAIRING_BODY_CHARS) return null
+            JSONObject(raw)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private data class PendingPairingRequest(
+        val id: String,
+        val deviceName: String,
+        val pollSecretDigest: String,
+        val createdAtUnixMs: Long,
+        val expiresAtUnixMs: Long,
+        @Volatile var status: String = "pending",
+        @Volatile var token: String? = null
+    )
 
     private fun revokeSession(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         if (!isAuthorized(session)) {
@@ -413,6 +555,8 @@ internal class AndroidHostServer(
     private class HostHttpServer(
         private val fingerprint: String,
         private val claimPairing: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
+        private val createPairingRequest: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
+        private val getPairingRequestStatus: (NanoHTTPD.IHTTPSession, String) -> NanoHTTPD.Response,
         private val revokeSession: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
         private val isAuthorized: (NanoHTTPD.IHTTPSession) -> Boolean,
         private val listTransfers: () -> NanoHTTPD.Response,
@@ -430,6 +574,16 @@ internal class AndroidHostServer(
             }
             if (session.method == Method.POST && session.uri == "/api/pairing/claim") {
                 return claimPairing(session)
+            }
+            if (session.method == Method.POST && session.uri == "/api/pairing/request") {
+                return createPairingRequest(session)
+            }
+            if (session.method == Method.GET && session.uri.startsWith("/api/pairing/request/")) {
+                val requestId = session.uri.removePrefix("/api/pairing/request/")
+                if (!requestId.matches(Regex("[0-9a-fA-F-]{36}"))) {
+                    return errorResponse(Response.Status.NOT_FOUND, "PAIRING_REQUEST_NOT_FOUND", "The pairing request is invalid.")
+                }
+                return getPairingRequestStatus(session, requestId)
             }
             if (session.method == Method.POST && session.uri == "/api/pairing/revoke") {
                 return revokeSession(session)
@@ -468,6 +622,8 @@ internal class AndroidHostServer(
         private const val KEY_TRANSFERS = "transfers_json"
         private const val PROTOCOL_VERSION = "1"
         private const val PAIRING_CODE_TTL_MS = 3 * 60 * 1000L
+        private const val PAIRING_REQUEST_TTL_MS = 2 * 60 * 1000L
+        private const val MAX_PENDING_PAIRING_REQUESTS = 3
         private const val MAX_PAIRING_ATTEMPTS_PER_MINUTE = 5
         private const val MAX_PAIRING_BODY_CHARS = 4096
         private const val MAX_FILE_SIZE = 2L * 1024L * 1024L * 1024L
