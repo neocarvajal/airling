@@ -1453,7 +1453,7 @@ fn trigger_edge_flash(app: &AppHandle, y: f32, side: &str) {
 
 #[cfg(windows)]
 fn write_system_clipboard_text(text: &str) -> Result<(), String> {
-    use std::{ffi::c_void, ptr};
+    use std::{ffi::c_void, ptr, thread};
     #[link(name = "user32")]
     extern "system" {
         fn OpenClipboard(window: *mut c_void) -> i32;
@@ -1470,38 +1470,50 @@ fn write_system_clipboard_text(text: &str) -> Result<(), String> {
     }
     let mut wide: Vec<u16> = text.encode_utf16().collect();
     wide.push(0);
-    unsafe {
-        if OpenClipboard(ptr::null_mut()) == 0 {
-            return Err("Windows could not open the clipboard.".into());
+    let mut last_error = "Windows could not open the clipboard.".to_string();
+    for attempt in 0..10 {
+        unsafe {
+            if OpenClipboard(ptr::null_mut()) == 0 {
+                last_error = "Windows could not open the clipboard.".into();
+            } else {
+                if EmptyClipboard() == 0 {
+                    last_error = "Windows could not clear the clipboard.".into();
+                    CloseClipboard();
+                } else {
+                    let memory = GlobalAlloc(0x0002, wide.len() * 2);
+                    if memory.is_null() {
+                        last_error = "Windows could not allocate clipboard memory.".into();
+                        CloseClipboard();
+                    } else {
+                        let target = GlobalLock(memory) as *mut u16;
+                        if target.is_null() {
+                            GlobalFree(memory);
+                            last_error = "Windows could not lock clipboard memory.".into();
+                            CloseClipboard();
+                        } else {
+                            ptr::copy_nonoverlapping(wide.as_ptr(), target, wide.len());
+                            GlobalUnlock(memory);
+                            if SetClipboardData(13, memory).is_null() {
+                                GlobalFree(memory);
+                                last_error = "Windows could not publish clipboard text.".into();
+                                CloseClipboard();
+                            } else {
+                                CloseClipboard();
+                                if let Ok(mut remote) = LAST_REMOTE_CLIPBOARD.get_or_init(|| Mutex::new(None)).lock() {
+                                    *remote = Some(text.to_string());
+                                }
+                                return Ok(());
+                            }
+                        }
+                    }
+                }
+            }
         }
-        if EmptyClipboard() == 0 {
-            CloseClipboard();
-            return Err("Windows could not update the clipboard.".into());
+        if attempt < 9 {
+            thread::sleep(Duration::from_millis(40));
         }
-        let memory = GlobalAlloc(0x0002, wide.len() * 2);
-        if memory.is_null() {
-            CloseClipboard();
-            return Err("Windows could not allocate clipboard memory.".into());
-        }
-        let target = GlobalLock(memory) as *mut u16;
-        if target.is_null() {
-            GlobalFree(memory);
-            CloseClipboard();
-            return Err("Windows could not write clipboard memory.".into());
-        }
-        ptr::copy_nonoverlapping(wide.as_ptr(), target, wide.len());
-        GlobalUnlock(memory);
-        if SetClipboardData(13, memory).is_null() {
-            GlobalFree(memory);
-            CloseClipboard();
-            return Err("Windows could not publish the clipboard text.".into());
-        }
-        CloseClipboard();
     }
-    if let Ok(mut remote) = LAST_REMOTE_CLIPBOARD.get_or_init(|| Mutex::new(None)).lock() {
-        *remote = Some(text.to_string());
-    }
-    Ok(())
+    Err(last_error)
 }
 
 #[cfg(not(windows))]
@@ -1545,7 +1557,19 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
                                         Some("clipboard.updated") => {
                                             if let Some(text) = payload.get("text").and_then(Value::as_str) {
                                                 if text.len() <= 32 * 1024 && !text.trim().is_empty() {
-                                                    let _ = write_system_clipboard_text(text);
+                                                    match write_system_clipboard_text(text) {
+                                                        Ok(()) => {
+                                                            let acknowledgement = serde_json::json!({
+                                                                "type": "clipboard.applied",
+                                                                "protocolVersion": PROTOCOL_VERSION,
+                                                                "text": text
+                                                            });
+                                                            if let Err(error) = writer.send(Message::Text(acknowledgement.to_string().into())).await {
+                                                                eprintln!("Airling clipboard acknowledgement failed: {error}");
+                                                            }
+                                                        }
+                                                        Err(error) => eprintln!("Airling could not apply Android clipboard update: {error}"),
+                                                    }
                                                 }
                                             }
                                         }
