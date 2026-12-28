@@ -255,15 +255,26 @@ html[data-lg-theme] .pairing-panel {
   border-radius: var(--lg-radius-panel) !important;
 }
 
-/* Definitive spacing for Nearby module cards (works regardless of wrapper DOM) */
+/* Symmetrical spacing for Nearby module cards:
+   .shell row-gap gives the space ABOVE Pair device;
+   .pair-device-cta margin-bottom gives the exact same space BELOW it. */
+html[data-lg-theme] .shell {
+  row-gap: 18px !important;
+}
+
 html[data-lg-theme] .host-pairing,
-html[data-lg-theme] .pair-device-cta,
-html[data-lg-theme] .pairing-panel.nearby-device-panel,
-html[data-lg-theme] .devices + .pair-device-cta,
-html[data-lg-theme] .devices + .pairing-panel,
-html[data-lg-theme] .pair-device-cta + .pairing-panel,
-html[data-lg-theme] .compact-pairing + .pairing-panel {
-  margin-top: 20px !important;
+html[data-lg-theme] .compact-pairing {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+html[data-lg-theme] .pair-device-cta {
+  margin-top: 0 !important;
+  margin-bottom: 18px !important;
+}
+
+html[data-lg-theme] .pairing-panel.nearby-device-panel {
+  margin-top: 0 !important;
 }
 
 html[data-lg-theme] .pairing-panel.nearby-device-panel {
