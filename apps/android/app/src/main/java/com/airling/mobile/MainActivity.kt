@@ -267,6 +267,14 @@ class MainActivity : AppCompatActivity() {
         if (uri != null && transfer != null) saveDownloadedFile(uri, transfer)
     }
 
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+            .edit().putBoolean("notification_permission_requested", true).apply()
+        if (!granted) {
+            android.util.Log.i("AirlingNotifications", "Android notification permission was not granted; background service notifications may be hidden.")
+        }
+    }
+
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             if (gestureStarted && pendingUploadUri != null) startGestureCamera() else startCamera()
@@ -374,7 +382,6 @@ class MainActivity : AppCompatActivity() {
         notificationBridgeAppsButton.setOnClickListener {
             if (hasNotificationListenerAccess()) showNotificationAppPicker() else openNotificationListenerSettings()
         }
-        findViewById<Button>(R.id.addAirlingTileButton).setOnClickListener { requestAirlingQuickSettingsTile() }
         receivingEnabled = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
             .getBoolean("receiving_enabled", true)
         receiveSwitch.isChecked = receivingEnabled
@@ -1959,36 +1966,6 @@ class MainActivity : AppCompatActivity() {
             updated.put(entries.getJSONObject(index))
         }
         preferences.edit().putString("entries", updated.toString()).apply()
-    }
-
-    private fun requestAirlingQuickSettingsTile() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val statusBarManager = getSystemService(StatusBarManager::class.java)
-
-            statusBarManager.requestAddTileService(
-                ComponentName(this, AirlingQuickSettingsTileService::class.java),
-                "Airling",
-                Icon.createWithResource(this, R.drawable.ic_airling_tile),
-                ContextCompat.getMainExecutor(this)
-            ) { result: Int ->
-                when (result) {
-                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ->
-                        showStatus("Airling was added to Quick Settings.")
-
-                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ->
-                        showStatus("Airling is already in Quick Settings.")
-
-                    else ->
-                        showStatus("The Airling tile was not added. You can add it from Quick Settings Edit.")
-                }
-            }
-        } else {
-            AlertDialog.Builder(this)
-                .setTitle("Add Airling to Quick Settings")
-                .setMessage("Open Android Quick Settings, tap Edit, then drag the Airling tile into your active tiles. Tap it later to start or pause the background connection.")
-                .setPositiveButton("Got it", null)
-                .show()
-        }
     }
 
     private fun handleNotificationBridgeToggle(enabled: Boolean) {
@@ -3877,6 +3854,15 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         activityResumed = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            val preferences = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+            if (!preferences.getBoolean("notification_permission_requested", false)) {
+                preferences.edit().putBoolean("notification_permission_requested", true).apply()
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
         refreshNotificationBridgeControls(processPendingEnable = true)
         updateScreenAwakeState()
         installClipboardSyncListener()
