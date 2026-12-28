@@ -535,7 +535,11 @@ fn request_android_pairing_blocking(
     let address = server.addresses.iter().filter_map(|value| value.parse::<IpAddr>().ok())
         .find(|address| is_local_address(*address))
         .ok_or_else(|| "The selected device has no valid private network address.".to_string())?;
-    let safe_device_name = device_name.chars().filter(|character| !character.is_control())
+    let discovered_device_name = std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or(device_name);
+    let safe_device_name = discovered_device_name.chars()
+        .filter(|character| !character.is_control())
         .take(48).collect::<String>();
     let request_body = serde_json::json!({
         "deviceName": if safe_device_name.is_empty() { "Windows device" } else { &safe_device_name }
