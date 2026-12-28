@@ -3645,7 +3645,7 @@ class MainActivity : AppCompatActivity() {
             val currentText = currentClip.getItemAt(0).coerceToText(this).toString()
             if (currentText.isNotBlank() && currentText != lastSyncedClipboardText &&
                 currentText.toByteArray(Charsets.UTF_8).size <= 32 * 1024 &&
-                currentText.none { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) {
+                currentText.none { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) {
                 lastSyncedClipboardText = currentText
                 if (::networkExecutor.isInitialized && !networkExecutor.isShutdown) {
                     networkExecutor.execute {
