@@ -784,6 +784,27 @@ async fn send_clipboard_to_android(
 }
 
 #[tauri::command]
+async fn request_android_files(server: DiscoveredServer, token: String, certificate_pem: String) -> Result<(), String> {
+    let base_url = pairing_base_url(&server)?;
+    if !base_url.starts_with("https://") { return Err("File requests require encrypted HTTPS transport.".into()); }
+    if token.is_empty() || token.len() > 128 { return Err("The paired session is not valid. Pair this device again.".into()); }
+    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes()).map_err(|_| "The Android host certificate is not valid PEM.".to_string())?;
+    let client = Client::builder().tls_built_in_root_certs(false).danger_accept_invalid_hostnames(true)
+        .add_root_certificate(certificate).timeout(Duration::from_secs(12)).build()
+        .map_err(|_| "Could not prepare the secure file request.".to_string())?;
+    let requested_by = std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "Windows PC".to_string());
+    let response = client.post(format!("{base_url}/api/file-requests")).bearer_auth(token)
+        .json(&serde_json::json!({ "requestedBy": requested_by })).send().await
+        .map_err(|_| "Could not reach the paired Android device. Check that Airling is running on the phone.".to_string())?;
+    match response.status().as_u16() {
+        202 => Ok(()), 401 => Err("The paired session expired. Pair the devices again.".into()),
+        404 => Err("This Android version does not support file requests yet. Update Airling on the phone.".into()),
+        503 => Err("Android already has pending file requests. Approve or decline the request on the phone first.".into()),
+        status => Err(format!("Android could not accept the file request (HTTP {status}).")),
+    }
+}
+
+#[tauri::command]
 async fn set_clipboard_sync_enabled(
     server: DiscoveredServer,
     token: String,
@@ -1955,6 +1976,7 @@ pub fn run() {
             list_transfers,
             get_clipboard_text,
             send_clipboard_to_android,
+            request_android_files,
             set_clipboard_sync_enabled,
             download_transfer,
             upload_transfer,
