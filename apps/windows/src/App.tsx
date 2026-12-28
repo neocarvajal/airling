@@ -778,8 +778,9 @@ export default function App() {
     let disposed = false;
     let busy = false;
     let initialized = false;
+    let retryAfter = 0;
     const syncClipboard = async () => {
-      if (disposed || busy) return;
+      if (disposed || busy || Date.now() < retryAfter) return;
       busy = true;
       try {
         const text = await invoke<string | null>("get_clipboard_text");
@@ -796,8 +797,11 @@ export default function App() {
           token: sessionToken,
           certificatePem,
         });
+        retryAfter = 0;
       } catch {
-        // Clipboard polling is best-effort; transient network failures must not interrupt the app.
+        lastClipboardSyncText.current = "";
+        retryAfter = Date.now() + 3000;
+        // Keep retrying after a short pause if Android is temporarily in the background.
       } finally {
         busy = false;
       }
