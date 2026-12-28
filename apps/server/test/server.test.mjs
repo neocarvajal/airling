@@ -171,6 +171,33 @@ test("pairing protects transfers and transfer metadata survives restart", async 
   });
   await once(hostSocket, "open");
   assert.equal((await hostReady).protocolVersion, "1");
+
+  const deniedClipboard = await fetch(`${baseUrl}/api/clipboard`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text: "unauthorized" })
+  });
+  assert.equal(deniedClipboard.status, 401);
+
+  const clipboardText = "Airling clipboard sync ✓ ".repeat(500);
+  const clipboardEvent = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Timed out waiting for host clipboard.updated")), 3000);
+    hostSocket.on("message", (data) => {
+      const event = JSON.parse(data.toString());
+      if (event.type !== "clipboard.updated") return;
+      clearTimeout(timeout);
+      resolve(event);
+    });
+    hostSocket.once("error", reject);
+  });
+  const clipboardResponse = await fetch(`${baseUrl}/api/clipboard`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ text: clipboardText })
+  });
+  assert.equal(clipboardResponse.status, 202);
+  assert.equal((await clipboardEvent).text, clipboardText);
+
   const hostTransferEvent = new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error("Timed out waiting for host transfer.created")), 3000);
     hostSocket.on("message", (data) => {
