@@ -103,6 +103,14 @@ internal class AndroidHostServer(
             pairingAttempts[address] = recent
         }
 
+        val declaredLength = session.headers["content-length"]?.toLongOrNull() ?: 0L
+        if (declaredLength !in 1..MAX_PAIRING_BODY_CHARS.toLong()) {
+            return errorResponse(
+                NanoHTTPD.Response.Status.BAD_REQUEST,
+                "INVALID_REQUEST",
+                "The pairing request body is missing or too large."
+            )
+        }
         val body = try {
             val files = HashMap<String, String>()
             session.parseBody(files)
@@ -193,12 +201,13 @@ internal class AndroidHostServer(
                     return errorResponse(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "A valid paired-device token is required.")
                 }
                 val token = session.headers["authorization"]!!.removePrefix("Bearer ")
-                return jsonResponse(
-                    Response.Status.NOT_IMPLEMENTED,
-                    JSONObject().put("error", JSONObject()
-                        .put("code", "NOT_IMPLEMENTED")
-                        .put("message", "Session revocation is not available yet."))
-                )
+                val digest = sha256(token)
+                sessionDigests.remove(digest)
+                if (!persistSessionDigests()) {
+                    sessionDigests.add(digest)
+                    return errorResponse(Response.Status.INTERNAL_ERROR, "SESSION_STORAGE_FAILED", "The session could not be revoked.")
+                }
+                return jsonResponse(Response.Status.OK, JSONObject().put("revoked", true))
             }
             return errorResponse(
                 Response.Status.NOT_FOUND,
