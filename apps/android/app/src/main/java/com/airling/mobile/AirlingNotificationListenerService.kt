@@ -46,6 +46,9 @@ internal class AirlingNotificationListenerService : NotificationListenerService(
         }
         worker.execute {
             try {
+                val currentPreferences = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+                if (!currentPreferences.getBoolean("notification_bridge_enabled", false)) return@execute
+                if (sbn.packageName !in currentPreferences.getStringSet("notification_bridge_allowed_packages", emptySet()).orEmpty()) return@execute
                 val session = SecureSessionStore.load(applicationContext) ?: return@execute
                 val certificate = CertificateFactory.getInstance("X.509")
                     .generateCertificate(ByteArrayInputStream(session.certificateDer)) as X509Certificate
