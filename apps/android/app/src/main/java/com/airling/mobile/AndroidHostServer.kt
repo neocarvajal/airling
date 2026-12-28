@@ -47,6 +47,11 @@ internal class AndroidHostServer(
     private var pairingCodeDigest: String? = null
     private var pairingExpiresAt = 0L
     private var httpd: HostHttpServer? = null
+    @Volatile private var transferReceivedListener: ((TransferRecord) -> Unit)? = null
+
+    internal fun setTransferReceivedListener(listener: ((TransferRecord) -> Unit)?) {
+        transferReceivedListener = listener
+    }
 
     init {
         storageDirectory.mkdirs()
@@ -451,6 +456,11 @@ internal class AndroidHostServer(
                     throw IllegalStateException("Transfer metadata could not be saved.")
                 }
             }
+            try {
+                transferReceivedListener?.invoke(record)
+            } catch (listenerError: Exception) {
+                Log.w(TAG, "Incoming transfer was saved but the UI notification failed", listenerError)
+            }
             return jsonResponse(
                 NanoHTTPD.Response.Status.CREATED,
                 JSONObject().put("protocolVersion", PROTOCOL_VERSION)
@@ -541,7 +551,7 @@ internal class AndroidHostServer(
         .putStringSet(KEY_SESSION_DIGESTS, HashSet(sessionDigests))
         .commit()
 
-    private data class TransferRecord(
+    internal data class TransferRecord(
         val id: String,
         val fileName: String,
         val size: Long,
