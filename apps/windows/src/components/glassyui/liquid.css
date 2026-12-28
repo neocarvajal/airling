@@ -600,3 +600,26 @@ html[data-lg-theme] .diagnostics-content dl.diagnostics-grid > div {
     transition: none !important;
   }
 }
+
+
+/* Keep PC sharing cards visibly separated in the settings layout. */
+html[data-lg-theme] .host-switch-list {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  column-gap: 20px !important;
+  row-gap: 20px !important;
+  width: 100% !important;
+}
+
+html[data-lg-theme] .host-switch-list > .host-switch-row {
+  min-width: 0 !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+@media (max-width: 900px) {
+  html[data-lg-theme] .host-switch-list {
+    grid-template-columns: 1fr !important;
+  }
+}
