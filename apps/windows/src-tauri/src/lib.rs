@@ -1730,7 +1730,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_local_address, pairing_base_url, read_activity_entries, supports_airling_protocol, DiscoveredServer};
+    use super::{encode_base64, is_local_address, pairing_base_url, read_activity_entries, supports_airling_protocol, DiscoveredServer};
     use std::net::IpAddr;
     use std::str::FromStr;
 
@@ -1747,6 +1747,14 @@ mod tests {
             scheme: "http".into(),
             tls_fingerprint: String::new(),
         }
+    }
+
+    #[test]
+    fn base64_encoder_matches_standard_padding() {
+        assert_eq!(encode_base64(b""), "");
+        assert_eq!(encode_base64(b"f"), "Zg==");
+        assert_eq!(encode_base64(b"fo"), "Zm8=");
+        assert_eq!(encode_base64(b"foo"), "Zm9v");
     }
 
     #[test]
