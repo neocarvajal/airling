@@ -3646,6 +3646,7 @@ class MainActivity : AppCompatActivity() {
         if (currentClip != null && currentClip.itemCount > 0) {
             val currentText = currentClip.getItemAt(0).coerceToText(this).toString()
             if (currentText.isNotBlank() && currentText != lastSyncedClipboardText &&
+                currentText != AirlingBackgroundService.lastRemoteClipboardText &&
                 currentText.toByteArray(Charsets.UTF_8).size <= 32 * 1024 &&
                 currentText.none { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) {
                 lastSyncedClipboardText = currentText
