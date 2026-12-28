@@ -89,6 +89,7 @@ internal class AirlingBackgroundService : Service() {
                 advertisePresence(listeningPort, fingerprint)
                 Log.i(TAG, "Background host is ready on port $listeningPort")
                 updateNotification("Connected and ready")
+                AirlingQuickSettingsTileService.requestRefresh(this@AirlingBackgroundService)
             } catch (error: Exception) {
                 Log.e(TAG, "Could not start the background host", error)
                 stopSelf(startId)
@@ -239,6 +240,7 @@ internal class AirlingBackgroundService : Service() {
             server?.stop()
             server = null
             port = 0
+            AirlingQuickSettingsTileService.requestRefresh(this@AirlingBackgroundService)
         }
         worker.shutdown()
         super.onDestroy()
