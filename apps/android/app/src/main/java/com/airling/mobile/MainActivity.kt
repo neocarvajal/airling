@@ -278,42 +278,41 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val appearancePreferences = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
-        val savedTheme = appearancePreferences.getString("theme_mode", "system") ?: "system"
+        val savedTheme = when (appearancePreferences.getString("theme_mode", "light")) {
+            "dark" -> "dark"
+            else -> "light"
+        }
         AppCompatDelegate.setDefaultNightMode(
-            when (savedTheme) {
-                "light" -> AppCompatDelegate.MODE_NIGHT_NO
-                "dark" -> AppCompatDelegate.MODE_NIGHT_YES
-                else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            }
+            if (savedTheme == "dark") AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
         )
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
-        val themeSelector = findViewById<Spinner>(R.id.themeSelector)
-        themeSelector.setSelection(when (savedTheme) {
-            "light" -> 1
-            "dark" -> 2
-            else -> 0
-        }, false)
-        themeSelector.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val selectedTheme = when (position) {
-                    1 -> "light"
-                    2 -> "dark"
-                    else -> "system"
-                }
-                if (selectedTheme == (appearancePreferences.getString("theme_mode", "system") ?: "system")) return
-                appearancePreferences.edit().putString("theme_mode", selectedTheme).apply()
-                AppCompatDelegate.setDefaultNightMode(
-                    when (selectedTheme) {
-                        "light" -> AppCompatDelegate.MODE_NIGHT_NO
-                        "dark" -> AppCompatDelegate.MODE_NIGHT_YES
-                        else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                    }
-                )
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        val themeToggleButton = findViewById<LinearLayout>(R.id.themeToggleButton)
+        val themeModeLabel = findViewById<TextView>(R.id.themeModeLabel)
+        val themeSunIcon = findViewById<TextView>(R.id.themeSunIcon)
+        val themeMoonIcon = findViewById<TextView>(R.id.themeMoonIcon)
+        val isDarkTheme = savedTheme == "dark"
+        themeModeLabel.text = if (isDarkTheme) "DARK" else "LIGHT"
+        themeSunIcon.alpha = if (isDarkTheme) 0.45f else 1f
+        themeMoonIcon.alpha = if (isDarkTheme) 1f else 0.45f
+        themeSunIcon.setTextColor(themeColor(if (isDarkTheme) R.color.text_muted else R.color.accent))
+        themeMoonIcon.setTextColor(themeColor(if (isDarkTheme) R.color.accent else R.color.text_muted))
+        themeToggleButton.setOnClickListener {
+            val current = if (appearancePreferences.getString("theme_mode", "light") == "dark") "dark" else "light"
+            val next = if (current == "dark") "light" else "dark"
+            appearancePreferences.edit().putString("theme_mode", next).apply()
+            AppCompatDelegate.setDefaultNightMode(
+                if (next == "dark") AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            )
+        }
+        val settingsHeaderButton = findViewById<LinearLayout>(R.id.settingsHeaderButton)
+        val settingsSectionContent = findViewById<LinearLayout>(R.id.settingsSectionContent)
+        val settingsChevron = findViewById<TextView>(R.id.settingsChevron)
+        settingsHeaderButton.setOnClickListener {
+            val opening = settingsSectionContent.visibility != View.VISIBLE
+            settingsSectionContent.visibility = if (opening) View.VISIBLE else View.GONE
+            settingsChevron.text = if (opening) "▴" else "▾"
         }
         previewView = findViewById(R.id.cameraPreview)
         statusText = findViewById(R.id.statusText)
