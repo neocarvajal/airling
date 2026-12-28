@@ -8944,3 +8944,84 @@ html[data-theme] .nearby-destination-card:disabled {
     transform: none !important;
   }
 }
+
+
+/* Unify the app around the cool cyan-to-violet Transfer palette. */
+:root {
+  --air-accent: #18AFC1;
+  --air-accent-strong: #087F9A;
+  --air-accent-glow: #55E6DF;
+  --air-accent-alt: #777BEE;
+}
+html[data-theme="dark"] {
+  --air-accent: #55E6DF;
+  --air-accent-strong: #55E6DF;
+  --air-accent-glow: #9EFEFF;
+  --air-accent-alt: #8B95FF;
+}
+
+/* Keep each Nearby section visually separate instead of letting cards touch. */
+.shell {
+  row-gap: 16px !important;
+}
+.devices {
+  margin: 0 !important;
+}
+.compact-pairing {
+  margin: 0 !important;
+  border-top: 0 !important;
+}
+.nearby-device-panel {
+  margin: 0 !important;
+  padding: 22px 24px !important;
+  border-radius: 18px !important;
+}
+.pairing-request-state {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-top: 8px;
+}
+.pairing-request-state > p {
+  margin: 0;
+}
+.pairing-request-state > strong {
+  line-height: 1.45;
+}
+
+/* Connect cards use the same cool accent language as Transfer in both themes. */
+html[data-theme] .connect-feature-card {
+  border-color: var(--air-line) !important;
+  background:
+    linear-gradient(120deg,
+      color-mix(in srgb, var(--air-accent) 5%, var(--air-surface)),
+      color-mix(in srgb, var(--air-accent-alt) 5%, var(--air-surface))) !important;
+}
+html[data-theme] .connect-feature-card:hover {
+  border-color: color-mix(in srgb, var(--air-accent) 48%, var(--air-line)) !important;
+  background:
+    linear-gradient(120deg,
+      color-mix(in srgb, var(--air-accent) 10%, var(--air-surface)),
+      color-mix(in srgb, var(--air-accent-alt) 9%, var(--air-surface))) !important;
+  box-shadow: 0 9px 24px color-mix(in srgb, var(--air-accent) 12%, transparent) !important;
+}
+html[data-theme] .connect-feature-icon {
+  color: var(--air-accent-strong) !important;
+  border: 1px solid color-mix(in srgb, var(--air-accent) 24%, var(--air-line)) !important;
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--air-accent) 18%, var(--air-surface)),
+    color-mix(in srgb, var(--air-accent-alt) 16%, var(--air-surface))) !important;
+}
+html[data-theme] .connect-feature-card:hover .connect-feature-icon {
+  color: var(--air-on-accent) !important;
+  border-color: var(--air-accent-strong) !important;
+  background: linear-gradient(135deg, var(--air-accent), var(--air-accent-alt)) !important;
+}
+html[data-theme] .connect-feature-status {
+  color: var(--air-accent-strong) !important;
+  border: 1px solid color-mix(in srgb, var(--air-accent) 22%, var(--air-line));
+  background: color-mix(in srgb, var(--air-accent) 8%, var(--air-surface-2)) !important;
+}
+html[data-theme] .connect-eyebrow {
+  color: var(--air-accent-strong) !important;
+}
