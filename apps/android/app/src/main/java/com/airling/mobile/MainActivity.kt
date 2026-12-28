@@ -3667,7 +3667,9 @@ class MainActivity : AppCompatActivity() {
                         }
                         server.setClipboardReceivedListener { clipboardText ->
                             mainHandler.post {
-                                if (isFinishing || isDestroyed || !activityResumed) return@post
+                                if (isFinishing || isDestroyed || !activityResumed ||
+                                    !getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+                                        .getBoolean("clipboard_sync_enabled", true)) return@post
                                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 applyingRemoteClipboard = true
                                 lastSyncedClipboardText = clipboardText
