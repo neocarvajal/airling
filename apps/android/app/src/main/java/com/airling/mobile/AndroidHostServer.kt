@@ -677,7 +677,8 @@ internal class AndroidHostServer(
         private val listTransfers: () -> NanoHTTPD.Response,
         private val receiveTransfer: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
         private val downloadTransfer: (String) -> NanoHTTPD.Response,
-        private val receiveClipboard: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response
+        private val receiveClipboard: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
+        private val updateClipboardSyncSettings: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response
     ) : NanoHTTPD(0) {
         override fun serve(session: IHTTPSession): Response {
             if (session.method == Method.GET && session.uri == "/health") {
