@@ -3434,6 +3434,25 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private fun openNearbyReceivedFile(id: String, fileName: String) {
+        val file = androidHostServer?.getReceivedTransferFile(id) ?: run {
+            showStatus("This received file is no longer available.")
+            return
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val extension = fileName.substringAfterLast('.', "").lowercase()
+        val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "*/*"
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            showStatus("No app is available to open ${fileName}.")
+        }
+    }
+
     private fun showNearbyTransferReceived(transfer: AndroidHostServer.TransferRecord) {
         nearbyConnectionPanel.visibility = View.VISIBLE
         nearbyTransferStatus.text = "Received ${transfer.fileName}"
@@ -3443,7 +3462,10 @@ class MainActivity : AppCompatActivity() {
             setTextColor(themeColor(R.color.text_primary))
             val verticalPadding = (10 * resources.displayMetrics.density).toInt()
             setPadding(0, verticalPadding, 0, verticalPadding)
-            contentDescription = "Received file ${transfer.fileName}"
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Received file ${transfer.fileName}. Tap to open."
+            setOnClickListener { openNearbyReceivedFile(transfer.id, transfer.fileName) }
         }
         nearbyReceivedFiles.addView(entry, 0)
         while (nearbyReceivedFiles.childCount > 5) {
