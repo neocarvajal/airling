@@ -389,7 +389,7 @@ export default function App() {
   }, [themeMode]);
 
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [activePage, setActivePage] = useState<"transfer" | "nearby" | "files" | "settings">("transfer");
+  const [activePage, setActivePage] = useState<"transfer" | "nearby" | "connect" | "files" | "settings">("transfer");
   const [activitySearch, setActivitySearch] = useState("");
   const [filesView, setFilesView] = useState<"received" | "activity">("received");
   const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
@@ -871,7 +871,8 @@ export default function App() {
         certificatePem: result.certificatePem,
       });
       setTransfers(await filterReceivedPeerTransfers(items));
-      setNotice("Connection approved. This device is securely paired for this app session.");
+      setNotice("Connection approved. Choose a file to send to your paired device.");
+      setActivePage("transfer");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
       setNotice("");
@@ -882,6 +883,10 @@ export default function App() {
 
   function selectServer(server: DiscoveredServer) {
     if (pairing) return;
+    if (paired && selectedServer?.serviceName === server.serviceName) {
+      setActivePage("transfer");
+      return;
+    }
     setSelectedServer(server);
     setCertificatePem("");
     setPaired(false);
@@ -1419,6 +1424,9 @@ export default function App() {
         <button type="button" className={"sidebar-link " + (activePage === "nearby" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("nearby"); void discover(); }} aria-current={activePage === "nearby" ? "page" : undefined} title="Nearby devices">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.4 8.4a5 5 0 0 0 0 7.2M15.6 8.4a5 5 0 0 1 0 7.2"/></svg><span>Nearby</span>
         </button>
+        <button type="button" className={"sidebar-link " + (activePage === "connect" ? "active" : "")} onClick={() => { setHistoryOpen(false); setActivePage("connect"); }} aria-current={activePage === "connect" ? "page" : undefined} title="Device features">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8M12 8v8"/><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg><span>Connect</span>
+        </button>
         <button type="button" className={"sidebar-link " + (activePage === "files" ? "active" : "")} onClick={openTransferCenter} aria-current={activePage === "files" ? "page" : undefined} title="Files">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M3 10h18"/></svg><span>Files</span>
         </button>
@@ -1434,7 +1442,7 @@ export default function App() {
         </button>
       </aside>
       <header className="topbar">
-        <div className="topbar-title"><strong>{activePage === "settings" ? "Settings" : activePage === "files" ? "Files" : activePage === "nearby" ? "Nearby devices" : "Airling"}</strong><small>{activePage === "settings" ? "Manage your Airling PC" : activePage === "files" ? "Received files on this PC" : activePage === "nearby" ? "Discover and pair devices on your local network" : "Private file transfer"}</small></div>
+        <div className="topbar-title"><strong>{activePage === "settings" ? "Settings" : activePage === "files" ? "Files" : activePage === "nearby" ? "Nearby devices" : activePage === "connect" ? "Connect" : "Airling"}</strong><small>{activePage === "settings" ? "Manage your Airling PC" : activePage === "files" ? "Received files on this PC" : activePage === "nearby" ? "Discover and pair devices on your local network" : activePage === "connect" ? "Tools that make your devices work together" : "Private file transfer"}</small></div>
         <div className="topbar-meta">
           <span role="status" aria-live="polite" className={"topbar-status " + (hostServerStatus.status === "running" ? "is-ready" : hostServerStatus.status === "error" ? "is-error" : "")}>
             <i /> {hostServerStatus.status === "running" ? "PC ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Service issue"}
@@ -1685,6 +1693,62 @@ export default function App() {
       </section>
       </GlowingCard>
       </>
+      )}
+
+      {activePage === "connect" && (
+        <section className="connect-workspace" aria-labelledby="connect-workspace-title">
+          <div className="connect-intro">
+            <span className="connect-eyebrow">DEVICE TOOLS</span>
+            <h2 id="connect-workspace-title">More ways to work across devices</h2>
+            <p>Pair once with Nearby, then use these tools to keep your devices in sync.</p>
+          </div>
+          <div className="connect-feature-grid">
+            <article className="connect-feature-card">
+              <span className="connect-feature-icon" aria-hidden="true">▤</span>
+              <div className="connect-feature-copy">
+                <h3>Clipboard Sync</h3>
+                <p>Copy text on one device and paste it on another, with control over what gets shared.</p>
+              </div>
+              <span className="connect-feature-status">Planned</span>
+            </article>
+            <article className="connect-feature-card">
+              <span className="connect-feature-icon" aria-hidden="true">⇄</span>
+              <div className="connect-feature-copy">
+                <h3>Request Files</h3>
+                <p>Ask a paired device to send a file without starting a transfer from the other side first.</p>
+              </div>
+              <span className="connect-feature-status">Planned</span>
+            </article>
+            <article className="connect-feature-card">
+              <span className="connect-feature-icon" aria-hidden="true">◉</span>
+              <div className="connect-feature-copy">
+                <h3>Device Presence</h3>
+                <p>See when your paired devices are online and available to work together.</p>
+              </div>
+              <span className="connect-feature-status">Planned</span>
+            </article>
+            <article className="connect-feature-card">
+              <span className="connect-feature-icon" aria-hidden="true">⌖</span>
+              <div className="connect-feature-copy">
+                <h3>Find My Device</h3>
+                <p>Locate a paired device on your local network and help find it when it is nearby.</p>
+              </div>
+              <span className="connect-feature-status">Planned</span>
+            </article>
+            <article className="connect-feature-card">
+              <span className="connect-feature-icon" aria-hidden="true">▣</span>
+              <div className="connect-feature-copy">
+                <h3>Notification Bridge</h3>
+                <p>Bring selected phone notifications to your PC with clear privacy controls.</p>
+              </div>
+              <span className="connect-feature-status">Planned</span>
+            </article>
+          </div>
+          <div className="connect-footer-note">
+            <span className="service-light" />
+            <span>These features will use your existing secure device pairing. File transfers remain in Transfer.</span>
+          </div>
+        </section>
       )}
 
       {activePage === "nearby" && (
