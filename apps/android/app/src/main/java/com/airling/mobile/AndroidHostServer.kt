@@ -48,9 +48,14 @@ internal class AndroidHostServer(
     private var pairingExpiresAt = 0L
     private var httpd: HostHttpServer? = null
     @Volatile private var transferReceivedListener: ((TransferRecord) -> Unit)? = null
+    @Volatile private var clipboardReceivedListener: ((String) -> Unit)? = null
 
     internal fun setTransferReceivedListener(listener: ((TransferRecord) -> Unit)?) {
         transferReceivedListener = listener
+    }
+
+    internal fun setClipboardReceivedListener(listener: ((String) -> Unit)?) {
+        clipboardReceivedListener = listener
     }
 
     internal fun getReceivedTransferFile(id: String): File? {
@@ -83,7 +88,8 @@ internal class AndroidHostServer(
             ::isAuthorized,
             ::listTransfers,
             ::receiveTransfer,
-            ::downloadTransfer
+            ::downloadTransfer,
+            ::receiveClipboard
         )
         server.makeSecure(sslContext.serverSocketFactory, arrayOf("TLSv1.3", "TLSv1.2"))
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
@@ -349,6 +355,36 @@ internal class AndroidHostServer(
         if (finalStatus == "pending") response.put("expiresAtUnixMs", request.expiresAtUnixMs)
         if (finalStatus != "pending") pendingPairingRequests.remove(id, request)
         return jsonResponse(NanoHTTPD.Response.Status.OK, response)
+    }
+
+    private fun receiveClipboard(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val declaredLength = session.headers["content-length"]?.toLongOrNull() ?: 0L
+        if (declaredLength !in 1..MAX_CLIPBOARD_BODY_BYTES.toLong()) {
+            return errorResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "INVALID_CLIPBOARD", "The clipboard payload is missing or too large.")
+        }
+        val body = try {
+            val files = HashMap<String, String>()
+            session.parseBody(files)
+            val raw = files["postData"] ?: return errorResponse(
+                NanoHTTPD.Response.Status.BAD_REQUEST, "INVALID_CLIPBOARD", "A valid clipboard payload is required."
+            )
+            if (raw.toByteArray(Charsets.UTF_8).size > MAX_CLIPBOARD_BODY_BYTES) {
+                return errorResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "CLIPBOARD_TOO_LARGE", "Clipboard text exceeds the 32 KB limit.")
+            }
+            JSONObject(raw)
+        } catch (_: Exception) {
+            return errorResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "INVALID_CLIPBOARD", "A valid JSON clipboard payload is required.")
+        }
+        val text = body.optString("text", "")
+        if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > MAX_CLIPBOARD_TEXT_BYTES ||
+            text.any { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) {
+            return errorResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "INVALID_CLIPBOARD", "Clipboard text is empty, too large, or contains unsupported control characters.")
+        }
+        val listener = clipboardReceivedListener ?: return errorResponse(
+            NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE, "CLIPBOARD_UNAVAILABLE", "Open Airling on the phone to approve clipboard sharing."
+        )
+        listener(text)
+        return jsonResponse(NanoHTTPD.Response.Status.ACCEPTED, JSONObject().put("status", "awaiting_user_approval"))
     }
 
     private fun readPairingJsonBody(session: NanoHTTPD.IHTTPSession): JSONObject? {
@@ -620,7 +656,8 @@ internal class AndroidHostServer(
         private val isAuthorized: (NanoHTTPD.IHTTPSession) -> Boolean,
         private val listTransfers: () -> NanoHTTPD.Response,
         private val receiveTransfer: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
-        private val downloadTransfer: (String) -> NanoHTTPD.Response
+        private val downloadTransfer: (String) -> NanoHTTPD.Response,
+        private val receiveClipboard: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response
     ) : NanoHTTPD(0) {
         override fun serve(session: IHTTPSession): Response {
             if (session.method == Method.GET && session.uri == "/health") {
@@ -646,6 +683,12 @@ internal class AndroidHostServer(
             }
             if (session.method == Method.POST && session.uri == "/api/pairing/revoke") {
                 return revokeSession(session)
+            }
+            if (session.uri == "/api/clipboard") {
+                if (!isAuthorized(session)) {
+                    return errorResponse(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "A valid paired-device token is required.")
+                }
+                if (session.method == Method.POST) return receiveClipboard(session)
             }
             if (session.uri == "/api/transfers" || session.uri.startsWith("/api/transfers/")) {
                 if (!isAuthorized(session)) {
@@ -686,6 +729,8 @@ internal class AndroidHostServer(
         private const val MAX_PENDING_PAIRING_REQUESTS = 3
         private const val MAX_PAIRING_ATTEMPTS_PER_MINUTE = 5
         private const val MAX_PAIRING_BODY_CHARS = 4096
+        private const val MAX_CLIPBOARD_TEXT_BYTES = 32 * 1024
+        private const val MAX_CLIPBOARD_BODY_BYTES = 40 * 1024
         private const val MAX_FILE_SIZE = 2L * 1024L * 1024L * 1024L
 
         private val TOO_MANY_REQUESTS_STATUS = object : NanoHTTPD.Response.IStatus {
