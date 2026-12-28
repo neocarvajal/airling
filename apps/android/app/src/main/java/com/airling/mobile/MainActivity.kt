@@ -172,6 +172,9 @@ class MainActivity : AppCompatActivity() {
     private var receivingEnabled = true
     private var activityResumed = false
     @Volatile private var androidHostServer: AndroidHostServer? = null
+    private lateinit var hostPairingCodePanel: View
+    private lateinit var hostPairingCodeText: TextView
+    private lateinit var hostPairingCodeButton: Button
 
     private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -240,6 +243,29 @@ class MainActivity : AppCompatActivity() {
         }
         previewView = findViewById(R.id.cameraPreview)
         statusText = findViewById(R.id.statusText)
+        hostPairingCodePanel = findViewById(R.id.hostPairingCodePanel)
+        hostPairingCodeText = findViewById(R.id.hostPairingCodeText)
+        hostPairingCodeButton = findViewById(R.id.hostPairingCodeButton)
+        hostPairingCodeButton.setOnClickListener {
+            hostPairingCodeButton.isEnabled = false
+            hostPairingCodeButton.text = "Preparing secure code…"
+            networkExecutor.execute {
+                val code = try { androidHostServer?.createPairingCode() } catch (_: Exception) { null }
+                mainHandler.post {
+                    hostPairingCodeButton.isEnabled = true
+                    hostPairingCodeButton.text = "Generate a new code"
+                    if (code == null) {
+                        hostPairingCodeText.text = "Keep Airling open and try again."
+                        hostPairingCodePanel.visibility = View.VISIBLE
+                        showStatus("The phone host is not ready yet. Try again in a moment.")
+                    } else {
+                        hostPairingCodeText.text = code.value.chunked(3).joinToString(" ") + "\\nValid for 3 minutes"
+                        hostPairingCodePanel.visibility = View.VISIBLE
+                        showStatus("Your phone is ready to pair with Airling on Windows.")
+                    }
+                }
+            }
+        }
         scanButton = findViewById(R.id.scanButton)
         manualPairingCode = findViewById(R.id.manualPairingCode)
         manualHostAddress = findViewById(R.id.manualHostAddress)
@@ -3343,7 +3369,7 @@ class MainActivity : AppCompatActivity() {
                 try {
                     if (androidHostServer?.isRunning() != true) {
                         val identity = AndroidTlsIdentityStore.loadOrCreate()
-                        val server = AndroidHostServer(identity)
+                        val server = AndroidHostServer(identity, applicationContext)
                         val port = server.start()
                         androidHostServer = server
                         android.util.Log.i("AirlingAndroidHost", "Local HTTPS health endpoint ready on port $port")
