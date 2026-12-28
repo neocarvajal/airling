@@ -44,7 +44,7 @@ class AirlingQuickSettingsTileService : TileService() {
     companion object {
         internal fun requestRefresh(context: Context) {
             try {
-                requestListeningState(context, ComponentName(context, AirlingQuickSettingsTileService::class.java))
+                TileService.requestListeningState(context, ComponentName(context, AirlingQuickSettingsTileService::class.java))
             } catch (_: Exception) {
                 // The system refreshes the tile the next time its panel is opened.
             }
