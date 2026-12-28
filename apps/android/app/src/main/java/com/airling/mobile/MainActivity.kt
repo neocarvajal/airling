@@ -3384,6 +3384,95 @@ class MainActivity : AppCompatActivity() {
         discoveryMulticastLock = null
     }
 
+    private data class ClaimedWindowsSession(
+        val host: String,
+        val port: Int,
+        val serviceName: String,
+        val certificate: X509Certificate,
+        val token: String
+    )
+
+    private fun claimWindowsHostSession(
+        request: AndroidHostServer.PairingRequestPrompt
+    ): ClaimedWindowsSession {
+        val pinnedCertificate = AtomicReference<X509Certificate?>()
+        val trustManager = object : X509TrustManager {
+            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                throw CertificateException("Airling does not accept client certificates.")
+            }
+
+            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                val leaf = chain?.firstOrNull()
+                    ?: throw CertificateException("The Windows host sent no TLS certificate.")
+                leaf.checkValidity()
+                val fingerprint = MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
+                    .joinToString("") { "%02X".format(it) }
+                if (fingerprint != request.hostFingerprint) {
+                    throw CertificateException("The Windows host certificate does not match the Nearby pairing request.")
+                }
+                pinnedCertificate.set(leaf)
+            }
+
+            override fun getAcceptedIssuers(): Array<X509Certificate> =
+                pinnedCertificate.get()?.let { arrayOf(it) } ?: emptyArray()
+        }
+        val sslContext = SSLContext.getInstance("TLS")
+        sslContext.init(null, arrayOf(trustManager), SecureRandom())
+        val client = OkHttpClient.Builder()
+            .sslSocketFactory(sslContext.socketFactory, trustManager)
+            .build()
+        val body = JSONObject().put("code", request.hostPairingCode).toString()
+            .toRequestBody("application/json; charset=utf-8".toMediaType())
+        val claimRequest = Request.Builder()
+            .url("https://${request.hostAddress}:${request.hostPort}/api/pairing/claim")
+            .post(body)
+            .build()
+        val responseBody = client.newCall(claimRequest).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IllegalStateException(
+                    if (response.code == 401) "The Windows pairing credential expired. Start Nearby pairing again."
+                    else "Windows could not complete secure pairing (HTTP ${response.code})."
+                )
+            }
+            JSONObject(response.body?.string() ?: "{}")
+        }
+        val token = responseBody.optString("token")
+        require(responseBody.optString("tokenType") == "Bearer" && token.isNotBlank()) {
+            "Windows returned an invalid session credential."
+        }
+        val certificate = pinnedCertificate.get()
+            ?: throw CertificateException("The Windows host certificate could not be verified.")
+        return ClaimedWindowsSession(
+            request.hostAddress,
+            request.hostPort,
+            "Airling Windows",
+            certificate,
+            token
+        )
+    }
+
+    private fun revokeWindowsHostSession(session: ClaimedWindowsSession) {
+        try {
+            val fingerprint = MessageDigest.getInstance("SHA-256").digest(session.certificate.encoded)
+                .joinToString(":") { "%02X".format(it) }
+            val trustManager = PinnedCertificateTrustManager(session.certificate, fingerprint)
+            val sslContext = SSLContext.getInstance("TLS")
+            sslContext.init(null, arrayOf(trustManager), SecureRandom())
+            val client = OkHttpClient.Builder()
+                .sslSocketFactory(sslContext.socketFactory, trustManager)
+                .build()
+            val body = "".toRequestBody("application/json; charset=utf-8".toMediaType())
+            val request = Request.Builder()
+                .url("https://${session.host}:${session.port}/api/pairing/revoke")
+                .header("Authorization", "Bearer ${session.token}")
+                .post(body)
+                .build()
+            client.newCall(request).execute().close()
+        } catch (error: Exception) {
+            android.util.Log.w("AirlingPairing", "Could not revoke the incomplete Windows pairing session", error)
+        }
+    }
+
     private fun showPairingApprovalPrompt(request: AndroidHostServer.PairingRequestPrompt) {
         if (isFinishing || isDestroyed || pairingPromptDialog?.isShowing == true) return
         if (activePairingPromptId == request.id) return
@@ -3397,19 +3486,52 @@ class MainActivity : AppCompatActivity() {
             .setMessage("${request.deviceName} wants to pair with this phone. Approve only if you recognize this device.")
             .setPositiveButton("Approve") { _, _ ->
                 networkExecutor.execute {
-                    val approved = try { server.approvePairingRequest(request.id) } catch (_: Exception) { false }
+                    var claimed: ClaimedWindowsSession? = null
+                    val approved = try {
+                        claimed = claimWindowsHostSession(request)
+                        SecureSessionStore.save(this@MainActivity, StoredAirlingSession(
+                            claimed.host,
+                            claimed.port,
+                            claimed.serviceName,
+                            claimed.certificate.encoded,
+                            claimed.token
+                        ))
+                        server.approvePairingRequest(request.id)
+                    } catch (error: Exception) {
+                        android.util.Log.w("AirlingPairing", "Bidirectional Nearby pairing failed", error)
+                        false
+                    }
+                    if (!approved) {
+                        SecureSessionStore.clear(this@MainActivity)
+                        claimed?.let(::revokeWindowsHostSession)
+                    } else if (claimed != null) {
+                        sessionToken = claimed.token
+                        transferClient = TransferClient(
+                            claimed.host, claimed.port, claimed.certificate, claimed.token
+                        )
+                    }
                     mainHandler.post {
                         pairingPromptDialog = null
                         activePairingPromptId = null
-                        if (approved) {
+                        if (approved && claimed != null) {
                             getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
                                 .edit().putString("nearby_paired_device_name", request.deviceName).apply()
                             nearbyConnectionTitle.text = "Paired with ${request.deviceName}"
-                            nearbyConnectionStatus.text = "Secure Nearby pairing approved. Ready to receive files from this PC."
-                            nearbyConnectionPanel.visibility = View.VISIBLE
-                            showStatus("Windows paired securely. You can now receive files from this PC.")
+                            nearbyConnectionStatus.text = "Secure Nearby pairing complete. Both devices can now send and receive files."
+                            nearbyConnectionPanel.visibility = View.GONE
+                            showStatus("Airling is securely paired with ${request.deviceName}.")
+                            scanButton.text = "Pair another device"
+                            scannerContainer.visibility = View.GONE
+                            manualPairingPanel.visibility = View.GONE
+                            findViewById<View>(R.id.connectionIntro).visibility = View.GONE
+                            transferPanel.visibility = View.VISIBLE
+                            scanBusy.set(true)
+                            receiveSwitch.isChecked = true
+                            updateScreenAwakeState()
+                            refreshTransfers()
+                            if (receivingEnabled) startEventStream()
                         } else {
-                            showStatus("Could not approve the connection. Ask the Windows device to try again.")
+                            showStatus("Could not complete bidirectional pairing. Check that both devices are on the same network and try Nearby again.")
                         }
                     }
                 }
