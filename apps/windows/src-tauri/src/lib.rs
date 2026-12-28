@@ -784,6 +784,40 @@ async fn send_clipboard_to_android(
 }
 
 #[tauri::command]
+async fn set_clipboard_sync_enabled(
+    server: DiscoveredServer,
+    token: String,
+    certificate_pem: String,
+    enabled: bool,
+) -> Result<(), String> {
+    let base_url = pairing_base_url(&server)?;
+    if !base_url.starts_with("https://") {
+        return Err("Clipboard sharing requires encrypted HTTPS transport.".into());
+    }
+    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The Android host certificate is not valid PEM.".to_string())?;
+    let client = Client::builder()
+        .tls_built_in_root_certs(false)
+        .danger_accept_invalid_hostnames(true)
+        .add_root_certificate(certificate)
+        .timeout(Duration::from_secs(8))
+        .build()
+        .map_err(|_| "Could not prepare the secure clipboard settings connection.".to_string())?;
+    let response = client.post(format!("{base_url}/api/clipboard/settings"))
+        .bearer_auth(token)
+        .json(&serde_json::json!({ "enabled": enabled }))
+        .send().await
+        .map_err(|_| "Could not update clipboard sync on Android. Check that Airling is open.".to_string())?;
+    if response.status().as_u16() == 401 {
+        return Err("The paired session expired. Pair the devices again.".into());
+    }
+    if !response.status().is_success() {
+        return Err(format!("Android could not update clipboard sync (HTTP {}).", response.status()));
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn download_transfer(
     app: AppHandle,
     cancellation_state: State<'_, TransferCancellationState>,
@@ -1892,6 +1926,7 @@ pub fn run() {
             list_transfers,
             get_clipboard_text,
             send_clipboard_to_android,
+            set_clipboard_sync_enabled,
             download_transfer,
             upload_transfer,
             cancel_active_transfer,
