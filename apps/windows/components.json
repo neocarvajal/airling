@@ -18,6 +18,7 @@
     "hooks": "@/hooks"
   },
   "registries": {
-    "@velora": "https://velora.colorlib.com/r/{name}.json"
+    "@velora": "https://velora.colorlib.com/r/{name}.json",
+    "@glassyui": "https://glassyui.com/r/{name}.json"
   }
 }

@@ -385,6 +385,7 @@ export default function App() {
   });
   useEffect(() => {
     document.documentElement.dataset.theme = themeMode;
+    document.documentElement.dataset.lgTheme = themeMode;
     document.documentElement.style.colorScheme = themeMode;
     if (isTauri()) {
       void getCurrentWindow().setTheme(themeMode).catch(() => {

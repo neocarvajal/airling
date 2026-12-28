@@ -1,0 +1,296 @@
+/* ============================================================================
+   Glassy UI — Liquid Glass Design System for Airling Windows
+   Synced via `data-lg-theme="light" | "dark"` on <html>.
+   Zero external runtime deps; compatible with official @glassyui shadcn files.
+   ============================================================================ */
+
+:root,
+html[data-lg-theme="light"] {
+  --lg-bg: #e7eef8;
+  --lg-mesh-a: rgba(8, 145, 178, 0.16);
+  --lg-mesh-b: rgba(91, 92, 230, 0.13);
+  --lg-mesh-c: rgba(85, 230, 223, 0.14);
+
+  --lg-surface: rgba(255, 255, 255, 0.64);
+  --lg-surface-strong: rgba(255, 255, 255, 0.84);
+  --lg-surface-recessed: rgba(226, 235, 248, 0.68);
+  --lg-surface-hover: rgba(255, 255, 255, 0.82);
+
+  --lg-ink: #0f172a;
+  --lg-ink-muted: #475569;
+  --lg-accent: #0891b2;
+  --lg-accent-2: #5b5ce6;
+  --lg-on-accent: #ffffff;
+
+  --lg-border: rgba(255, 255, 255, 0.86);
+  --lg-border-outer: rgba(15, 23, 42, 0.08);
+  --lg-border-accent: rgba(8, 145, 178, 0.36);
+
+  --lg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(8, 145, 178, 0.08);
+  --lg-shadow: 0 20px 48px rgba(15, 38, 72, 0.10), 0 2px 10px rgba(15, 38, 72, 0.05);
+  --lg-shadow-sm: 0 8px 22px rgba(15, 38, 72, 0.08);
+  --lg-blur: blur(26px) saturate(180%);
+  --lg-radius-panel: 28px;
+  --lg-radius-card: 22px;
+  --lg-radius-control: 14px;
+}
+
+html[data-lg-theme="dark"] {
+  --lg-bg: #070b14;
+  --lg-mesh-a: rgba(85, 230, 223, 0.14);
+  --lg-mesh-b: rgba(139, 149, 255, 0.14);
+  --lg-mesh-c: rgba(14, 165, 233, 0.10);
+
+  --lg-surface: rgba(17, 25, 42, 0.62);
+  --lg-surface-strong: rgba(22, 32, 54, 0.82);
+  --lg-surface-recessed: rgba(10, 16, 29, 0.72);
+  --lg-surface-hover: rgba(28, 40, 66, 0.78);
+
+  --lg-ink: #f1f5ff;
+  --lg-ink-muted: #98abc8;
+  --lg-accent: #55e6df;
+  --lg-accent-2: #8b95ff;
+  --lg-on-accent: #052028;
+
+  --lg-border: rgba(160, 235, 255, 0.18);
+  --lg-border-outer: rgba(0, 0, 0, 0.35);
+  --lg-border-accent: rgba(85, 230, 223, 0.42);
+
+  --lg-highlight: inset 0 1px 0 rgba(200, 245, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+  --lg-shadow: 0 26px 64px rgba(0, 0, 0, 0.46), 0 0 28px rgba(85, 230, 223, 0.05);
+  --lg-shadow-sm: 0 10px 26px rgba(0, 0, 0, 0.32);
+  --lg-blur: blur(28px) saturate(185%);
+}
+
+/* --- Primitives --- */
+.lg-surface {
+  position: relative;
+  color: var(--lg-ink);
+  background: var(--lg-surface);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow), var(--lg-highlight);
+  backdrop-filter: var(--lg-blur);
+  -webkit-backdrop-filter: var(--lg-blur);
+}
+
+.lg-panel {
+  border-radius: var(--lg-radius-panel);
+  padding: 24px;
+}
+
+.lg-card {
+  border-radius: var(--lg-radius-card);
+  padding: 18px;
+}
+
+.lg-pill {
+  border-radius: 999px;
+  padding: 8px 16px;
+}
+
+.lg-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--lg-border);
+  background: var(--lg-surface-strong);
+  color: var(--lg-ink);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: var(--lg-shadow-sm), var(--lg-highlight);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease, border-color 180ms ease, box-shadow 200ms ease;
+}
+
+.lg-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: var(--lg-surface-hover);
+  border-color: var(--lg-border-accent);
+}
+
+.lg-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.lg-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.lg-button-prominent {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--lg-accent), var(--lg-accent-2));
+  color: var(--lg-on-accent);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--lg-accent) 32%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.lg-button-prominent:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--lg-accent), var(--lg-accent-2));
+  filter: brightness(1.06);
+}
+
+.lg-button-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.lg-button-sm { height: 32px; padding: 0 12px; font-size: 11px; }
+.lg-button-lg { height: 44px; padding: 0 22px; font-size: 13px; }
+
+.lg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--lg-border);
+  background: var(--lg-surface-recessed);
+  color: var(--lg-ink);
+}
+
+.lg-badge-accent {
+  border-color: var(--lg-border-accent);
+  background: color-mix(in srgb, var(--lg-accent) 14%, var(--lg-surface-strong));
+  color: var(--lg-accent);
+}
+
+.lg-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--lg-border-outer);
+  background: var(--lg-surface-recessed);
+  cursor: pointer;
+  transition: background 220ms ease, box-shadow 220ms ease;
+}
+
+.lg-switch[aria-checked="true"] {
+  background: linear-gradient(135deg, var(--lg-accent), var(--lg-accent-2));
+  border-color: transparent;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--lg-accent) 36%, transparent);
+}
+
+.lg-switch-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  transform: translateX(0);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lg-switch[aria-checked="true"] .lg-switch-thumb {
+  transform: translateX(18px);
+}
+
+/* --- Global Airling Windows Liquid Glass Application --- */
+html[data-lg-theme],
+html[data-lg-theme] body,
+html[data-lg-theme] #root,
+html[data-lg-theme] .radix-themes {
+  background:
+    radial-gradient(ellipse 62% 50% at 12% 0%, var(--lg-mesh-a), transparent 68%),
+    radial-gradient(ellipse 56% 48% at 90% 8%, var(--lg-mesh-b), transparent 68%),
+    radial-gradient(ellipse 50% 42% at 50% 100%, var(--lg-mesh-c), transparent 72%),
+    var(--lg-bg) !important;
+  color: var(--lg-ink) !important;
+}
+
+/* Glass surfaces across main views */
+html[data-lg-theme] .app-sidebar,
+html[data-lg-theme] .topbar,
+html[data-lg-theme] .host-control-card,
+html[data-lg-theme] .host-send-panel,
+html[data-lg-theme] .quick-settings,
+html[data-lg-theme] .diagnostics-panel,
+html[data-lg-theme] .files-page,
+html[data-lg-theme] .pairing-panel,
+html[data-lg-theme] .devices {
+  background: var(--lg-surface) !important;
+  border: 1px solid var(--lg-border) !important;
+  box-shadow: var(--lg-shadow), var(--lg-highlight) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  color: var(--lg-ink) !important;
+}
+
+/* Fix CrystalSelect dropdown stacking above Connection diagnostics */
+html[data-lg-theme] .quick-settings {
+  position: relative !important;
+  z-index: 30 !important;
+  overflow: visible !important;
+}
+
+html[data-lg-theme] .quick-settings:has(.crystal-select.is-open) {
+  z-index: 70 !important;
+}
+
+html[data-lg-theme] .diagnostics-panel {
+  position: relative !important;
+  z-index: 1 !important;
+}
+
+html[data-lg-theme] .crystal-select-menu {
+  z-index: 120 !important;
+  background: var(--lg-surface-strong) !important;
+  border: 1px solid var(--lg-border-accent) !important;
+  box-shadow: var(--lg-shadow), var(--lg-highlight) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+}
+
+/* Recessed inputs, search bar, and log panel */
+html[data-lg-theme] .activity-search,
+html[data-lg-theme] .server-log-output {
+  background: var(--lg-surface-recessed) !important;
+  border: 1px solid var(--lg-border-outer) !important;
+  color: var(--lg-ink) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+}
+
+/* Focus cards and diagnostics metric cards */
+html[data-lg-theme] .velora-focus-card,
+html[data-lg-theme] .diagnostics-content dl.diagnostics-grid > div {
+  background: var(--lg-surface-strong) !important;
+  border: 1px solid var(--lg-border) !important;
+  box-shadow: var(--lg-shadow-sm), var(--lg-highlight) !important;
+}
+
+/* Consistent reduced motion / transparency accessibility */
+@media (prefers-reduced-transparency: reduce) {
+  .lg-surface,
+  html[data-lg-theme] .app-sidebar,
+  html[data-lg-theme] .topbar,
+  html[data-lg-theme] .host-control-card,
+  html[data-lg-theme] .host-send-panel,
+  html[data-lg-theme] .quick-settings,
+  html[data-lg-theme] .diagnostics-panel,
+  html[data-lg-theme] .files-page {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--lg-surface-strong) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-button,
+  .lg-switch,
+  .lg-switch-thumb {
+    transition: none !important;
+  }
+}
