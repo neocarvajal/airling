@@ -53,6 +53,12 @@ internal class AndroidHostServer(
         transferReceivedListener = listener
     }
 
+    internal fun getReceivedTransferFile(id: String): File? {
+        if (!id.matches(Regex("[0-9a-fA-F-]{36}"))) return null
+        val record = transfers[id] ?: return null
+        return File(storageDirectory, id).takeIf { it.isFile && it.length() == record.size }
+    }
+
     init {
         storageDirectory.mkdirs()
         loadTransfers()
