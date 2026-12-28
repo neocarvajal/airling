@@ -543,9 +543,12 @@ fn request_android_pairing_blocking(
     let safe_device_name = discovered_device_name.chars()
         .filter(|character| !character.is_control())
         .take(48).collect::<String>();
-    let request_body = serde_json::json!({
-        "deviceName": if safe_device_name.is_empty() { "Windows device" } else { &safe_device_name }
-    }).to_string();
+    let display_device_name = if safe_device_name.is_empty() {
+        "Windows device".to_string()
+    } else {
+        safe_device_name
+    };
+    let request_body = serde_json::json!({ "deviceName": display_device_name }).to_string();
     let (status_code, response_body, certificate_pem) = send_pinned_android_request(
         &server, address, &expected_fingerprint, "POST", &server.pairing_path,
         Some(&request_body), None
