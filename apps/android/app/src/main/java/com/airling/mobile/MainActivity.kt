@@ -3441,7 +3441,8 @@ class MainActivity : AppCompatActivity() {
             text = "${transfer.fileName}  ·  ${(transfer.size / 1024.0).let { if (it < 1024) String.format("%.0f KB", it) else String.format("%.1f MB", it / 1024.0) }}"
             textSize = 12f
             setTextColor(themeColor(R.color.text_primary))
-            setPadding(0, 10.toDp(), 0, 10.toDp())
+            val verticalPadding = (10 * resources.displayMetrics.density).toInt()
+            setPadding(0, verticalPadding, 0, verticalPadding)
             contentDescription = "Received file ${transfer.fileName}"
         }
         nearbyReceivedFiles.addView(entry, 0)
