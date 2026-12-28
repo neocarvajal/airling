@@ -3486,15 +3486,17 @@ class MainActivity : AppCompatActivity() {
             .setMessage("${request.deviceName} wants to pair with this phone. Approve only if you recognize this device.")
             .setPositiveButton("Approve") { _, _ ->
                 networkExecutor.execute {
+                    val previousStoredSession = try { SecureSessionStore.load(this@MainActivity) } catch (_: Exception) { null }
                     var claimed: ClaimedWindowsSession? = null
                     val approved = try {
-                        claimed = claimWindowsHostSession(request)
+                        val newSession = claimWindowsHostSession(request)
+                        claimed = newSession
                         SecureSessionStore.save(this@MainActivity, StoredAirlingSession(
-                            claimed.host,
-                            claimed.port,
-                            claimed.serviceName,
-                            claimed.certificate.encoded,
-                            claimed.token
+                            newSession.host,
+                            newSession.port,
+                            newSession.serviceName,
+                            newSession.certificate.encoded,
+                            newSession.token
                         ))
                         server.approvePairingRequest(request.id)
                     } catch (error: Exception) {
@@ -3503,7 +3505,12 @@ class MainActivity : AppCompatActivity() {
                     }
                     val completedSession = claimed
                     if (!approved) {
-                        SecureSessionStore.clear(this@MainActivity)
+                        if (previousStoredSession != null) {
+                            try { SecureSessionStore.save(this@MainActivity, previousStoredSession) }
+                            catch (error: Exception) { android.util.Log.w("AirlingPairing", "Could not restore the previous pairing", error) }
+                        } else {
+                            SecureSessionStore.clear(this@MainActivity)
+                        }
                         completedSession?.let(::revokeWindowsHostSession)
                     } else if (completedSession != null) {
                         sessionToken = completedSession.token
