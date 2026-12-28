@@ -173,6 +173,9 @@ class MainActivity : AppCompatActivity() {
     private var latestPreviewGeneration = 0
     private var receivingEnabled = true
     private var activityResumed = false
+    private var clipboardSyncListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+    private var lastSyncedClipboardText: String? = null
+    private var applyingRemoteClipboard = false
     @Volatile private var androidHostServer: AndroidHostServer? = null
     @Volatile private var androidHostPort: Int = 0
     private var pairingPromptDialog: AlertDialog? = null
@@ -3609,10 +3612,48 @@ class MainActivity : AppCompatActivity() {
         android.widget.Toast.makeText(this, "Received ${transfer.fileName}", android.widget.Toast.LENGTH_LONG).show()
     }
 
+    private fun installClipboardSyncListener() {
+        if (clipboardSyncListener != null) return
+        val preferences = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+        if (!preferences.getBoolean("clipboard_sync_enabled", true)) return
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val listener = ClipboardManager.OnPrimaryClipChangedListener {
+            if (!activityResumed || applyingRemoteClipboard) return@OnPrimaryClipChangedListener
+            val clip = clipboard.primaryClip ?: return@OnPrimaryClipChangedListener
+            if (clip.itemCount == 0) return@OnPrimaryClipChangedListener
+            val text = clip.getItemAt(0).coerceToText(this).toString()
+            if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > 32 * 1024 ||
+                text == lastSyncedClipboardText ||
+                text.any { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) return@OnPrimaryClipChangedListener
+            lastSyncedClipboardText = text
+            if (!::networkExecutor.isInitialized || networkExecutor.isShutdown) return@OnPrimaryClipChangedListener
+            networkExecutor.execute {
+                try {
+                    val stored = SecureSessionStore.load(this) ?: return@execute
+                    val certificate = CertificateFactory.getInstance("X.509")
+                        .generateCertificate(ByteArrayInputStream(stored.certificateDer)) as X509Certificate
+                    TransferClient(stored.host, stored.port, certificate, stored.token).sendClipboardText(text)
+                } catch (error: Exception) {
+                    android.util.Log.w("AirlingClipboard", "Could not sync clipboard to Windows", error)
+                }
+            }
+        }
+        clipboardSyncListener = listener
+        clipboard.addPrimaryClipChangedListener(listener)
+    }
+
+    private fun removeClipboardSyncListener() {
+        val listener = clipboardSyncListener ?: return
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.removePrimaryClipChangedListener(listener)
+        clipboardSyncListener = null
+    }
+
     override fun onResume() {
         super.onResume()
         activityResumed = true
         updateScreenAwakeState()
+        installClipboardSyncListener()
         if (::networkExecutor.isInitialized && !networkExecutor.isShutdown) {
             networkExecutor.execute {
                 try {
@@ -3627,16 +3668,11 @@ class MainActivity : AppCompatActivity() {
                         server.setClipboardReceivedListener { clipboardText ->
                             mainHandler.post {
                                 if (isFinishing || isDestroyed || !activityResumed) return@post
-                                AlertDialog.Builder(this@MainActivity)
-                                    .setTitle("Clipboard from Windows")
-                                    .setMessage("A paired Windows device wants to copy text to your phone clipboard. Allow this?")
-                                    .setPositiveButton("Copy") { _, _ ->
-                                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        clipboard.setPrimaryClip(ClipData.newPlainText("Airling", clipboardText))
-                                        android.widget.Toast.makeText(this@MainActivity, "Text copied to clipboard", android.widget.Toast.LENGTH_SHORT).show()
-                                    }
-                                    .setNegativeButton("Not now", null)
-                                    .show()
+                                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                applyingRemoteClipboard = true
+                                lastSyncedClipboardText = clipboardText
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Airling", clipboardText))
+                                mainHandler.postDelayed({ applyingRemoteClipboard = false }, 700L)
                             }
                         }
                         val port = server.start()
@@ -3657,6 +3693,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         activityResumed = false
+        removeClipboardSyncListener()
         mainHandler.removeCallbacks(pairingRequestPoll)
         pairingPromptDialog?.dismiss()
         pairingPromptDialog = null
