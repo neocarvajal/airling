@@ -176,6 +176,34 @@ internal class TransferClient(
         }
     }
 
+    fun sendNotification(
+        packageName: String,
+        appName: String,
+        title: String,
+        text: String,
+        postedAtUnixMs: Long
+    ) {
+        require(packageName.length in 3..180 && appName.isNotBlank() && appName.length <= 120 &&
+            title.length <= 400 && text.length <= 2400 && (title.isNotBlank() || text.isNotBlank())) {
+            "The notification content is not valid for sharing."
+        }
+        val payload = JSONObject()
+            .put("packageName", packageName)
+            .put("appName", appName)
+            .put("title", title)
+            .put("text", text)
+            .put("postedAtUnixMs", postedAtUnixMs)
+        val request = Request.Builder()
+            .url(baseUrl() + "/api/notifications")
+            .header("Authorization", "Bearer $token")
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
+            if (!response.isSuccessful) throw IllegalStateException("Could not forward notification (HTTP " + response.code + ").")
+        }
+    }
+
     fun listTransfers(): List<AirlingTransfer> {
         if (cancellationRequested.get()) throw IllegalStateException("Transfer cancelled.")
         val request = Request.Builder()
