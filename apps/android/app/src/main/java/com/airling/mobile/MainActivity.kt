@@ -3303,8 +3303,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startAndroidPresenceAdvertisement() {
-        if (presenceRegistrationListener != null || !::nsdManager.isInitialized) return
+    private fun startAndroidPresenceAdvertisement(port: Int, fingerprint: String) {
+        if (presenceRegistrationListener != null || !::nsdManager.isInitialized || port !in 1..65535) return
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         presenceMulticastLock = wifiManager.createMulticastLock("airling-android-presence").apply {
             setReferenceCounted(false)
@@ -3313,11 +3313,17 @@ class MainActivity : AppCompatActivity() {
         val service = NsdServiceInfo().apply {
             serviceName = "Airling Android " + Build.MODEL.take(32)
             serviceType = SERVICE_TYPE
-            // Presence only: this advertisement is not a transfer endpoint.
-            port = 4318
-            setAttribute("deviceType", "android")
-            setAttribute("protocolVersion", "1")
-            setAttribute("appState", "running")
+            // Advertise only after the HTTPS listener is live. DNS-SD TXT keys
+            // are limited to nine characters, so use compact interoperable keys.
+            this.port = port
+            setAttribute("device", "android")
+            setAttribute("proto", "1")
+            setAttribute("state", "running")
+            setAttribute("scheme", "https")
+            setAttribute("path", "/api/transfers")
+            setAttribute("pair", "/api/pairing/claim")
+            setAttribute("caps", "pair,transfer-list,upload,download")
+            setAttribute("fp", fingerprint.replace(":", ""))
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
@@ -3326,20 +3332,23 @@ class MainActivity : AppCompatActivity() {
             override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                 if (presenceRegistrationListener === this) presenceRegistrationListener = null
                 releasePresenceMulticastLock()
+                android.util.Log.w("AirlingAndroidHost", "mDNS registration failed: $errorCode")
             }
             override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {
                 if (presenceRegistrationListener === this) presenceRegistrationListener = null
             }
             override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                 if (presenceRegistrationListener === this) presenceRegistrationListener = null
+                android.util.Log.w("AirlingAndroidHost", "mDNS unregistration failed: $errorCode")
             }
         }
         presenceRegistrationListener = listener
         try {
             nsdManager.registerService(service, NsdManager.PROTOCOL_DNS_SD, listener)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             presenceRegistrationListener = null
             releasePresenceMulticastLock()
+            android.util.Log.w("AirlingAndroidHost", "Could not advertise Android host over mDNS", error)
         }
     }
 
@@ -3381,7 +3390,6 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         activityResumed = true
         updateScreenAwakeState()
-        startAndroidPresenceAdvertisement()
         if (::networkExecutor.isInitialized && !networkExecutor.isShutdown) {
             networkExecutor.execute {
                 try {
@@ -3391,7 +3399,8 @@ class MainActivity : AppCompatActivity() {
                         val port = server.start()
                         androidHostServer = server
                         androidHostPort = port
-                        android.util.Log.i("AirlingAndroidHost", "Local HTTPS health endpoint ready on port $port")
+                        startAndroidPresenceAdvertisement(port, identity.sha256Fingerprint())
+                        android.util.Log.i("AirlingAndroidHost", "Local HTTPS host ready on port $port")
                     }
                 } catch (error: Exception) {
                     android.util.Log.e("AirlingAndroidHost", "Could not start the local HTTPS listener", error)
