@@ -582,7 +582,7 @@ const requestHandler = async (request, response) => {
       const body = await readJson(request, 40 * 1024);
       if (typeof body.text !== "string" || body.text.trim().length === 0 ||
           Buffer.byteLength(body.text, "utf8") > 32 * 1024 ||
-          /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/u.test(body.text)) {
+          /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(body.text)) {
         sendJson(response, 400, { error: { code: "INVALID_CLIPBOARD", message: "Clipboard text must be plain text up to 32 KB." } });
         return;
       }
