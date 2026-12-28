@@ -276,11 +276,11 @@ async function loadTransfers() {
   }
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = 4096) {
   let body = "";
   for await (const chunk of request) {
     body += chunk;
-    if (body.length > 4096) throw Object.assign(new Error("Request body is too large."), { status: 413 });
+    if (Buffer.byteLength(body, "utf8") > maxBytes) throw Object.assign(new Error("Request body is too large."), { status: 413 });
   }
   try {
     return JSON.parse(body);
@@ -579,7 +579,7 @@ const requestHandler = async (request, response) => {
         request.resume();
         return;
       }
-      const body = await readJson(request);
+      const body = await readJson(request, 40 * 1024);
       if (typeof body.text !== "string" || body.text.trim().length === 0 ||
           Buffer.byteLength(body.text, "utf8") > 32 * 1024 ||
           /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/u.test(body.text)) {
