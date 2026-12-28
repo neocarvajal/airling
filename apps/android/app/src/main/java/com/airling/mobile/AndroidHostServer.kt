@@ -1,38 +1,57 @@
 package com.airling.mobile
 
 import android.content.Context
+import android.util.Base64
 import android.util.Log
 import fi.iki.elonen.NanoHTTPD
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.URLEncoder
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SSLContext
-import android.util.Base64
 
 /**
  * HTTPS listener for the native Android host.
  *
  * Pairing codes are one-use, short-lived and rate-limited. Only SHA-256
- * digests of issued bearer tokens are persisted on the host.
+ * digests of issued bearer tokens are persisted on the host. Transfer blobs
+ * and their verified metadata stay inside the app's private files directory.
  */
 internal class AndroidHostServer(
     private val identity: AndroidTlsIdentity,
     context: Context
 ) {
-    private val preferences = context.applicationContext.getSharedPreferences(
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences(
         "airling_android_host_sessions", Context.MODE_PRIVATE
     )
+    private val storageDirectory = File(appContext.filesDir, "airling-transfers")
     private val sessionDigests = ConcurrentHashMap.newKeySet<String>().apply {
         preferences.getStringSet(KEY_SESSION_DIGESTS, emptySet())
             ?.filter { it.matches(Regex("[a-f0-9]{64}")) }
             ?.forEach(::add)
     }
+    private val transfers = ConcurrentHashMap<String, TransferRecord>()
+    private val transferLock = Any()
     private val pairingAttempts = ConcurrentHashMap<String, MutableList<Long>>()
     private val pairingLock = Any()
     private var pairingCodeDigest: String? = null
     private var pairingExpiresAt = 0L
     private var httpd: HostHttpServer? = null
+
+    init {
+        storageDirectory.mkdirs()
+        loadTransfers()
+    }
 
     @Synchronized
     fun start(): Int {
@@ -47,7 +66,11 @@ internal class AndroidHostServer(
         val server = HostHttpServer(
             identity.sha256Fingerprint(),
             ::handlePairingClaim,
-            ::revokeSession
+            ::revokeSession,
+            ::isAuthorized,
+            ::listTransfers,
+            ::receiveTransfer,
+            ::downloadTransfer
         )
         server.makeSecure(sslContext.serverSocketFactory, arrayOf("TLSv1.3", "TLSv1.2"))
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
@@ -138,8 +161,6 @@ internal class AndroidHostServer(
                     "The pairing code is invalid or expired."
                 )
             }
-            // Consume the code before issuing a token so concurrent claims
-            // cannot create multiple sessions from the same code.
             pairingCodeDigest = null
             pairingExpiresAt = 0L
         }
@@ -193,20 +214,216 @@ internal class AndroidHostServer(
         return sessionDigests.contains(sha256(token))
     }
 
+    private fun listTransfers(): NanoHTTPD.Response {
+        val items = synchronized(transferLock) {
+            transfers.values.sortedByDescending { it.createdAt }.map { it.toJson() }
+        }
+        return jsonResponse(
+            NanoHTTPD.Response.Status.OK,
+            JSONObject().put("protocolVersion", PROTOCOL_VERSION).put("transfers", JSONArray(items))
+        )
+    }
+
+    private fun receiveTransfer(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val fileName = decodeFileName(session.headers) ?: return errorResponse(
+            NanoHTTPD.Response.Status.BAD_REQUEST,
+            "INVALID_METADATA",
+            "A valid UTF-8 file name is required."
+        )
+        val expectedSize = session.headers["x-airling-file-size"]?.toLongOrNull()
+        val expectedHash = session.headers["x-airling-sha256"]
+        if (expectedSize == null || expectedSize < 0L ||
+            !expectedHash.orEmpty().matches(Regex("[a-fA-F0-9]{64}"))
+        ) {
+            return errorResponse(
+                NanoHTTPD.Response.Status.BAD_REQUEST,
+                "INVALID_METADATA",
+                "Valid file size and SHA-256 headers are required."
+            )
+        }
+        if (expectedSize > MAX_FILE_SIZE) {
+            return errorResponse(TOO_LARGE_STATUS, "FILE_TOO_LARGE", "The file exceeds the 2 GB transfer limit.")
+        }
+        val contentLength = session.headers["content-length"]?.toLongOrNull()
+        if (contentLength != null && contentLength != expectedSize) {
+            return errorResponse(
+                NanoHTTPD.Response.Status.BAD_REQUEST,
+                "SIZE_MISMATCH",
+                "Content-Length does not match the declared file size."
+            )
+        }
+
+        val bodyFile = try {
+            val files = HashMap<String, String>()
+            session.parseBody(files)
+            files["content"]?.let(::File)
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not stage incoming transfer body", error)
+            null
+        } ?: return errorResponse(
+            NanoHTTPD.Response.Status.BAD_REQUEST,
+            "INVALID_UPLOAD_BODY",
+            "The upload body could not be read."
+        )
+
+        val id = java.util.UUID.randomUUID().toString()
+        val stagedFile = File(storageDirectory, "$id.part")
+        val finalFile = File(storageDirectory, id)
+        try {
+            if (!bodyFile.isFile || bodyFile.length() != expectedSize) {
+                return errorResponse(
+                    NanoHTTPD.Response.Status.BAD_REQUEST,
+                    "SIZE_MISMATCH",
+                    "The received file size does not match its metadata."
+                )
+            }
+            bodyFile.copyTo(stagedFile, overwrite = false)
+            val actualHash = sha256(stagedFile)
+            if (!actualHash.equals(expectedHash, ignoreCase = true)) {
+                return errorResponse(
+                    NanoHTTPD.Response.Status.BAD_REQUEST,
+                    "HASH_MISMATCH",
+                    "The uploaded file failed SHA-256 verification."
+                )
+            }
+            if (!stagedFile.renameTo(finalFile)) {
+                throw IllegalStateException("The verified upload could not be committed to storage.")
+            }
+
+            val record = TransferRecord(
+                id = id,
+                fileName = fileName,
+                size = expectedSize,
+                sha256 = actualHash,
+                createdAt = Instant.now().toString()
+            )
+            synchronized(transferLock) {
+                transfers[id] = record
+                if (!persistTransfers()) {
+                    transfers.remove(id)
+                    finalFile.delete()
+                    throw IllegalStateException("Transfer metadata could not be saved.")
+                }
+            }
+            return jsonResponse(
+                NanoHTTPD.Response.Status.CREATED,
+                JSONObject().put("protocolVersion", PROTOCOL_VERSION)
+                    .put("transfer", record.toJson())
+            )
+        } catch (error: Exception) {
+            Log.e(TAG, "Incoming transfer failed", error)
+            stagedFile.delete()
+            finalFile.delete()
+            return errorResponse(
+                NanoHTTPD.Response.Status.INTERNAL_ERROR,
+                "UPLOAD_FAILED",
+                "The Android host could not store the uploaded file."
+            )
+        } finally {
+            bodyFile.delete()
+        }
+    }
+
+    private fun downloadTransfer(id: String): NanoHTTPD.Response {
+        if (!id.matches(Regex("[0-9a-fA-F-]{36}"))) {
+            return errorResponse(NanoHTTPD.Response.Status.NOT_FOUND, "TRANSFER_NOT_FOUND", "Transfer not found.")
+        }
+        val record = transfers[id] ?: return errorResponse(
+            NanoHTTPD.Response.Status.NOT_FOUND, "TRANSFER_NOT_FOUND", "Transfer not found."
+        )
+        val file = File(storageDirectory, id)
+        if (!file.isFile || file.length() != record.size) {
+            return errorResponse(
+                NanoHTTPD.Response.Status.NOT_FOUND,
+                "TRANSFER_NOT_FOUND",
+                "The stored transfer is no longer available."
+            )
+        }
+        return try {
+            NanoHTTPD.newFixedLengthResponse(
+                NanoHTTPD.Response.Status.OK,
+                "application/octet-stream",
+                FileInputStream(file),
+                record.size
+            ).apply {
+                addHeader("X-Airling-SHA256", record.sha256)
+                addHeader("Content-Disposition", "attachment; filename*=UTF-8''${URLEncoder.encode(record.fileName, "UTF-8").replace("+", "%20")}")
+                addHeader("Cache-Control", "no-store")
+                addHeader("X-Content-Type-Options", "nosniff")
+            }
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not open stored transfer for download", error)
+            errorResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, "DOWNLOAD_FAILED", "The file could not be opened.")
+        }
+    }
+
+    private fun loadTransfers() {
+        val raw = preferences.getString(KEY_TRANSFERS, null) ?: return
+        try {
+            val records = JSONArray(raw)
+            for (index in 0 until records.length()) {
+                val item = records.getJSONObject(index)
+                val record = TransferRecord(
+                    id = item.getString("id"),
+                    fileName = item.getString("fileName"),
+                    size = item.getLong("size"),
+                    sha256 = item.getString("sha256"),
+                    createdAt = item.getString("createdAt")
+                )
+                val file = File(storageDirectory, record.id)
+                if (record.id.matches(Regex("[0-9a-fA-F-]{36}")) &&
+                    isSafeFileName(record.fileName) &&
+                    record.size >= 0L &&
+                    record.sha256.matches(Regex("[a-fA-F0-9]{64}")) &&
+                    file.isFile && file.length() == record.size
+                ) {
+                    transfers[record.id] = record
+                }
+            }
+        } catch (error: Exception) {
+            Log.e(TAG, "Could not restore Android transfer index", error)
+        }
+    }
+
+    private fun persistTransfers(): Boolean {
+        val records = JSONArray()
+        transfers.values.sortedByDescending { it.createdAt }.forEach { records.put(it.toJson()) }
+        return preferences.edit().putString(KEY_TRANSFERS, records.toString()).commit()
+    }
+
     private fun persistSessionDigests(): Boolean = preferences.edit()
         .putStringSet(KEY_SESSION_DIGESTS, HashSet(sessionDigests))
         .commit()
 
+    private data class TransferRecord(
+        val id: String,
+        val fileName: String,
+        val size: Long,
+        val sha256: String,
+        val createdAt: String
+    ) {
+        fun toJson() = JSONObject()
+            .put("id", id)
+            .put("fileName", fileName)
+            .put("size", size)
+            .put("sha256", sha256)
+            .put("createdAt", createdAt)
+    }
+
     private class HostHttpServer(
         private val fingerprint: String,
-        private val claimPairing: (IHTTPSession) -> Response,
-        private val revokeSession: (IHTTPSession) -> Response
+        private val claimPairing: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
+        private val revokeSession: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
+        private val isAuthorized: (NanoHTTPD.IHTTPSession) -> Boolean,
+        private val listTransfers: () -> NanoHTTPD.Response,
+        private val receiveTransfer: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
+        private val downloadTransfer: (String) -> NanoHTTPD.Response
     ) : NanoHTTPD(0) {
         override fun serve(session: IHTTPSession): Response {
             if (session.method == Method.GET && session.uri == "/health") {
                 val body = JSONObject()
                     .put("status", "ok")
-                    .put("protocolVersion", "1")
+                    .put("protocolVersion", PROTOCOL_VERSION)
                     .put("deviceType", "android")
                     .put("tlsFingerprint", fingerprint)
                 return jsonResponse(Response.Status.OK, body)
@@ -217,10 +434,28 @@ internal class AndroidHostServer(
             if (session.method == Method.POST && session.uri == "/api/pairing/revoke") {
                 return revokeSession(session)
             }
+            if (session.uri == "/api/transfers" || session.uri.startsWith("/api/transfers/")) {
+                if (!isAuthorized(session)) {
+                    return errorResponse(
+                        Response.Status.UNAUTHORIZED,
+                        "UNAUTHORIZED",
+                        "A valid paired-device token is required."
+                    )
+                }
+                if (session.method == Method.GET && session.uri == "/api/transfers") {
+                    return listTransfers()
+                }
+                if (session.method == Method.POST && session.uri == "/api/transfers") {
+                    return receiveTransfer(session)
+                }
+                if (session.method == Method.GET && session.uri.startsWith("/api/transfers/")) {
+                    return downloadTransfer(session.uri.removePrefix("/api/transfers/"))
+                }
+            }
             return errorResponse(
                 Response.Status.NOT_FOUND,
                 "NOT_FOUND",
-                "This Airling endpoint is not available yet."
+                "This Airling endpoint is not available."
             )
         }
     }
@@ -230,13 +465,63 @@ internal class AndroidHostServer(
     companion object {
         private const val TAG = "AirlingAndroidHost"
         private const val KEY_SESSION_DIGESTS = "session_digests"
+        private const val KEY_TRANSFERS = "transfers_json"
+        private const val PROTOCOL_VERSION = "1"
         private const val PAIRING_CODE_TTL_MS = 3 * 60 * 1000L
         private const val MAX_PAIRING_ATTEMPTS_PER_MINUTE = 5
         private const val MAX_PAIRING_BODY_CHARS = 4096
+        private const val MAX_FILE_SIZE = 2L * 1024L * 1024L * 1024L
+
+        private val TOO_MANY_REQUESTS_STATUS = object : NanoHTTPD.Response.IStatus {
+            override fun getRequestStatus(): Int = 429
+            override fun getDescription(): String = "429 Too Many Requests"
+        }
+        private val TOO_LARGE_STATUS = object : NanoHTTPD.Response.IStatus {
+            override fun getRequestStatus(): Int = 413
+            override fun getDescription(): String = "413 Payload Too Large"
+        }
 
         private fun sha256(value: String): String =
             MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
+
+        private fun sha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            FileInputStream(file).use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+
+        private fun decodeFileName(headers: Map<String, String>): String? {
+            val encoded = headers["x-airling-file-name-utf8"] ?: return null
+            if (encoded.isEmpty() || encoded.length > 2040 || encoded.length % 2 != 0 ||
+                !encoded.matches(Regex("(?:[a-fA-F0-9]{2})+"))
+            ) return null
+            return try {
+                val bytes = ByteArray(encoded.length / 2) { index ->
+                    encoded.substring(index * 2, index * 2 + 2).toInt(16).toByte()
+                }
+                val decoder = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                decoder.decode(ByteBuffer.wrap(bytes)).toString().takeIf(::isSafeFileName)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun isSafeFileName(value: String): Boolean =
+            value.isNotEmpty() &&
+                value.toByteArray(Charsets.UTF_8).size <= 255 &&
+                value != "." && value != ".." &&
+                !value.contains('/') && !value.contains('\\') &&
+                value.none { it.isISOControl() }
 
         private fun jsonResponse(status: NanoHTTPD.Response.IStatus, body: JSONObject) =
             NanoHTTPD.newFixedLengthResponse(status, "application/json; charset=utf-8", body.toString())
@@ -248,11 +533,6 @@ internal class AndroidHostServer(
         private fun errorResponse(status: NanoHTTPD.Response.IStatus, code: String, message: String) =
             jsonResponse(status, JSONObject().put("error", JSONObject()
                 .put("code", code).put("message", message)))
-
-        private val TOO_MANY_REQUESTS_STATUS = object : NanoHTTPD.Response.IStatus {
-            override fun getRequestStatus(): Int = 429
-            override fun getDescription(): String = "429 Too Many Requests"
-        }
 
         private fun rateLimitResponse(): NanoHTTPD.Response =
             jsonResponse(
