@@ -5,7 +5,9 @@ use native_tls::{Certificate as TlsCertificate, TlsConnector as NativeTlsConnect
 use reqwest::Client;
 use serde_json::Value;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
+
+static LAST_REMOTE_CLIPBOARD: OnceLock<Mutex<Option<String>>> = OnceLock::new();
 
 static EDGE_AURA_GENERATION: AtomicU64 = AtomicU64::new(0);
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
@@ -712,6 +714,27 @@ fn read_system_clipboard_text() -> Result<String, String> {
 #[cfg(not(windows))]
 fn read_system_clipboard_text() -> Result<String, String> {
     Err("Clipboard sharing is only available in the Windows desktop app.".into())
+}
+
+#[tauri::command]
+fn get_clipboard_text() -> Result<Option<String>, String> {
+    let text = match read_system_clipboard_text() {
+        Ok(value) => value,
+        Err(_) => return Ok(None),
+    };
+    let marker = LAST_REMOTE_CLIPBOARD.get_or_init(|| Mutex::new(None));
+    if let Ok(mut remote) = marker.lock() {
+        if remote.as_deref() == Some(text.as_str()) {
+            *remote = None;
+            return Ok(None);
+        }
+    }
+    if text.trim().is_empty() || text.len() > 32 * 1024 ||
+        text.chars().any(|character| character.is_control() && !matches!(character, '\\n' | '\\r' | '\\t'))
+    {
+        return Ok(None);
+    }
+    Ok(Some(text))
 }
 
 #[tauri::command]
@@ -1441,6 +1464,9 @@ fn write_system_clipboard_text(text: &str) -> Result<(), String> {
         }
         CloseClipboard();
     }
+    if let Ok(mut remote) = LAST_REMOTE_CLIPBOARD.get_or_init(|| Mutex::new(None)).lock() {
+        *remote = Some(text.to_string());
+    }
     Ok(())
 }
 
@@ -1864,6 +1890,7 @@ pub fn run() {
             claim_pairing,
             request_android_pairing,
             list_transfers,
+            get_clipboard_text,
             send_clipboard_to_android,
             download_transfer,
             upload_transfer,
