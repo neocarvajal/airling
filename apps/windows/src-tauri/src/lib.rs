@@ -1394,6 +1394,61 @@ fn trigger_edge_flash(app: &AppHandle, y: f32, side: &str) {
     });
 }
 
+#[cfg(windows)]
+fn write_system_clipboard_text(text: &str) -> Result<(), String> {
+    use std::{ffi::c_void, ptr, slice};
+    #[link(name = "user32")]
+    extern "system" {
+        fn OpenClipboard(window: *mut c_void) -> i32;
+        fn EmptyClipboard() -> i32;
+        fn SetClipboardData(format: u32, memory: *mut c_void) -> *mut c_void;
+        fn CloseClipboard() -> i32;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GlobalAlloc(flags: u32, bytes: usize) -> *mut c_void;
+        fn GlobalLock(memory: *mut c_void) -> *mut c_void;
+        fn GlobalUnlock(memory: *mut c_void) -> i32;
+        fn GlobalFree(memory: *mut c_void) -> *mut c_void;
+    }
+    let mut wide: Vec<u16> = text.encode_utf16().collect();
+    wide.push(0);
+    unsafe {
+        if OpenClipboard(ptr::null_mut()) == 0 {
+            return Err("Windows could not open the clipboard.".into());
+        }
+        if EmptyClipboard() == 0 {
+            CloseClipboard();
+            return Err("Windows could not update the clipboard.".into());
+        }
+        let memory = GlobalAlloc(0x0002, wide.len() * 2);
+        if memory.is_null() {
+            CloseClipboard();
+            return Err("Windows could not allocate clipboard memory.".into());
+        }
+        let target = GlobalLock(memory) as *mut u16;
+        if target.is_null() {
+            GlobalFree(memory);
+            CloseClipboard();
+            return Err("Windows could not write clipboard memory.".into());
+        }
+        ptr::copy_nonoverlapping(wide.as_ptr(), target, wide.len());
+        GlobalUnlock(memory);
+        if SetClipboardData(13, memory).is_null() {
+            GlobalFree(memory);
+            CloseClipboard();
+            return Err("Windows could not publish the clipboard text.".into());
+        }
+        CloseClipboard();
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn write_system_clipboard_text(_text: &str) -> Result<(), String> {
+    Err("Clipboard sync is only available in the Windows desktop app.".into())
+}
+
 async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
     let mut retry_delay = Duration::from_secs(1);
     loop {
@@ -1423,10 +1478,17 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
                                 if payload.get("protocolVersion").and_then(Value::as_str) == Some(PROTOCOL_VERSION)
                                     && matches!(
                                         payload.get("type").and_then(Value::as_str),
-                                        Some("transfer.receiving" | "transfer.progress" | "transfer.created" | "transfer.failed" | "pairing.completed" | "edge.transfer.started" | "edge.transfer.update")
+                                        Some("transfer.receiving" | "transfer.progress" | "transfer.created" | "transfer.failed" | "pairing.completed" | "edge.transfer.started" | "edge.transfer.update" | "clipboard.updated")
                                     )
                                 {
                                     match payload.get("type").and_then(Value::as_str) {
+                                        Some("clipboard.updated") => {
+                                            if let Some(text) = payload.get("text").and_then(Value::as_str) {
+                                                if text.len() <= 32 * 1024 && !text.trim().is_empty() {
+                                                    let _ = write_system_clipboard_text(text);
+                                                }
+                                            }
+                                        }
                                         Some("edge.transfer.started") => trigger_edge_flash(&app, 0.5, "right"),
                                         Some("edge.transfer.update") => {
                                             let y = payload.get("y").and_then(Value::as_f64).unwrap_or(0.5) as f32;
