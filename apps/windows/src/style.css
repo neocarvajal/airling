@@ -8778,6 +8778,22 @@ html[data-theme] main.shell > .app-sidebar {
   letter-spacing: .06em;
   text-transform: uppercase;
 }
+.connect-feature-status.presence-online {
+  color: var(--air-accent-strong, #55e6df);
+  background: color-mix(in srgb, var(--air-accent, #55e6df) 12%, transparent);
+}
+.connect-feature-status.presence-offline {
+  color: var(--air-muted, #98a8c6);
+  background: var(--air-surface-2, #1d3152);
+}
+.connect-feature-status.presence-unpaired {
+  color: #a78bfa;
+  background: color-mix(in srgb, #a78bfa 12%, transparent);
+}
+.connect-feature-status.presence-checking {
+  color: var(--air-muted, #98a8c6);
+  background: var(--air-surface-2, #1d3152);
+}
 .connect-footer-note {
   display: flex;
   align-items: flex-start;
