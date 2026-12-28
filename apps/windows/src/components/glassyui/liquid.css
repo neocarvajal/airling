@@ -33,6 +33,9 @@ html[data-lg-theme="light"] {
   --lg-radius-panel: 28px;
   --lg-radius-card: 22px;
   --lg-radius-control: 14px;
+  --air-accent: #0891b2 !important;
+  --air-accent-strong: #08758f !important;
+  --air-accent-alt: #5b5ce6 !important;
 }
 
 html[data-lg-theme="dark"] {
@@ -60,6 +63,9 @@ html[data-lg-theme="dark"] {
   --lg-shadow: 0 26px 64px rgba(0, 0, 0, 0.46), 0 0 28px rgba(85, 230, 223, 0.05);
   --lg-shadow-sm: 0 10px 26px rgba(0, 0, 0, 0.32);
   --lg-blur: blur(28px) saturate(185%);
+  --air-accent: #55e6df !important;
+  --air-accent-strong: #55e6df !important;
+  --air-accent-alt: #8b95ff !important;
 }
 
 /* --- Primitives --- */
