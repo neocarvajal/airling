@@ -8675,3 +8675,24 @@ html[data-theme] main.shell > .app-sidebar {
 .sidebar-theme-toggle.on .sidebar-theme-track i {
   transform: translateY(14px); background: var(--air-accent);
 }
+
+
+/* Nearby devices are selectable rows, so keep pointer and hover feedback explicit. */
+.device {
+  cursor: pointer;
+  border-radius: 12px;
+  padding-inline: 12px;
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.device:hover {
+  background: rgba(85, 230, 223, .075);
+  border-bottom-color: rgba(85, 230, 223, .35);
+  transform: translateY(-1px);
+}
+.device:focus-visible {
+  outline: 2px solid #55e6df;
+  outline-offset: 3px;
+}
+.device.selected {
+  background: rgba(85, 230, 223, .09);
+}
