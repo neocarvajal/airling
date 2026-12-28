@@ -528,4 +528,40 @@ test("queues the latest clipboard update until the Windows host event channel re
   const event = await clipboardEvent;
   assert.equal(event.text, clipboardText);
   assert.equal(event.protocolVersion, "1");
+
+  const reconnectSocket = new WebSocket(`ws://127.0.0.1:${port}/api/host/events`);
+  await once(reconnectSocket, "open");
+  const resent = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Unacknowledged clipboard update was not redelivered")), 3000);
+    reconnectSocket.on("message", (data) => {
+      const message = JSON.parse(data.toString());
+      if (message.type !== "clipboard.updated") return;
+      clearTimeout(timeout);
+      resolve(message);
+    });
+    reconnectSocket.once("error", reject);
+  });
+  const [readyMessage] = await once(reconnectSocket, "message");
+  assert.equal(JSON.parse(readyMessage.toString()).type, "connection.ready");
+  assert.equal((await resent).text, clipboardText);
+  reconnectSocket.send(JSON.stringify({
+    type: "clipboard.applied",
+    protocolVersion: "1",
+    text: clipboardText
+  }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  reconnectSocket.close();
+  socket.close();
+  socket = null;
+
+  const finalSocket = new WebSocket(`ws://127.0.0.1:${port}/api/host/events`);
+  await once(finalSocket, "open");
+  const [finalReady] = await once(finalSocket, "message");
+  assert.equal(JSON.parse(finalReady.toString()).type, "connection.ready");
+  const unexpected = await Promise.race([
+    once(finalSocket, "message").then(([data]) => JSON.parse(data.toString())),
+    new Promise((resolve) => setTimeout(() => resolve(null), 150))
+  ]);
+  assert.equal(unexpected, null, "Acknowledged clipboard update must not be delivered again");
+  finalSocket.close();
 });
