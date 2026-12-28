@@ -2078,22 +2078,22 @@ class MainActivity : AppCompatActivity() {
             showStatus("No launchable apps were found to add to Notification Bridge.")
             return
         }
+        val preferences = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
         val selected = allowedNotificationPackages().toMutableSet()
         val labels = apps.map { it.second }.toTypedArray()
         val checked = apps.map { it.first in selected }.toBooleanArray()
         AlertDialog.Builder(this)
             .setTitle("Choose apps to share")
-            .setMessage("Only notifications from the apps you select will be sent to your paired Windows PC. Notification titles and text may contain private information.")
+            .setMessage("Changes are saved automatically. Only notifications from selected apps will be sent to your paired Windows PC.")
             .setMultiChoiceItems(labels, checked) { _, index, isChecked ->
                 val packageId = apps[index].first
                 if (isChecked) selected.add(packageId) else selected.remove(packageId)
-            }
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save") { _, _ ->
-                getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
-                    .edit().putStringSet("notification_bridge_allowed_packages", selected.toSet()).apply()
+                preferences.edit()
+                    .putStringSet("notification_bridge_allowed_packages", selected.toSet())
+                    .apply()
                 refreshNotificationBridgeControls()
             }
+            .setNegativeButton("Done", null)
             .show()
     }
     private fun showActivityHistory() {
