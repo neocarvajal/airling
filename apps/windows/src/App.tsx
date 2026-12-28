@@ -871,8 +871,8 @@ export default function App() {
         certificatePem: result.certificatePem,
       });
       setTransfers(await filterReceivedPeerTransfers(items));
-      setNotice("Connection approved. Choose a file to send to your paired device.");
-      setActivePage("transfer");
+      setNotice("Connection approved. Choose what you want to do with this device below.");
+      setActivePage("nearby");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
       setNotice("");
@@ -884,7 +884,7 @@ export default function App() {
   function selectServer(server: DiscoveredServer) {
     if (pairing) return;
     if (paired && selectedServer?.serviceName === server.serviceName) {
-      setActivePage("transfer");
+      setActivePage("nearby");
       return;
     }
     setSelectedServer(server);
@@ -1905,50 +1905,35 @@ export default function App() {
         )}
 
             {selectedServer && (
-        <section className="pairing-panel">
-          <div className="section-heading"><h2>Pair with {selectedServer.serviceName}</h2></div>
+        <section className="pairing-panel nearby-device-panel" aria-live="polite">
+          <div className="section-heading">
+            <h2>{paired && sessionToken.length > 0 ? selectedServer.serviceName : `Pair with ${selectedServer.serviceName}`}</h2>
+          </div>
           {paired && sessionToken.length > 0 ? (
             <>
-            <div className="paired-state"><span className="paired-dot" /> Paired · secure session active <span className={`connection-state ${connectionStatus}`}>{connectionStatus}</span></div>
-<div className="transfer-heading">
-  <h3>Send to a paired device</h3>
-  <div className="transfer-actions">
-    <button className="select-device" onClick={uploadTransfer} disabled={uploading || launchingHostTransfer || downloadingTransferId.length > 0}>
-      {uploading ? "Uploading…" : "Send a file"}
-    </button>
-    <button className="select-device" onClick={() => refreshTransfers()} disabled={loadingTransfers || uploading}>
-      {loadingTransfers ? "Refreshing…" : "Refresh"}
-    </button>
-  </div>
-</div>
- {transferProgress && (
-   <div className="transfer-progress" role="status" aria-live="polite">
-     <div className="transfer-progress-label">
-       <strong>{transferProgress.direction === "upload" ? "Sending" : "Receiving"} {transferProgress.fileName}</strong>
-       <span>{transferProgress.totalBytes > 0 ? Math.min(100, Math.round((transferProgress.transferredBytes / transferProgress.totalBytes) * 100)) : 100}%</span>
-     </div>
-     <progress
-       max={transferProgress.totalBytes || 1}
-       value={Math.min(transferProgress.transferredBytes, transferProgress.totalBytes)}
-       aria-label={`${transferProgress.direction === "upload" ? "Upload" : "Download"} progress`}
-     />
-     <div className="transfer-progress-meta">
-       <small>{(transferProgress.transferredBytes / 1024 / 1024).toFixed(1)} MB of {(transferProgress.totalBytes / 1024 / 1024).toFixed(1)} MB</small>
-       <small>{transferProgress.transferredBytes >= transferProgress.totalBytes && transferProgress.totalBytes > 0
-         ? "Verifying integrity…"
-         : formatTransferRate(transferProgress.speedBytesPerSecond, transferProgress.etaSeconds)}</small>
-     </div>
-     {transferProgress.transferredBytes < transferProgress.totalBytes && (
-       <button className="select-device transfer-cancel" type="button" onClick={cancelActiveTransfer}>
-         Cancel transfer
-       </button>
-     )}
-   </div>
- )}
- <div className="history-entry-row peer-history-entry">
-   <div><strong>Shared with this device</strong><small>{transfers.length} file{transfers.length === 1 ? "" : "s"} available</small></div>
-   <button className="text-action" onClick={openTransferCenter}>View files →</button>
- </div>
+              <div className="paired-state">
+                <span className="paired-dot" /> Securely connected
+                <span className={`connection-state ${connectionStatus}`}>{connectionStatus}</span>
+              </div>
+              <p className="nearby-next-step">Your devices are connected. What would you like to do?</p>
+              <div className="nearby-destination-grid">
+                <button type="button" className="nearby-destination-card" onClick={() => setActivePage("transfer")}>
+                  <span className="nearby-destination-icon" aria-hidden="true">⇄</span>
+                  <span className="nearby-destination-copy">
+                    <strong>Transfer</strong>
+                    <small>Send or receive files with this device. Open the file transfer workspace and choose what to share.</small>
+                    <em>Go to Transfer <span aria-hidden="true">→</span></em>
+                  </span>
+                </button>
+                <button type="button" className="nearby-destination-card" onClick={() => setActivePage("connect")}>
+                  <span className="nearby-destination-icon" aria-hidden="true">⌘</span>
+                  <span className="nearby-destination-copy">
+                    <strong>Connect</strong>
+                    <small>Use cross-device tools such as clipboard sync, device presence and other connected features.</small>
+                    <em>Explore Connect <span aria-hidden="true">→</span></em>
+                  </span>
+                </button>
+              </div>
             </>
           ) : (
             <div className="pairing-request-state" role="status" aria-live="polite">
