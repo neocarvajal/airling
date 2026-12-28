@@ -29,6 +29,7 @@ const pairingAttempts = new Map();
 const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 const connectedSockets = new Set();
 const hostSockets = new Set();
+let pendingHostClipboardEvent = null;
 let mdnsEnabled = process.env.AIRLING_MDNS !== "false";
 const serviceName = process.env.AIRLING_DEVICE_NAME ?? "Airling Device";
 const isLanBinding = host !== "127.0.0.1" && host !== "::1" && host !== "localhost";
@@ -348,12 +349,19 @@ async function claimPairing(request, response) {
 }
 
 function publishHostEvent(type, payload = {}) {
-  const event = JSON.stringify({
+  const event = {
     type, protocolVersion, occurredAt: new Date().toISOString(), ...payload
-  });
+  };
+  const serialized = JSON.stringify(event);
+  let delivered = false;
   for (const socket of hostSockets) {
-    if (socket.readyState === WebSocket.OPEN) socket.send(event);
+    if (socket.readyState !== WebSocket.OPEN) continue;
+    try {
+      socket.send(serialized);
+      delivered = true;
+    } catch {}
   }
+  return { delivered, event };
 }
 
 function publishEvent(type, transfer) {
@@ -586,8 +594,12 @@ const requestHandler = async (request, response) => {
         sendJson(response, 400, { error: { code: "INVALID_CLIPBOARD", message: "Clipboard text must be plain text up to 32 KB." } });
         return;
       }
-      publishHostEvent("clipboard.updated", { text: body.text });
-      sendJson(response, 202, { status: "clipboard-updated", protocolVersion });
+      const delivery = publishHostEvent("clipboard.updated", { text: body.text });
+      if (!delivery.delivered) pendingHostClipboardEvent = delivery.event;
+      sendJson(response, 202, {
+        status: delivery.delivered ? "clipboard-updated" : "clipboard-queued",
+        protocolVersion
+      });
       return;
     }
 
@@ -658,6 +670,12 @@ server.on("upgrade", (request, socket, head) => {
     webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
       hostSockets.add(webSocket);
       webSocket.send(JSON.stringify({ type: "connection.ready", protocolVersion, occurredAt: new Date().toISOString() }));
+      if (pendingHostClipboardEvent) {
+        try {
+          webSocket.send(JSON.stringify(pendingHostClipboardEvent));
+          pendingHostClipboardEvent = null;
+        } catch {}
+      }
       webSocket.on("close", () => hostSockets.delete(webSocket));
       webSocket.on("error", () => hostSockets.delete(webSocket));
     });
