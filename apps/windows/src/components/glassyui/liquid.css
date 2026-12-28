@@ -249,6 +249,61 @@ html[data-lg-theme] .pairing-panel {
   border-radius: var(--lg-radius-panel) !important;
 }
 
+/* Match vertical spacing between Nearby devices, Pair device CTA, and Pairing approval card */
+html[data-lg-theme] .devices + .pair-device-cta,
+html[data-lg-theme] .devices + .pairing-panel,
+html[data-lg-theme] .pair-device-cta + .pairing-panel,
+html[data-lg-theme] .compact-pairing + .pairing-panel {
+  margin-top: 20px !important;
+}
+
+html[data-lg-theme] .pairing-panel {
+  text-align: left !important;
+  align-items: flex-start !important;
+  gap: 12px !important;
+}
+
+html[data-lg-theme] .pairing-panel > h2,
+html[data-lg-theme] .pairing-panel > h3,
+html[data-lg-theme] .pairing-panel > strong {
+  margin: 0 !important;
+  text-align: left !important;
+  color: var(--lg-ink) !important;
+}
+
+html[data-lg-theme] .pairing-request-state {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  text-align: left !important;
+}
+
+html[data-lg-theme] .pairing-request-headline {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+html[data-lg-theme] .pairing-request-headline .paired-dot {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+}
+
+html[data-lg-theme] .pairing-request-state strong {
+  margin: 0 !important;
+  color: var(--lg-ink) !important;
+}
+
+html[data-lg-theme] .pairing-request-state p {
+  margin: 0 !important;
+  color: var(--lg-ink-muted) !important;
+  line-height: 1.5 !important;
+}
+
 html[data-lg-theme] .host-send-panel {
   padding: 20px !important;
   border-radius: var(--lg-radius-card) !important;

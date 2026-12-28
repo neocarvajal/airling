@@ -2172,8 +2172,10 @@ export default function App() {
             <div className="pairing-request-state" role="status" aria-live="polite">
               {pairing ? (
                 <>
-                  <span className="paired-dot" />
-                  <strong>Waiting for approval on Android…</strong>
+                  <div className="pairing-request-headline">
+                    <span className="paired-dot" aria-hidden="true" />
+                    <strong>Waiting for approval on Android…</strong>
+                  </div>
                   <p>Check your phone and approve the connection request from this Windows PC.</p>
                 </>
               ) : (
