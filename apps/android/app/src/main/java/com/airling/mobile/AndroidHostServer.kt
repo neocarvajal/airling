@@ -728,6 +728,19 @@ internal class AndroidHostServer(
             if (session.method == Method.POST && session.uri == "/api/pairing/revoke") {
                 return revokeSession(session)
             }
+            if (session.uri == "/api/presence") {
+                if (!isAuthorized(session)) {
+                    return errorResponse(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "A valid paired-device token is required.")
+                }
+                if (session.method == Method.GET) {
+                    return jsonResponse(Response.Status.OK, JSONObject()
+                        .put("status", "online")
+                        .put("protocolVersion", PROTOCOL_VERSION)
+                        .put("deviceType", "android")
+                        .put("tlsFingerprint", fingerprint)
+                        .put("observedAtUnixMs", System.currentTimeMillis()))
+                }
+            }
             if (session.uri == "/api/clipboard/settings") {
                 if (!isAuthorized(session)) {
                     return errorResponse(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "A valid paired-device token is required.")
