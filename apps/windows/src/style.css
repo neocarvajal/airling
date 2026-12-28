@@ -8696,3 +8696,100 @@ html[data-theme] main.shell > .app-sidebar {
 .device.selected {
   background: rgba(85, 230, 223, .09);
 }
+
+
+/* Connect is a device-capability workspace, separate from file transfer. */
+.connect-workspace {
+  display: grid;
+  gap: 22px;
+  padding: 26px 0;
+}
+.connect-intro { max-width: 560px; }
+.connect-eyebrow {
+  color: var(--air-accent-strong, #55e6df);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .18em;
+}
+.connect-intro h2 {
+  margin: 10px 0 8px;
+  color: var(--air-text, #f3f6ff);
+  font-size: clamp(22px, 4vw, 30px);
+  line-height: 1.16;
+  letter-spacing: -.045em;
+}
+.connect-intro p {
+  margin: 0;
+  color: var(--air-muted, #98a8c6);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.connect-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.connect-feature-card {
+  min-width: 0;
+  min-height: 156px;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--air-line, #25324e);
+  border-radius: 14px;
+  background: var(--air-surface, #111a2e);
+}
+.connect-feature-icon {
+  grid-row: 1 / span 2;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--air-accent-strong, #55e6df);
+  background: color-mix(in srgb, var(--air-accent, #55e6df) 10%, transparent);
+  font-size: 21px;
+}
+.connect-feature-copy { min-width: 0; }
+.connect-feature-copy h3 {
+  margin: 1px 0 6px;
+  color: var(--air-text, #f3f6ff);
+  font-size: 13px;
+  font-weight: 720;
+}
+.connect-feature-copy p {
+  margin: 0;
+  color: var(--air-muted, #98a8c6);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.connect-feature-status {
+  grid-column: 2;
+  justify-self: start;
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: var(--air-muted, #98a8c6);
+  background: var(--air-surface-2, #1d3152);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.connect-footer-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding-top: 14px;
+  border-top: 1px solid var(--air-line, #25324e);
+  color: var(--air-muted, #98a8c6);
+  font-size: 10px;
+  line-height: 1.55;
+}
+.connect-footer-note .service-light { flex: 0 0 7px; margin-top: 4px; }
+@media (max-width: 560px) {
+  .connect-feature-grid { grid-template-columns: minmax(0, 1fr); }
+  .connect-feature-card { min-height: 136px; }
+}
