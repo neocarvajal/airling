@@ -197,9 +197,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-    private lateinit var hostPairingCodePanel: View
-    private lateinit var hostPairingCodeText: TextView
-    private lateinit var hostPairingCodeButton: Button
+    private lateinit var nearbyConnectionPanel: View
+    private lateinit var nearbyConnectionTitle: TextView
+    private lateinit var nearbyConnectionStatus: TextView
+    private lateinit var nearbyTransferStatus: TextView
+    private lateinit var nearbyReceivedFiles: LinearLayout
 
     private val uploadPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -268,29 +270,17 @@ class MainActivity : AppCompatActivity() {
         }
         previewView = findViewById(R.id.cameraPreview)
         statusText = findViewById(R.id.statusText)
-        hostPairingCodePanel = findViewById(R.id.hostPairingCodePanel)
-        hostPairingCodeText = findViewById(R.id.hostPairingCodeText)
-        hostPairingCodeButton = findViewById(R.id.hostPairingCodeButton)
-        hostPairingCodeButton.setOnClickListener {
-            hostPairingCodeButton.isEnabled = false
-            hostPairingCodeButton.text = "Preparing secure code…"
-            networkExecutor.execute {
-                val code = try { androidHostServer?.createPairingCode() } catch (_: Exception) { null }
-                mainHandler.post {
-                    hostPairingCodeButton.isEnabled = true
-                    hostPairingCodeButton.text = "Generate a new code"
-                    if (code == null) {
-                        hostPairingCodeText.text = "Keep Airling open and try again."
-                        hostPairingCodePanel.visibility = View.VISIBLE
-                        showStatus("The phone host is not ready yet. Try again in a moment.")
-                    } else {
-                        val address = getAndroidHostIpv4Address()
-                        hostPairingCodeText.text = "https://$address:$androidHostPort\nCode: ${code.value.chunked(3).joinToString(" ")}\nValid for 3 minutes"
-                        hostPairingCodePanel.visibility = View.VISIBLE
-                        showStatus("Pairing code generated. Nearby connection requests can also be approved on this phone.")
-                    }
-                }
-            }
+        nearbyConnectionPanel = findViewById(R.id.nearbyConnectionPanel)
+        nearbyConnectionTitle = findViewById(R.id.nearbyConnectionTitle)
+        nearbyConnectionStatus = findViewById(R.id.nearbyConnectionStatus)
+        nearbyTransferStatus = findViewById(R.id.nearbyTransferStatus)
+        nearbyReceivedFiles = findViewById(R.id.nearbyReceivedFiles)
+        val savedNearbyDevice = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+            .getString("nearby_paired_device_name", null)
+        if (!savedNearbyDevice.isNullOrBlank()) {
+            nearbyConnectionTitle.text = "Paired with $savedNearbyDevice"
+            nearbyConnectionStatus.text = "Secure Nearby pairing is active. Files sent from this PC will appear here."
+            nearbyConnectionPanel.visibility = View.VISIBLE
         }
         scanButton = findViewById(R.id.scanButton)
         manualPairingCode = findViewById(R.id.manualPairingCode)
@@ -3311,22 +3301,6 @@ class MainActivity : AppCompatActivity() {
         statusText.animate().alpha(1f).translationY(0f).setDuration(260).start()
     }
 
-    private fun getAndroidHostIpv4Address(): String {
-        return try {
-            val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            val address = wifi.connectionInfo.ipAddress
-            if (address == 0) "phone-ip-unavailable"
-            else listOf(
-                address and 0xff,
-                address shr 8 and 0xff,
-                address shr 16 and 0xff,
-                address shr 24 and 0xff
-            ).joinToString(".")
-        } catch (_: Exception) {
-            "phone-ip-unavailable"
-        }
-    }
-
     private fun startAndroidPresenceAdvertisement(port: Int, fingerprint: String) {
         if (presenceRegistrationListener != null || !::nsdManager.isInitialized || port !in 1..65535) return
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -3427,7 +3401,16 @@ class MainActivity : AppCompatActivity() {
                     mainHandler.post {
                         pairingPromptDialog = null
                         activePairingPromptId = null
-                        showStatus(if (approved) "Connection approved. Windows can now connect securely." else "Could not approve the connection. Ask the Windows device to try again.")
+                        if (approved) {
+                            getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+                                .edit().putString("nearby_paired_device_name", request.deviceName).apply()
+                            nearbyConnectionTitle.text = "Paired with ${request.deviceName}"
+                            nearbyConnectionStatus.text = "Secure Nearby pairing approved. Ready to receive files from this PC."
+                            nearbyConnectionPanel.visibility = View.VISIBLE
+                            showStatus("Windows paired securely. You can now receive files from this PC.")
+                        } else {
+                            showStatus("Could not approve the connection. Ask the Windows device to try again.")
+                        }
                     }
                 }
             }
@@ -3451,6 +3434,25 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private fun showNearbyTransferReceived(transfer: AndroidHostServer.TransferRecord) {
+        nearbyConnectionPanel.visibility = View.VISIBLE
+        nearbyTransferStatus.text = "Received ${transfer.fileName}"
+        val entry = TextView(this).apply {
+            text = "${transfer.fileName}  ·  ${(transfer.size / 1024.0).let { if (it < 1024) String.format("%.0f KB", it) else String.format("%.1f MB", it / 1024.0) }}"
+            textSize = 12f
+            setTextColor(themeColor(R.color.text_primary))
+            setPadding(0, 10.toDp(), 0, 10.toDp())
+            contentDescription = "Received file ${transfer.fileName}"
+        }
+        nearbyReceivedFiles.addView(entry, 0)
+        while (nearbyReceivedFiles.childCount > 5) {
+            nearbyReceivedFiles.removeViewAt(nearbyReceivedFiles.childCount - 1)
+        }
+        nearbyConnectionStatus.text = "Windows is paired securely. Your received files are saved in Airling."
+        showStatus("Received from your PC: ${transfer.fileName}")
+        android.widget.Toast.makeText(this, "Received ${transfer.fileName}", android.widget.Toast.LENGTH_LONG).show()
+    }
+
     override fun onResume() {
         super.onResume()
         activityResumed = true
@@ -3461,6 +3463,11 @@ class MainActivity : AppCompatActivity() {
                     if (androidHostServer?.isRunning() != true) {
                         val identity = AndroidTlsIdentityStore.loadOrCreate()
                         val server = AndroidHostServer(identity, applicationContext)
+                        server.setTransferReceivedListener { transfer ->
+                            mainHandler.post {
+                                if (!isFinishing && !isDestroyed) showNearbyTransferReceived(transfer)
+                            }
+                        }
                         val port = server.start()
                         androidHostServer = server
                         androidHostPort = port
