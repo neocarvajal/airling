@@ -419,8 +419,77 @@ async fn claim_pairing(
     Ok(PairingResult { token: pairing.token, certificate_pem })
 }
 
-#[tauri::command]
-async fn request_android_pairing(
+fn send_pinned_android_request(
+    server: &DiscoveredServer,
+    address: IpAddr,
+    expected_fingerprint: &str,
+    method: &str,
+    path: &str,
+    body: Option<&str>,
+    poll_secret: Option<&str>,
+) -> Result<(u16, String, String), String> {
+    let socket = std::net::SocketAddr::new(address, server.port);
+    let tcp = TcpStream::connect_timeout(&socket, Duration::from_secs(5))
+        .map_err(|_| "Could not reach the selected Android device on the local network.".to_string())?;
+    tcp.set_read_timeout(Some(Duration::from_secs(8))).ok();
+    tcp.set_write_timeout(Some(Duration::from_secs(8))).ok();
+    let connector = NativeTlsConnector::builder()
+        .danger_accept_invalid_certs(true)
+        .danger_accept_invalid_hostnames(true)
+        .build()
+        .map_err(|error| format!("Could not create the pinned Android TLS connection: {error}"))?;
+    let mut tls = connector.connect(&address.to_string(), tcp)
+        .map_err(|_| "Could not establish a TLS connection to Android.".to_string())?;
+    let certificate = tls.peer_certificate()
+        .map_err(|_| "Android did not provide a TLS certificate.".to_string())?
+        .ok_or_else(|| "Android did not provide a TLS certificate.".to_string())?;
+    let der = certificate.to_der()
+        .map_err(|_| "The Android TLS certificate could not be encoded.".to_string())?;
+    let actual_fingerprint = Sha256::digest(&der).iter()
+        .map(|byte| format!("{byte:02x}")).collect::<String>();
+    if actual_fingerprint != expected_fingerprint {
+        return Err("The Android TLS certificate does not match its mDNS identity. Pairing was blocked.".into());
+    }
+    let certificate_pem = String::from_utf8(
+        certificate.to_pem().map_err(|_| "The Android TLS certificate could not be encoded as PEM.".to_string())?
+    ).map_err(|_| "The Android TLS certificate PEM was not valid UTF-8.".to_string())?;
+
+    let request_body = body.unwrap_or("");
+    let host = match address {
+        IpAddr::V4(ip) => ip.to_string(),
+        IpAddr::V6(ip) => format!("[{ip}]"),
+    };
+    let mut request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: {host}:{}\r\nAccept: application/json\r\nConnection: close\r\n",
+        server.port
+    );
+    if !request_body.is_empty() {
+        request.push_str("Content-Type: application/json\r\n");
+        request.push_str(&format!("Content-Length: {}\r\n", request_body.as_bytes().len()));
+    }
+    if let Some(secret) = poll_secret {
+        request.push_str(&format!("X-Airling-Pairing-Secret: {secret}\r\n"));
+    }
+    request.push_str("\r\n");
+    request.push_str(request_body);
+    tls.write_all(request.as_bytes())
+        .map_err(|_| "Could not send the pairing request to Android.".to_string())?;
+    tls.flush().map_err(|_| "Could not finish sending the pairing request.".to_string())?;
+    let mut response_bytes = Vec::new();
+    tls.read_to_end(&mut response_bytes)
+        .map_err(|_| "Could not read Android's pairing response.".to_string())?;
+    let response_text = String::from_utf8(response_bytes)
+        .map_err(|_| "Android returned a non-text pairing response.".to_string())?;
+    let (headers, response_body) = response_text.split_once("\r\n\r\n")
+        .ok_or_else(|| "Android returned a malformed HTTP response.".to_string())?;
+    let status = headers.lines().next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|value| value.parse::<u16>().ok())
+        .ok_or_else(|| "Android returned an invalid HTTP status.".to_string())?;
+    Ok((status, response_body.to_string(), certificate_pem))
+}
+
+fn request_android_pairing_blocking(
     server: DiscoveredServer,
     device_name: String,
 ) -> Result<PairingResult, String> {
@@ -438,60 +507,39 @@ async fn request_android_pairing(
     let address = server.addresses.iter().filter_map(|value| value.parse::<IpAddr>().ok())
         .find(|address| is_local_address(*address))
         .ok_or_else(|| "The selected device has no valid private network address.".to_string())?;
-    let socket = std::net::SocketAddr::new(address, server.port);
-    let tcp = TcpStream::connect_timeout(&socket, Duration::from_secs(5))
-        .map_err(|_| "Could not reach the selected device on the local network.".to_string())?;
-    tcp.set_read_timeout(Some(Duration::from_secs(5))).ok();
-    tcp.set_write_timeout(Some(Duration::from_secs(5))).ok();
-    let connector = NativeTlsConnector::builder().danger_accept_invalid_certs(true).build()
-        .map_err(|error| format!("Could not inspect the Android security certificate: {error}"))?;
-    let tls = connector.connect(&address.to_string(), tcp)
-        .map_err(|_| "Could not retrieve the Android TLS identity.".to_string())?;
-    let certificate = tls.peer_certificate()
-        .map_err(|_| "Android did not provide a TLS certificate.".to_string())?
-        .ok_or_else(|| "Android did not provide a TLS certificate.".to_string())?;
-    let der = certificate.to_der().map_err(|_| "The Android certificate could not be encoded.".to_string())?;
-    let actual_fingerprint = Sha256::digest(&der).iter()
-        .map(|byte| format!("{byte:02x}")).collect::<String>();
-    if actual_fingerprint != expected_fingerprint {
-        return Err("The Android TLS certificate does not match its mDNS identity. Pairing was blocked.".into());
-    }
-    let certificate_pem = certificate.to_pem()
-        .map_err(|_| "The Android TLS certificate could not be encoded as PEM.".to_string())?;
-    let trusted_certificate = reqwest::Certificate::from_der(&der)
-        .map_err(|_| "The Android certificate could not be used as a trust anchor.".to_string())?;
-    let client = Client::builder().add_root_certificate(trusted_certificate)
-        .timeout(Duration::from_secs(8)).build()
-        .map_err(|error| format!("Could not create the Android pairing client: {error}"))?;
     let safe_device_name = device_name.chars().filter(|character| !character.is_control())
         .take(48).collect::<String>();
-    let created_response = client.post(format!("{base_url}/api/pairing/request"))
-        .json(&serde_json::json!({ "deviceName": if safe_device_name.is_empty() { "Windows device" } else { &safe_device_name } }))
-        .send().await
-        .map_err(|_| "Could not send the connection request to Android.".to_string())?;
-    if !created_response.status().is_success() {
-        return Err(match created_response.status().as_u16() {
+    let request_body = serde_json::json!({
+        "deviceName": if safe_device_name.is_empty() { "Windows device" } else { &safe_device_name }
+    }).to_string();
+    let (status_code, response_body, certificate_pem) = send_pinned_android_request(
+        &server, address, &expected_fingerprint, "POST", "/api/pairing/request",
+        Some(&request_body), None
+    )?;
+    if !(200..300).contains(&status_code) {
+        return Err(match status_code {
             429 => "Too many pairing requests. Wait a minute and try again.".into(),
             503 => "Android already has pending connection requests. Approve or reject one first.".into(),
-            _ => format!("Android rejected the connection request (HTTP {}).", created_response.status()),
+            _ => format!("Android rejected the connection request (HTTP {status_code})."),
         });
     }
-    let created: PairingRequestCreated = created_response.json().await
+    let created: PairingRequestCreated = serde_json::from_str(&response_body)
         .map_err(|_| "Android returned an invalid pairing request response.".to_string())?;
     if created.request_id.is_empty() || created.poll_secret.len() < 40 {
         return Err("Android returned an invalid pairing request credential.".into());
     }
 
     for _ in 0..135 {
-        tokio::time::sleep(Duration::from_millis(900)).await;
-        let response = client.get(format!("{base_url}/api/pairing/request/{}", created.request_id))
-            .header("X-Airling-Pairing-Secret", &created.poll_secret)
-            .send().await
-            .map_err(|_| "The connection to Android was interrupted while waiting for approval.".to_string())?;
-        if !response.status().is_success() {
+        std::thread::sleep(Duration::from_millis(900));
+        let status_path = format!("/api/pairing/request/{}", created.request_id);
+        let (status_code, response_body, _) = send_pinned_android_request(
+            &server, address, &expected_fingerprint, "GET", &status_path,
+            None, Some(&created.poll_secret)
+        )?;
+        if !(200..300).contains(&status_code) {
             return Err("The Android pairing request is no longer available. Try again.".into());
         }
-        let status: PairingRequestStatus = response.json().await
+        let status: PairingRequestStatus = serde_json::from_str(&response_body)
             .map_err(|_| "Android returned an invalid pairing status.".to_string())?;
         match status.status.as_str() {
             "pending" => continue,
@@ -509,6 +557,16 @@ async fn request_android_pairing(
         }
     }
     Err("No response was received from Android. Select the device and try again.".into())
+}
+
+#[tauri::command]
+async fn request_android_pairing(
+    server: DiscoveredServer,
+    device_name: String,
+) -> Result<PairingResult, String> {
+    tokio::task::spawn_blocking(move || request_android_pairing_blocking(server, device_name))
+        .await
+        .map_err(|_| "The Android pairing request could not be completed.".to_string())?
 }
 
 #[tauri::command]
