@@ -24,6 +24,7 @@ interface DiscoveredServer {
   httpPath: string;
   eventsPath: string;
   scheme: "http" | "https" | "local";
+  tlsFingerprint: string;
 }
 
 type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
@@ -393,9 +394,7 @@ export default function App() {
   const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
-  const [pairingCode, setPairingCode] = useState("");
-  const [verificationCode, setVerificationCode] = useState("");
-  const [certificatePem, setCertificatePem] = useState("");
+pairing states  const [certificatePem, setCertificatePem] = useState("");
   const [paired, setPaired] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
   const [transfers, setTransfers] = useState<TransferMetadata[]>([]);
@@ -852,16 +851,43 @@ export default function App() {
     }
   }
 
+  async function requestAndroidPairing(server: DiscoveredServer) {
+    if (!isTauri()) return;
+    setPairing(true);
+    setError("");
+    setNotice("Connection request sent. Approve it on your Android device…");
+    try {
+      const result = await invoke<PairingResult>("request_android_pairing", {
+        server,
+        deviceName: "Windows PC",
+      });
+      setCertificatePem(result.certificatePem);
+      setSessionToken(result.token);
+      setPaired(true);
+      const items = await invoke<TransferMetadata[]>("list_transfers", {
+        server,
+        token: result.token,
+        certificatePem: result.certificatePem,
+      });
+      setTransfers(await filterReceivedPeerTransfers(items));
+      setNotice("Connection approved. This device is securely paired for this app session.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      setNotice("");
+    } finally {
+      setPairing(false);
+    }
+  }
+
   function selectServer(server: DiscoveredServer) {
     setSelectedServer(server);
-    setPairingCode("");
-    setVerificationCode("");
     setCertificatePem("");
     setPaired(false);
     setSessionToken("");
     setTransfers([]);
     setError("");
     setNotice("");
+    void requestAndroidPairing(server);
   }
 
   async function refreshTransfers(token = sessionToken) {
@@ -1323,33 +1349,6 @@ export default function App() {
     setTransferProgress(null);
     }
   }
-  async function claimPairing() {
-    if (!selectedServer || pairingCode.length !== 6 || verificationCode.length !== 6 || !isTauri()) return;
-
-    setPairing(true);
-    setError("");
-    setNotice("");
-    try {
-      const result = await invoke<PairingResult>("claim_pairing", {
-        server: selectedServer,
-        code: pairingCode,
-        verificationCode,
-      });
-      setCertificatePem(result.certificatePem);
-      setSessionToken(result.token);
-      setPaired(true);
-      await refreshTransfers(result.token);
-      setPairingCode("");
-      setVerificationCode("");
-      setNotice("This device is paired. Your session token stays in memory for this app session.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setPairing(false);
-    }
-  }
-
-
   async function loadServerLog() {
     if (!isTauri() || loadingServerLog) return;
     setLoadingServerLog(true);
@@ -1886,31 +1885,22 @@ export default function App() {
  </div>
             </>
           ) : (
-            <>
-              <p>Enter the one-time pairing code and the six-digit security number shown on the other Airling device. Airling verifies the number before trusting its certificate.</p>
-              <div className="pairing-controls">
-                <input
-                  aria-label="Six-digit pairing code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder="Pairing code"
-                  value={pairingCode}
-                  onChange={(event) => setPairingCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                />
-                <input
-                  aria-label="Six-digit security number"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="Security number"
-                  value={verificationCode}
-                  onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                />
-                <button className="pair" onClick={claimPairing} disabled={pairing || pairingCode.length !== 6 || verificationCode.length !== 6}>
-                  {pairing ? "Verifying…" : "Pair device"}
-                </button>
-              </div>
-            </>
+            <div className="pairing-request-state" role="status" aria-live="polite">
+              {pairing ? (
+                <>
+                  <span className="paired-dot" />
+                  <strong>Waiting for approval on Android…</strong>
+                  <p>Check your phone and approve the connection request from this Windows PC.</p>
+                </>
+              ) : (
+                <>
+                  <p>Approve the connection request on your Android device to establish a secure session.</p>
+                  <button className="pair" onClick={() => void requestAndroidPairing(selectedServer)}>
+                    Try connection again
+                  </button>
+                </>
+              )}
+            </div>
           )}
         </section>
       )}
