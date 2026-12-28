@@ -1453,7 +1453,7 @@ fn trigger_edge_flash(app: &AppHandle, y: f32, side: &str) {
 
 #[cfg(windows)]
 fn write_system_clipboard_text(text: &str) -> Result<(), String> {
-    use std::{ffi::c_void, ptr, slice};
+    use std::{ffi::c_void, ptr};
     #[link(name = "user32")]
     extern "system" {
         fn OpenClipboard(window: *mut c_void) -> i32;
