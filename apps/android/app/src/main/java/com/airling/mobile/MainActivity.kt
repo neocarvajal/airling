@@ -176,8 +176,8 @@ class MainActivity : AppCompatActivity() {
     private var clipboardSyncListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var lastSyncedClipboardText: String? = null
     private var applyingRemoteClipboard = false
-    @Volatile private var androidHostServer: AndroidHostServer? = null
-    @Volatile private var androidHostPort: Int = 0
+    private val androidHostServer: AndroidHostServer?
+        get() = AirlingBackgroundService.server
     private var pairingPromptDialog: AlertDialog? = null
     private var activePairingPromptId: String? = null
     private val pairingPromptCheckBusy = AtomicBoolean(false)
@@ -3675,51 +3675,15 @@ class MainActivity : AppCompatActivity() {
         activityResumed = true
         updateScreenAwakeState()
         installClipboardSyncListener()
-        if (::networkExecutor.isInitialized && !networkExecutor.isShutdown) {
-            networkExecutor.execute {
-                try {
-                    if (androidHostServer?.isRunning() != true) {
-                        val identity = AndroidTlsIdentityStore.loadOrCreate()
-                        val server = AndroidHostServer(identity, applicationContext)
-                        server.setTransferReceivedListener { transfer ->
-                            mainHandler.post {
-                                if (!isFinishing && !isDestroyed) showNearbyTransferReceived(transfer)
-                            }
-                        }
-                        server.setClipboardReceivedListener { clipboardText ->
-                            mainHandler.post {
-                                if (isFinishing || isDestroyed || !activityResumed ||
-                                    !getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
-                                        .getBoolean("clipboard_sync_enabled", true)) return@post
-                                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                applyingRemoteClipboard = true
-                                lastSyncedClipboardText = clipboardText
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Airling", clipboardText))
-                                mainHandler.postDelayed({ applyingRemoteClipboard = false }, 700L)
-                            }
-                        }
-                        server.setClipboardSyncSettingsListener { enabled ->
-                            mainHandler.post {
-                                getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
-                                    .edit().putBoolean("clipboard_sync_enabled", enabled).apply()
-                                if (enabled && activityResumed) installClipboardSyncListener()
-                                else removeClipboardSyncListener()
-                            }
-                        }
-                        val port = server.start()
-                        androidHostServer = server
-                        androidHostPort = port
-                        startAndroidPresenceAdvertisement(port, identity.sha256Fingerprint())
-                        android.util.Log.i("AirlingAndroidHost", "Local HTTPS host ready on port $port")
-                    }
-                } catch (error: Exception) {
-                    android.util.Log.e("AirlingAndroidHost", "Could not start the local HTTPS listener", error)
-                    androidHostServer?.stop()
-                    androidHostServer = null
-                }
-            }
-            mainHandler.postDelayed(pairingRequestPoll, 900L)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this, AirlingBackgroundService::class.java)
+            )
+        } else {
+            startService(Intent(this, AirlingBackgroundService::class.java))
         }
+        mainHandler.postDelayed(pairingRequestPoll, 900L)
     }
 
     override fun onPause() {
@@ -3730,14 +3694,6 @@ class MainActivity : AppCompatActivity() {
         pairingPromptDialog = null
         activePairingPromptId = null
         updateScreenAwakeState()
-        stopAndroidPresenceAdvertisement()
-        if (::networkExecutor.isInitialized && !networkExecutor.isShutdown) {
-            networkExecutor.execute {
-                androidHostServer?.stop()
-                androidHostServer = null
-                androidHostPort = 0
-            }
-        }
         super.onPause()
     }
 
@@ -3748,7 +3704,6 @@ class MainActivity : AppCompatActivity() {
         receiveOverlayDialog = null
         stopScannerAnimation()
         stopServiceDiscovery()
-        stopAndroidPresenceAdvertisement()
         stopEventStream()
         transferClient = null
         stopGestureCamera()
