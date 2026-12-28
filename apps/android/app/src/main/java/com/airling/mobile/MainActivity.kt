@@ -3640,6 +3640,27 @@ class MainActivity : AppCompatActivity() {
         }
         clipboardSyncListener = listener
         clipboard.addPrimaryClipChangedListener(listener)
+        val currentClip = clipboard.primaryClip
+        if (currentClip != null && currentClip.itemCount > 0) {
+            val currentText = currentClip.getItemAt(0).coerceToText(this).toString()
+            if (currentText.isNotBlank() && currentText != lastSyncedClipboardText &&
+                currentText.toByteArray(Charsets.UTF_8).size <= 32 * 1024 &&
+                currentText.none { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) {
+                lastSyncedClipboardText = currentText
+                if (::networkExecutor.isInitialized && !networkExecutor.isShutdown) {
+                    networkExecutor.execute {
+                        try {
+                            val stored = SecureSessionStore.load(this) ?: return@execute
+                            val certificate = CertificateFactory.getInstance("X.509")
+                                .generateCertificate(ByteArrayInputStream(stored.certificateDer)) as X509Certificate
+                            TransferClient(stored.host, stored.port, certificate, stored.token).sendClipboardText(currentText)
+                        } catch (error: Exception) {
+                            android.util.Log.w("AirlingClipboard", "Could not sync current clipboard to Windows", error)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun removeClipboardSyncListener() {
