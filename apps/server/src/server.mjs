@@ -595,9 +595,9 @@ const requestHandler = async (request, response) => {
         return;
       }
       const delivery = publishHostEvent("clipboard.updated", { text: body.text });
-      if (!delivery.delivered) pendingHostClipboardEvent = delivery.event;
+      pendingHostClipboardEvent = delivery.event;
       sendJson(response, 202, {
-        status: delivery.delivered ? "clipboard-updated" : "clipboard-queued",
+        status: delivery.delivered ? "clipboard-delivery-pending" : "clipboard-queued",
         protocolVersion
       });
       return;
@@ -673,9 +673,20 @@ server.on("upgrade", (request, socket, head) => {
       if (pendingHostClipboardEvent) {
         try {
           webSocket.send(JSON.stringify(pendingHostClipboardEvent));
-          pendingHostClipboardEvent = null;
         } catch {}
       }
+      webSocket.on("message", (raw) => {
+        try {
+          const acknowledgement = JSON.parse(raw.toString());
+          if (acknowledgement.type === "clipboard.applied" &&
+              acknowledgement.protocolVersion === protocolVersion &&
+              typeof acknowledgement.text === "string" &&
+              pendingHostClipboardEvent?.type === "clipboard.updated" &&
+              pendingHostClipboardEvent.text === acknowledgement.text) {
+            pendingHostClipboardEvent = null;
+          }
+        } catch {}
+      });
       webSocket.on("close", () => hostSockets.delete(webSocket));
       webSocket.on("error", () => hostSockets.delete(webSocket));
     });
