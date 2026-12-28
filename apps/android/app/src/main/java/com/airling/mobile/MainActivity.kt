@@ -174,7 +174,7 @@ class MainActivity : AppCompatActivity() {
     private var receivingEnabled = true
     private var activityResumed = false
     private var clipboardSyncListener: ClipboardManager.OnPrimaryClipChangedListener? = null
-    private var lastSyncedClipboardText: String? = null
+    @Volatile private var lastSyncedClipboardText: String? = null
     private var applyingRemoteClipboard = false
     private val androidHostServer: AndroidHostServer?
         get() = AirlingBackgroundService.server
@@ -3612,6 +3612,37 @@ class MainActivity : AppCompatActivity() {
         android.widget.Toast.makeText(this, "Received ${transfer.fileName}", android.widget.Toast.LENGTH_LONG).show()
     }
 
+    private fun queueClipboardSync(text: String) {
+        if (!activityResumed || text.isBlank() || text == lastSyncedClipboardText) return
+        if (!getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+                .getBoolean("clipboard_sync_enabled", true)) return
+        if (!::networkExecutor.isInitialized || networkExecutor.isShutdown) return
+
+        networkExecutor.execute {
+            if (text == lastSyncedClipboardText) return@execute
+            try {
+                val stored = SecureSessionStore.load(this) ?: return@execute
+                val certificate = CertificateFactory.getInstance("X.509")
+                    .generateCertificate(ByteArrayInputStream(stored.certificateDer)) as X509Certificate
+                TransferClient(stored.host, stored.port, certificate, stored.token).sendClipboardText(text)
+                lastSyncedClipboardText = text
+                android.util.Log.i("AirlingClipboard", "Clipboard text synced to Windows")
+            } catch (error: Exception) {
+                android.util.Log.w("AirlingClipboard", "Could not sync clipboard to Windows; waiting to retry", error)
+                mainHandler.postDelayed({
+                    if (!activityResumed || clipboardSyncListener == null) return@postDelayed
+                    val currentClip = (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
+                        ?: return@postDelayed
+                    if (currentClip.itemCount == 0) return@postDelayed
+                    val currentText = currentClip.getItemAt(0).coerceToText(this).toString()
+                    if (currentText == text && currentText != lastSyncedClipboardText) {
+                        queueClipboardSync(currentText)
+                    }
+                }, 1_500L)
+            }
+        }
+    }
+
     private fun installClipboardSyncListener() {
         if (clipboardSyncListener != null) return
         val preferences = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
@@ -3628,20 +3659,9 @@ class MainActivity : AppCompatActivity() {
             }
             if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > 32 * 1024 ||
                 text == lastSyncedClipboardText ||
-                text.any { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) return@OnPrimaryClipChangedListener
+                text.any { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) return@OnPrimaryClipChangedListener
             AirlingBackgroundService.lastRemoteClipboardText = null
-            lastSyncedClipboardText = text
-            if (!::networkExecutor.isInitialized || networkExecutor.isShutdown) return@OnPrimaryClipChangedListener
-            networkExecutor.execute {
-                try {
-                    val stored = SecureSessionStore.load(this) ?: return@execute
-                    val certificate = CertificateFactory.getInstance("X.509")
-                        .generateCertificate(ByteArrayInputStream(stored.certificateDer)) as X509Certificate
-                    TransferClient(stored.host, stored.port, certificate, stored.token).sendClipboardText(text)
-                } catch (error: Exception) {
-                    android.util.Log.w("AirlingClipboard", "Could not sync clipboard to Windows", error)
-                }
-            }
+            queueClipboardSync(text)
         }
         clipboardSyncListener = listener
         clipboard.addPrimaryClipChangedListener(listener)
@@ -3652,20 +3672,8 @@ class MainActivity : AppCompatActivity() {
                 AirlingBackgroundService.lastRemoteClipboardText = null
             } else if (currentText.isNotBlank() && currentText != lastSyncedClipboardText &&
                 currentText.toByteArray(Charsets.UTF_8).size <= 32 * 1024 &&
-                currentText.none { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) {
-                lastSyncedClipboardText = currentText
-                if (::networkExecutor.isInitialized && !networkExecutor.isShutdown) {
-                    networkExecutor.execute {
-                        try {
-                            val stored = SecureSessionStore.load(this) ?: return@execute
-                            val certificate = CertificateFactory.getInstance("X.509")
-                                .generateCertificate(ByteArrayInputStream(stored.certificateDer)) as X509Certificate
-                            TransferClient(stored.host, stored.port, certificate, stored.token).sendClipboardText(currentText)
-                        } catch (error: Exception) {
-                            android.util.Log.w("AirlingClipboard", "Could not sync current clipboard to Windows", error)
-                        }
-                    }
-                }
+                currentText.none { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) {
+                queueClipboardSync(currentText)
             }
         }
     }
