@@ -395,7 +395,7 @@ export default function App() {
   const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
   const [servers, setServers] = useState<DiscoveredServer[]>([]);
   const [selectedServer, setSelectedServer] = useState<DiscoveredServer | null>(null);
-pairing states  const [certificatePem, setCertificatePem] = useState("");
+  const [certificatePem, setCertificatePem] = useState("");
   const [paired, setPaired] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
   const [transfers, setTransfers] = useState<TransferMetadata[]>([]);
