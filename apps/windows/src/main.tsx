@@ -11,14 +11,14 @@ import "./components/ui/velora-shell.css";
 import "./components/glassyui/liquid.css";
 import { GlassProvider } from "./components/glassyui";
 
-const initialTheme = (() => {
+const initialTheme: "light" | "dark" = (() => {
   try {
     const saved = window.localStorage.getItem("airling-theme");
-    if (saved === "light" || saved === "dark") return saved;
+    if (saved === "dark") return "dark";
   } catch {
-    // Fall back to the operating system preference when storage is unavailable.
+    // Always default to Light when storage is unavailable.
   }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return "light";
 })();
 document.documentElement.dataset.theme = initialTheme;
 document.documentElement.dataset.lgTheme = initialTheme;
