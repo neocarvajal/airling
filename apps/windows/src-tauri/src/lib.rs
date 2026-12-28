@@ -663,6 +663,103 @@ async fn list_transfers(
     Ok(listing.transfers)
 }
 
+#[cfg(windows)]
+fn read_system_clipboard_text() -> Result<String, String> {
+    use std::{ffi::c_void, slice};
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn OpenClipboard(window: *mut c_void) -> i32;
+        fn CloseClipboard() -> i32;
+        fn GetClipboardData(format: u32) -> *mut c_void;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GlobalLock(memory: *mut c_void) -> *mut c_void;
+        fn GlobalUnlock(memory: *mut c_void) -> i32;
+        fn GlobalSize(memory: *mut c_void) -> usize;
+    }
+
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return Err("Windows could not open the clipboard. Try again.".into());
+        }
+        let memory = GetClipboardData(13); // CF_UNICODETEXT
+        if memory.is_null() {
+            CloseClipboard();
+            return Err("The Windows clipboard does not contain text.".into());
+        }
+        let byte_length = GlobalSize(memory);
+        if byte_length < 2 || byte_length > 64 * 1024 + 2 {
+            CloseClipboard();
+            return Err("Clipboard text must be no larger than 32 KB.".into());
+        }
+        let pointer = GlobalLock(memory) as *const u16;
+        if pointer.is_null() {
+            CloseClipboard();
+            return Err("Windows could not read the clipboard text.".into());
+        }
+        let units = slice::from_raw_parts(pointer, byte_length / 2);
+        let length = units.iter().position(|unit| *unit == 0).unwrap_or(units.len());
+        let decoded = String::from_utf16(&units[..length])
+            .map_err(|_| "The Windows clipboard contains invalid text.".to_string());
+        GlobalUnlock(memory);
+        CloseClipboard();
+        decoded
+    }
+}
+
+#[cfg(not(windows))]
+fn read_system_clipboard_text() -> Result<String, String> {
+    Err("Clipboard sharing is only available in the Windows desktop app.".into())
+}
+
+#[tauri::command]
+async fn send_clipboard_to_android(
+    server: DiscoveredServer,
+    token: String,
+    certificate_pem: String,
+) -> Result<String, String> {
+    let base_url = pairing_base_url(&server)?;
+    if !base_url.starts_with("https://") {
+        return Err("Clipboard sharing requires encrypted HTTPS transport.".into());
+    }
+    if token.is_empty() || token.len() > 128 {
+        return Err("The paired session is not valid. Pair this device again.".into());
+    }
+    let text = read_system_clipboard_text()?;
+    if text.trim().is_empty() || text.len() > 32 * 1024 ||
+        text.chars().any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
+    {
+        return Err("Clipboard text is empty, too large, or contains unsupported control characters.".into());
+    }
+    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The Android host certificate is not valid PEM.".to_string())?;
+    let client = Client::builder()
+        .tls_built_in_root_certs(false)
+        .danger_accept_invalid_hostnames(true)
+        .add_root_certificate(certificate)
+        .timeout(Duration::from_secs(12))
+        .build()
+        .map_err(|_| "Could not prepare the secure clipboard connection.".to_string())?;
+    let response = client
+        .post(format!("{base_url}/api/clipboard"))
+        .bearer_auth(token)
+        .json(&serde_json::json!({ "text": text }))
+        .send()
+        .await
+        .map_err(|_| "Could not reach the paired Android device. Check the local network connection.".to_string())?;
+    if response.status().as_u16() != 202 {
+        return Err(match response.status().as_u16() {
+            401 => "The paired session expired. Pair the devices again.".into(),
+            413 => "Clipboard text exceeds the Android sharing limit.".into(),
+            503 => "Open Airling on Android before sharing clipboard text.".into(),
+            status => format!("Android could not accept the clipboard request (HTTP {status})."),
+        });
+    }
+    Ok("Clipboard text sent. Approve the request on your Android phone.".into())
+}
+
 #[tauri::command]
 async fn download_transfer(
     app: AppHandle,
@@ -1705,6 +1802,7 @@ pub fn run() {
             claim_pairing,
             request_android_pairing,
             list_transfers,
+            send_clipboard_to_android,
             download_transfer,
             upload_transfer,
             cancel_active_transfer,
