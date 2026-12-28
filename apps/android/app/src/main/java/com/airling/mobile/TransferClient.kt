@@ -161,7 +161,7 @@ internal class TransferClient(
 
     fun sendClipboardText(text: String) {
         require(text.isNotBlank() && text.toByteArray(Charsets.UTF_8).size <= 32 * 1024 &&
-            text.none { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) {
+            text.none { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) {
             "Clipboard text is empty, too large, or contains unsupported control characters."
         }
         val request = Request.Builder()
