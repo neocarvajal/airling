@@ -250,12 +250,18 @@ fn discover_airling_servers_blocking(timeout_ms: Option<u64>) -> Result<Vec<Disc
         let remaining = deadline.saturating_duration_since(Instant::now());
         match receiver.recv_timeout(remaining) {
             Ok(ServiceEvent::ServiceResolved(info)) => {
-                if info.get_property_val_str("deviceType") != Some("android")
-                    || info.get_property_val_str("appState") != Some("running")
-                {
+                // Android's NSD API follows the DNS-SD nine-character TXT
+                // key limit. Accept compact keys and legacy long keys while
+                // keeping discovery metadata untrusted until TLS pairing.
+                let device_type = info.get_property_val_str("device")
+                    .or_else(|| info.get_property_val_str("deviceType"));
+                let app_state = info.get_property_val_str("state")
+                    .or_else(|| info.get_property_val_str("appState"));
+                if device_type != Some("android") || app_state != Some("running") {
                     continue;
                 }
-                let version = info.get_property_val_str("protocolVersion");
+                let version = info.get_property_val_str("proto")
+                    .or_else(|| info.get_property_val_str("protocolVersion"));
                 if version != Some(PROTOCOL_VERSION) {
                     continue;
                 }
