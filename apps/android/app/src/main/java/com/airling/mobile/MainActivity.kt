@@ -3427,7 +3427,7 @@ class MainActivity : AppCompatActivity() {
                     mainHandler.post {
                         pairingPromptDialog = null
                         activePairingPromptId = null
-                        showStatus(if (approved) "Connection approved. Windows can now connect securely." else "The connection request expired. Ask the device to try again.")
+                        showStatus(if (approved) "Connection approved. Windows can now connect securely." else "Could not approve the connection. Ask the Windows device to try again.")
                     }
                 }
             }
