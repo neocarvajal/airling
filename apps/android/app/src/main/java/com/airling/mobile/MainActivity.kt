@@ -189,7 +189,7 @@ class MainActivity : AppCompatActivity() {
             val pending = try { androidHostServer?.getPendingFileRequests()?.firstOrNull() } catch (error: Exception) {
                 android.util.Log.w("AirlingAndroidHost", "Could not check pending file requests", error); null
             }
-            if (pending != null && activeFileRequestDialog?.isShowing != true && activeFileRequestId == null) showFileRequestPrompt(pending)
+            if (pending != null && !uploadInProgress && activeFileRequestDialog?.isShowing != true && activeFileRequestId == null) showFileRequestPrompt(pending)
             mainHandler.postDelayed(this, 1_200L)
         }
     }
