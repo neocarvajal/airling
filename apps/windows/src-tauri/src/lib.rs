@@ -730,7 +730,7 @@ fn get_clipboard_text() -> Result<Option<String>, String> {
         }
     }
     if text.trim().is_empty() || text.len() > 32 * 1024 ||
-        text.chars().any(|character| character.is_control() && !matches!(character, '\\n' | '\\r' | '\\t'))
+        text.chars().any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
     {
         return Ok(None);
     }
