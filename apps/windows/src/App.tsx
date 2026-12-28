@@ -438,12 +438,50 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [clipboardSyncEnabled, setClipboardSyncEnabled] = useState(() => window.localStorage.getItem("airling.clipboardSyncEnabled") !== "false");
   const [requestingFiles, setRequestingFiles] = useState(false);
+  const [devicePresence, setDevicePresence] = useState<"checking" | "online" | "offline" | "unpaired">("unpaired");
+  const [deviceLastSeen, setDeviceLastSeen] = useState<number | null>(null);
   const lastClipboardSyncText = useRef("");
   const clipboardSyncRemotePending = useRef<boolean | null>(null);
   const [serverLog, setServerLog] = useState("");
   const [serverLogError, setServerLogError] = useState("");
   const [loadingServerLog, setLoadingServerLog] = useState(false);
 
+
+  useEffect(() => {
+    if (!paired || !selectedServer || !sessionToken || !certificatePem || !isTauri()) {
+      setDevicePresence("unpaired");
+      setDeviceLastSeen(null);
+      return;
+    }
+    let disposed = false;
+    let busy = false;
+    const checkPresence = async () => {
+      if (disposed || busy) return;
+      busy = true;
+      try {
+        const status = await invoke<"online" | "offline" | "unpaired">("check_android_presence", {
+          server: selectedServer,
+          token: sessionToken,
+          certificatePem,
+        });
+        if (!disposed) {
+          setDevicePresence(status);
+          if (status === "online") setDeviceLastSeen(Date.now());
+        }
+      } catch {
+        if (!disposed) setDevicePresence("offline");
+      } finally {
+        busy = false;
+      }
+    };
+    setDevicePresence("checking");
+    void checkPresence();
+    const timer = window.setInterval(() => void checkPresence(), 5000);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [paired, selectedServer, sessionToken, certificatePem]);
 
   useEffect(() => {
     if (!gestureModalOpen) return;
@@ -1845,9 +1883,14 @@ export default function App() {
               <span className="connect-feature-icon" aria-hidden="true">◉</span>
               <div className="connect-feature-copy">
                 <h3>Device Presence</h3>
-                <p>See when your paired devices are online and available to work together.</p>
+                <p>Securely checks your paired phone every five seconds while Airling is open.</p>
               </div>
-              <span className="connect-feature-status">Planned</span>
+              <span
+                className={"connect-feature-status presence-" + devicePresence}
+                title={deviceLastSeen ? "Last seen " + new Date(deviceLastSeen).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "No successful presence check yet"}
+              >
+                {devicePresence === "checking" ? "Checking" : devicePresence === "online" ? "Online" : devicePresence === "unpaired" ? "Pair again" : "Offline"}
+              </span>
             </article>
             <article className="connect-feature-card">
               <span className="connect-feature-icon" aria-hidden="true">⌖</span>
