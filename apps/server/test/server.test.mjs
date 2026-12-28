@@ -548,7 +548,7 @@ test("queues the latest clipboard update until the Windows host event channel re
   reconnectSocket.send(JSON.stringify({
     type: "clipboard.applied",
     protocolVersion: "1",
-    text: clipboardText
+    deliveryId: event.deliveryId
   }));
   await new Promise((resolve) => setTimeout(resolve, 50));
   reconnectSocket.close();
