@@ -607,9 +607,10 @@ html[data-lg-theme] .host-switch-list {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   align-items: stretch !important;
-  column-gap: 20px !important;
-  row-gap: 20px !important;
+  gap: 20px !important;
   width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 8px !important;
 }
 
 html[data-lg-theme] .host-switch-list > .host-switch-row {
