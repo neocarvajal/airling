@@ -49,6 +49,7 @@ internal class AndroidHostServer(
     private var httpd: HostHttpServer? = null
     @Volatile private var transferReceivedListener: ((TransferRecord) -> Unit)? = null
     @Volatile private var clipboardReceivedListener: ((String) -> Unit)? = null
+    @Volatile private var clipboardSyncSettingsListener: ((Boolean) -> Unit)? = null
 
     internal fun setTransferReceivedListener(listener: ((TransferRecord) -> Unit)?) {
         transferReceivedListener = listener
@@ -56,6 +57,10 @@ internal class AndroidHostServer(
 
     internal fun setClipboardReceivedListener(listener: ((String) -> Unit)?) {
         clipboardReceivedListener = listener
+    }
+
+    internal fun setClipboardSyncSettingsListener(listener: ((Boolean) -> Unit)?) {
+        clipboardSyncSettingsListener = listener
     }
 
     internal fun getReceivedTransferFile(id: String): File? {
@@ -89,7 +94,8 @@ internal class AndroidHostServer(
             ::listTransfers,
             ::receiveTransfer,
             ::downloadTransfer,
-            ::receiveClipboard
+            ::receiveClipboard,
+            ::updateClipboardSyncSettings
         )
         server.makeSecure(sslContext.serverSocketFactory, arrayOf("TLSv1.3", "TLSv1.2"))
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
@@ -385,6 +391,20 @@ internal class AndroidHostServer(
         )
         listener(text)
         return jsonResponse(NanoHTTPD.Response.Status.ACCEPTED, JSONObject().put("status", "awaiting_user_approval"))
+    }
+
+    private fun updateClipboardSyncSettings(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val body = readPairingJsonBody(session) ?: return errorResponse(
+            NanoHTTPD.Response.Status.BAD_REQUEST, "INVALID_CLIPBOARD_SETTINGS", "A valid clipboard settings payload is required."
+        )
+        if (!body.has("enabled") || body.opt("enabled") !is Boolean) {
+            return errorResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "INVALID_CLIPBOARD_SETTINGS", "The enabled setting must be a boolean.")
+        }
+        val listener = clipboardSyncSettingsListener ?: return errorResponse(
+            NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE, "CLIPBOARD_UNAVAILABLE", "Open Airling on Android to update clipboard sync."
+        )
+        listener(body.getBoolean("enabled"))
+        return jsonResponse(NanoHTTPD.Response.Status.OK, JSONObject().put("enabled", body.getBoolean("enabled")))
     }
 
     private fun readPairingJsonBody(session: NanoHTTPD.IHTTPSession): JSONObject? {
@@ -683,6 +703,12 @@ internal class AndroidHostServer(
             }
             if (session.method == Method.POST && session.uri == "/api/pairing/revoke") {
                 return revokeSession(session)
+            }
+            if (session.uri == "/api/clipboard/settings") {
+                if (!isAuthorized(session)) {
+                    return errorResponse(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "A valid paired-device token is required.")
+                }
+                if (session.method == Method.POST) return updateClipboardSyncSettings(session)
             }
             if (session.uri == "/api/clipboard") {
                 if (!isAuthorized(session)) {
