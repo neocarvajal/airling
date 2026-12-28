@@ -33,14 +33,24 @@ type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnec
 let eventConnectionSequence = 0;
 let hostEventConnectionSequence = 0;
 
+interface PhoneNotification {
+  id: string;
+  packageName: string;
+  appName: string;
+  title: string;
+  text: string;
+  postedAtUnixMs: number;
+}
+
 interface ServerEvent {
-  type: "connection.ready" | "transfer.receiving" | "transfer.progress" | "transfer.created" | "transfer.failed" | "pairing.completed";
+  type: "connection.ready" | "transfer.receiving" | "transfer.progress" | "transfer.created" | "transfer.failed" | "pairing.completed" | "notification.received";
   protocolVersion: string;
   occurredAt: string;
   transfer?: Pick<TransferMetadata, "id" | "fileName" | "size"> & Partial<Pick<TransferMetadata, "sha256" | "createdAt">> & { receivedBytes?: number };
   transferId?: string;
   receivedBytes?: number;
   totalBytes?: number;
+  notification?: PhoneNotification;
 }
 
 interface TransferMetadata {
@@ -443,6 +453,7 @@ export default function App() {
   const [findingDevice, setFindingDevice] = useState(false);
   const [deviceLocation, setDeviceLocation] = useState<"idle" | "found" | "not-found">("idle");
   const [deviceLocationAddress, setDeviceLocationAddress] = useState("");
+  const [phoneNotifications, setPhoneNotifications] = useState<PhoneNotification[]>([]);
   const lastClipboardSyncText = useRef("");
   const clipboardSyncRemotePending = useRef<boolean | null>(null);
   const [serverLog, setServerLog] = useState("");
@@ -673,6 +684,10 @@ export default function App() {
     const connectionId = `host-${++hostEventConnectionSequence}`;
     void listen<ServerEvent>("airling-host-transfer", ({ payload }) => {
       if (payload.protocolVersion !== "1") return;
+      if (payload.type === "notification.received" && payload.notification) {
+        setPhoneNotifications((current) => [payload.notification!, ...current.filter((item) => item.id !== payload.notification!.id)].slice(0, 30));
+        return;
+      }
       if (payload.type === "pairing.completed") {
         setHostPairingClosing(true);
         setNotice("Device paired successfully. Airling is ready to transfer files.");
@@ -1940,11 +1955,26 @@ export default function App() {
               <span className="connect-feature-icon" aria-hidden="true">▣</span>
               <div className="connect-feature-copy">
                 <h3>Notification Bridge</h3>
-                <p>Bring selected phone notifications to your PC with clear privacy controls.</p>
+                <p>Choose allowed apps in Android. Their notification previews arrive here over your paired connection.</p>
               </div>
-              <span className="connect-feature-status">Planned</span>
+              <span className="connect-feature-status presence-checking">{phoneNotifications.length ? phoneNotifications.length + " received" : "Configure on Android"}</span>
             </article>
           </div>
+          {phoneNotifications.length > 0 && (
+            <div className="connect-notification-feed" aria-live="polite">
+              <div className="connect-notification-feed-heading">
+                <strong>Phone notifications</strong>
+                <button type="button" className="text-action" onClick={() => setPhoneNotifications([])}>Clear</button>
+              </div>
+              {phoneNotifications.slice(0, 5).map((item) => (
+                <article className="connect-notification-item" key={item.id}>
+                  <div><strong>{item.appName}</strong><time>{new Date(item.postedAtUnixMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></div>
+                  {item.title && <b>{item.title}</b>}
+                  {item.text && <p>{item.text}</p>}
+                </article>
+              ))}
+            </div>
+          )}
           <div className="connect-footer-note">
             <span className="service-light" />
             <span>These features will use your existing secure device pairing. File transfers remain in Transfer.</span>
