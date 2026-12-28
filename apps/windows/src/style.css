@@ -9465,3 +9465,35 @@ html[data-theme] .diagnostics-summary-chevron {
 html[data-theme] .shell > .nearby-device-panel {
   margin-top: 16px !important;
 }
+
+
+/* Give Request Files a clear, compact button treatment instead of a bare text link. */
+html[data-theme] .connect-feature-card > .request-files-action {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  justify-self: start !important;
+  min-height: 36px !important;
+  margin: 2px 0 0 !important;
+  padding: 0 14px !important;
+  border: 1px solid color-mix(in srgb, var(--air-accent-strong) 28%, var(--air-line)) !important;
+  border-radius: 999px !important;
+  color: var(--air-accent-strong) !important;
+  background: color-mix(in srgb, var(--air-accent-strong) 8%, var(--air-surface)) !important;
+  font: inherit !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  transition: color .16s ease, background .16s ease, border-color .16s ease, opacity .16s ease !important;
+}
+html[data-theme] .connect-feature-card > .request-files-action:hover:not(:disabled) {
+  border-color: var(--air-accent-strong) !important;
+  color: var(--air-on-accent) !important;
+  background: var(--air-accent-strong) !important;
+}
+html[data-theme] .connect-feature-card > .request-files-action:disabled {
+  opacity: .48 !important;
+  cursor: not-allowed !important;
+}
