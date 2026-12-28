@@ -191,7 +191,7 @@ internal class AndroidHostServer(
     internal fun getPendingPairingRequests(): List<PairingRequestPrompt> {
         val now = System.currentTimeMillis()
         pendingPairingRequests.entries.removeIf { (_, request) ->
-            request.expiresAtUnixMs <= now && request.status == "pending"
+            request.expiresAtUnixMs + PAIRING_REQUEST_RETENTION_MS <= now
         }
         return pendingPairingRequests.values
             .filter { it.status == "pending" && it.expiresAtUnixMs > now }
@@ -625,6 +625,7 @@ internal class AndroidHostServer(
         private const val PROTOCOL_VERSION = "1"
         private const val PAIRING_CODE_TTL_MS = 3 * 60 * 1000L
         private const val PAIRING_REQUEST_TTL_MS = 2 * 60 * 1000L
+        private const val PAIRING_REQUEST_RETENTION_MS = 5 * 60 * 1000L
         private const val MAX_PENDING_PAIRING_REQUESTS = 3
         private const val MAX_PAIRING_ATTEMPTS_PER_MINUTE = 5
         private const val MAX_PAIRING_BODY_CHARS = 4096
