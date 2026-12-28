@@ -1608,6 +1608,7 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
 
         match result {
             Ok(socket) => {
+                retry_delay = Duration::from_secs(1);
                 let _ = app.emit("airling-host-events-status", "connected");
                 let (mut writer, mut reader) = socket.split();
                 loop {
