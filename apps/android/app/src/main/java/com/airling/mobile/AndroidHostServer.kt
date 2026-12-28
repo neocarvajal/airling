@@ -17,7 +17,7 @@ import android.util.Base64
  * digests of issued bearer tokens are persisted on the host.
  */
 internal class AndroidHostServer(
-    identity: AndroidTlsIdentity,
+    private val identity: AndroidTlsIdentity,
     context: Context
 ) {
     private val preferences = context.applicationContext.getSharedPreferences(
@@ -47,7 +47,8 @@ internal class AndroidHostServer(
         val server = HostHttpServer(
             identity.sha256Fingerprint(),
             ::handlePairingClaim,
-            ::isAuthorized
+            ::isAuthorized,
+            ::revokeSession
         )
         server.makeSecure(sslContext.serverSocketFactory, arrayOf("TLSv1.3", "TLSv1.2"))
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
@@ -163,6 +164,28 @@ internal class AndroidHostServer(
         )
     }
 
+    private fun revokeSession(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        if (!isAuthorized(session)) {
+            return errorResponse(
+                NanoHTTPD.Response.Status.UNAUTHORIZED,
+                "UNAUTHORIZED",
+                "A valid paired-device token is required."
+            )
+        }
+        val token = session.headers["authorization"]!!.removePrefix("Bearer ")
+        val digest = sha256(token)
+        sessionDigests.remove(digest)
+        if (!persistSessionDigests()) {
+            sessionDigests.add(digest)
+            return errorResponse(
+                NanoHTTPD.Response.Status.INTERNAL_ERROR,
+                "SESSION_STORAGE_FAILED",
+                "The session could not be revoked."
+            )
+        }
+        return jsonResponse(NanoHTTPD.Response.Status.OK, JSONObject().put("revoked", true))
+    }
+
     private fun isAuthorized(session: NanoHTTPD.IHTTPSession): Boolean {
         val header = session.headers["authorization"] ?: return false
         if (!header.startsWith("Bearer ")) return false
@@ -178,7 +201,8 @@ internal class AndroidHostServer(
     private class HostHttpServer(
         private val fingerprint: String,
         private val claimPairing: (IHTTPSession) -> Response,
-        private val authorize: (IHTTPSession) -> Boolean
+        private val authorize: (IHTTPSession) -> Boolean,
+        private val revokeSession: (IHTTPSession) -> Response
     ) : NanoHTTPD(0) {
         override fun serve(session: IHTTPSession): Response {
             if (session.method == Method.GET && session.uri == "/health") {
@@ -193,8 +217,9 @@ internal class AndroidHostServer(
                 return claimPairing(session)
             }
             if (session.method == Method.POST && session.uri == "/api/pairing/revoke") {
-                if (!authorize(session)) {
-                    return errorResponse(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "A valid paired-device token is required.")
+                return revokeSession(session)
+            }
+            return errorResponse(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "A valid paired-device token is required.")
                 }
                 val token = session.headers["authorization"]!!.removePrefix("Bearer ")
                 val digest = sha256(token)
