@@ -197,7 +197,15 @@ internal class AndroidHostServer(
         )
     }
 
-    internal data class PairingRequestPrompt(val id: String, val deviceName: String, val expiresAtUnixMs: Long)
+    internal data class PairingRequestPrompt(
+        val id: String,
+        val deviceName: String,
+        val expiresAtUnixMs: Long,
+        val hostAddress: String,
+        val hostPort: Int,
+        val hostPairingCode: String,
+        val hostFingerprint: String
+    )
 
     internal fun getPendingPairingRequests(): List<PairingRequestPrompt> {
         val now = System.currentTimeMillis()
@@ -207,7 +215,12 @@ internal class AndroidHostServer(
         return pendingPairingRequests.values
             .filter { it.status == "pending" && it.expiresAtUnixMs > now }
             .sortedBy { it.createdAtUnixMs }
-            .map { PairingRequestPrompt(it.id, it.deviceName, it.expiresAtUnixMs) }
+            .map {
+                PairingRequestPrompt(
+                    it.id, it.deviceName, it.expiresAtUnixMs,
+                    it.hostAddress, it.hostPort, it.hostPairingCode, it.hostFingerprint
+                )
+            }
     }
 
     @Synchronized
@@ -257,6 +270,22 @@ internal class AndroidHostServer(
         )
         val deviceName = body.optString("deviceName").trim()
             .filter { !it.isISOControl() }.take(48).ifBlank { "Windows device" }
+        val hostAddress = body.optString("hostAddress").trim()
+        val octets = hostAddress.split(".").mapNotNull { it.toIntOrNull() }
+        val privateHost = octets.size == 4 && octets.all { it in 0..255 } &&
+            (octets[0] == 10 || (octets[0] == 172 && octets[1] in 16..31) ||
+                (octets[0] == 192 && octets[1] == 168))
+        val hostPort = body.optInt("hostPort", -1)
+        val hostPairingCode = body.optString("hostPairingCode")
+        val hostFingerprint = body.optString("hostFingerprint").filter { it.isLetterOrDigit() }.uppercase()
+        if (!privateHost || hostPort != 4318 || !hostPairingCode.matches(Regex("[0-9]{6}")) ||
+            !hostFingerprint.matches(Regex("[A-F0-9]{64}"))) {
+            return errorResponse(
+                NanoHTTPD.Response.Status.BAD_REQUEST,
+                "INVALID_HOST_PAIRING",
+                "The Windows device did not provide valid secure pairing details."
+            )
+        }
         val id = java.util.UUID.randomUUID().toString()
         val pollSecret = ByteArray(32).also(SecureRandom()::nextBytes).let {
             Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
@@ -264,6 +293,10 @@ internal class AndroidHostServer(
         val request = PendingPairingRequest(
             id = id,
             deviceName = deviceName,
+            hostAddress = hostAddress,
+            hostPort = hostPort,
+            hostPairingCode = hostPairingCode,
+            hostFingerprint = hostFingerprint,
             pollSecretDigest = sha256(pollSecret),
             createdAtUnixMs = now,
             expiresAtUnixMs = now + PAIRING_REQUEST_TTL_MS
@@ -333,6 +366,10 @@ internal class AndroidHostServer(
     private data class PendingPairingRequest(
         val id: String,
         val deviceName: String,
+        val hostAddress: String,
+        val hostPort: Int,
+        val hostPairingCode: String,
+        val hostFingerprint: String,
         val pollSecretDigest: String,
         val createdAtUnixMs: Long,
         val expiresAtUnixMs: Long,
