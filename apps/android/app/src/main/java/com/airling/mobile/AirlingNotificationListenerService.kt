@@ -11,7 +11,7 @@ import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
-internal class AirlingNotificationListenerService : NotificationListenerService() {
+class AirlingNotificationListenerService : NotificationListenerService() {
     private val worker = Executors.newSingleThreadExecutor()
     private val recentContentByKey = ConcurrentHashMap<String, String>()
 
@@ -24,12 +24,12 @@ internal class AirlingNotificationListenerService : NotificationListenerService(
         if (sbn.packageName !in allowed) return
 
         val extras = sbn.notification.extras ?: return
-        val title = clean(extras.getCharSequence(Notification.EXTRA_TITLE))
-        var body = clean(extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
-        if (body.isEmpty()) body = clean(extras.getCharSequence(Notification.EXTRA_TEXT))
+        val title = clean(extras.getCharSequence(Notification.EXTRA_TITLE), 380)
+        var body = clean(extras.getCharSequence(Notification.EXTRA_BIG_TEXT), 1400)
+        if (body.isEmpty()) body = clean(extras.getCharSequence(Notification.EXTRA_TEXT), 1400)
         if (body.isEmpty()) {
             val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-            if (lines != null) body = lines.take(3).joinToString("\n") { clean(it) }.take(2400)
+            if (lines != null) body = lines.take(3).joinToString("\n") { clean(it, 1400) }.take(1400)
         }
         if (title.isEmpty() && body.isEmpty()) return
 
@@ -53,7 +53,7 @@ internal class AirlingNotificationListenerService : NotificationListenerService(
                 val certificate = CertificateFactory.getInstance("X.509")
                     .generateCertificate(ByteArrayInputStream(session.certificateDer)) as X509Certificate
                 TransferClient(session.host, session.port, certificate, session.token)
-                    .sendNotification(sbn.packageName, appName.take(120), title, body, sbn.postTime)
+                    .sendNotification(sbn.packageName, appName.take(110), title, body, sbn.postTime)
             } catch (error: Exception) {
                 Log.w(TAG, "Could not forward an allowed phone notification", error)
             }
@@ -65,9 +65,9 @@ internal class AirlingNotificationListenerService : NotificationListenerService(
         super.onDestroy()
     }
 
-    private fun clean(value: CharSequence?): String = value?.toString()
+    private fun clean(value: CharSequence?, maxLength: Int): String = value?.toString()
         ?.filterNot { it.isISOControl() && it != '\n' && it != '\t' }
-        ?.trim()?.take(2400).orEmpty()
+        ?.trim()?.take(maxLength).orEmpty()
 
     companion object {
         private const val TAG = "AirlingNotifications"
