@@ -9034,32 +9034,8 @@ html[data-theme] .connect-eyebrow {
 .connect-clipboard-card .connect-feature-status {
   grid-column: 2;
 }
-.connect-feature-action {
+.connect-clipboard-card .toggle-switch {
   grid-column: 2;
   justify-self: start;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--air-line);
-  border-radius: 9px;
-  color: var(--air-text);
-  background: var(--air-surface-2);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
 }
-.connect-feature-action:hover:not(:disabled) {
-  color: var(--air-on-accent);
-  border-color: var(--air-accent-strong);
-  background: linear-gradient(110deg, var(--air-accent), var(--air-accent-alt));
-  transform: translateY(-1px);
-}
-.connect-feature-action:focus-visible {
-  outline: 2px solid var(--air-accent-strong);
-  outline-offset: 3px;
-}
-.connect-feature-action:disabled {
-  opacity: .48;
-  cursor: not-allowed;
-}
+
