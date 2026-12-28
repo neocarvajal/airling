@@ -904,6 +904,25 @@ export default function App() {
     void requestAndroidPairing(server);
   }
 
+  async function sendClipboardToAndroid() {
+    if (!paired || !selectedServer || !sessionToken || !certificatePem || !isTauri()) {
+      setError("Pair an Android device before sharing clipboard text.");
+      return;
+    }
+    setError("");
+    setNotice("");
+    try {
+      const result = await invoke<string>("send_clipboard_to_android", {
+        server: selectedServer,
+        token: sessionToken,
+        certificatePem,
+      });
+      setNotice(result);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
   async function refreshTransfers(token = sessionToken, silent = false) {
     if (!selectedServer || !token || !isTauri()) return;
     setLoadingTransfers(true);
@@ -1680,13 +1699,16 @@ export default function App() {
             <p>Pair once with Nearby, then use these tools to keep your devices in sync.</p>
           </div>
           <div className="connect-feature-grid">
-            <article className="connect-feature-card">
+            <article className="connect-feature-card connect-clipboard-card">
               <span className="connect-feature-icon" aria-hidden="true">▤</span>
               <div className="connect-feature-copy">
                 <h3>Clipboard Sync</h3>
-                <p>Copy text on one device and paste it on another, with control over what gets shared.</p>
+                <p>Share plain text from this PC to your paired phone. Airling asks for approval on Android before copying it.</p>
               </div>
-              <span className="connect-feature-status">Planned</span>
+              <span className="connect-feature-status">{paired ? "Paired" : "Pair a device"}</span>
+              <button type="button" className="connect-feature-action" onClick={() => void sendClipboardToAndroid()} disabled={!paired || !selectedServer || !sessionToken}>
+                Send PC clipboard
+              </button>
             </article>
             <article className="connect-feature-card">
               <span className="connect-feature-icon" aria-hidden="true">⇄</span>
