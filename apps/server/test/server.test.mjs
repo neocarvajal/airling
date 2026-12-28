@@ -556,14 +556,11 @@ test("queues the latest clipboard update until the Windows host event channel re
   socket = null;
 
   const finalSocket = new WebSocket(`ws://127.0.0.1:${port}/api/host/events`);
-  const finalReadyPromise = once(finalSocket, "message");
+  const finalMessages = [];
+  finalSocket.on("message", (data) => finalMessages.push(JSON.parse(data.toString())));
   await once(finalSocket, "open");
-  const [finalReady] = await finalReadyPromise;
-  assert.equal(JSON.parse(finalReady.toString()).type, "connection.ready");
-  const unexpected = await Promise.race([
-    once(finalSocket, "message").then(([data]) => JSON.parse(data.toString())),
-    new Promise((resolve) => setTimeout(() => resolve(null), 150))
-  ]);
-  assert.equal(unexpected, null, "Acknowledged clipboard update must not be delivered again");
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.deepEqual(finalMessages.map((message) => message.type), ["connection.ready"],
+    "Acknowledged clipboard update must not be delivered again");
   finalSocket.close();
 });
