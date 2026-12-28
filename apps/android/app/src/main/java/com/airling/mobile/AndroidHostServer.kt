@@ -8,7 +8,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -280,6 +279,7 @@ internal class AndroidHostServer(
             bodyFile.copyTo(stagedFile, overwrite = false)
             val actualHash = sha256(stagedFile)
             if (!actualHash.equals(expectedHash, ignoreCase = true)) {
+                stagedFile.delete()
                 return errorResponse(
                     NanoHTTPD.Response.Status.BAD_REQUEST,
                     "HASH_MISMATCH",
