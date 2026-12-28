@@ -167,7 +167,7 @@ internal class AirlingBackgroundService : Service() {
             setAttribute("scheme", "https")
             setAttribute("path", "/api/transfers")
             setAttribute("pair", "/api/pairing/request")
-            setAttribute("caps", "pair,approval,transfer-list,upload,download")
+            setAttribute("caps", "pair,approval,transfer-list,upload,download,presence,file-requests")
             setAttribute("fp", fingerprint.replace(":", ""))
         }
         val listener = object : NsdManager.RegistrationListener {
