@@ -3675,6 +3675,14 @@ class MainActivity : AppCompatActivity() {
                                 mainHandler.postDelayed({ applyingRemoteClipboard = false }, 700L)
                             }
                         }
+                        server.setClipboardSyncSettingsListener { enabled ->
+                            mainHandler.post {
+                                getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+                                    .edit().putBoolean("clipboard_sync_enabled", enabled).apply()
+                                if (enabled && activityResumed) installClipboardSyncListener()
+                                else removeClipboardSyncListener()
+                            }
+                        }
                         val port = server.start()
                         androidHostServer = server
                         androidHostPort = port
