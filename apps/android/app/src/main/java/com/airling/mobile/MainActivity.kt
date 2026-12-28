@@ -3659,7 +3659,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > 32 * 1024 ||
                 text == lastSyncedClipboardText ||
-                text.any { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) return@OnPrimaryClipChangedListener
+                text.any { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) return@OnPrimaryClipChangedListener
             AirlingBackgroundService.lastRemoteClipboardText = null
             queueClipboardSync(text)
         }
@@ -3672,7 +3672,7 @@ class MainActivity : AppCompatActivity() {
                 AirlingBackgroundService.lastRemoteClipboardText = null
             } else if (currentText.isNotBlank() && currentText != lastSyncedClipboardText &&
                 currentText.toByteArray(Charsets.UTF_8).size <= 32 * 1024 &&
-                currentText.none { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) {
+                currentText.none { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) {
                 queueClipboardSync(currentText)
             }
         }
