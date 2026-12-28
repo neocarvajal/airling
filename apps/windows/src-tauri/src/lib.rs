@@ -742,6 +742,7 @@ async fn send_clipboard_to_android(
     server: DiscoveredServer,
     token: String,
     certificate_pem: String,
+    text: String,
 ) -> Result<String, String> {
     let base_url = pairing_base_url(&server)?;
     if !base_url.starts_with("https://") {
@@ -750,7 +751,6 @@ async fn send_clipboard_to_android(
     if token.is_empty() || token.len() > 128 {
         return Err("The paired session is not valid. Pair this device again.".into());
     }
-    let text = read_system_clipboard_text()?;
     if text.trim().is_empty() || text.len() > 32 * 1024 ||
         text.chars().any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
     {
