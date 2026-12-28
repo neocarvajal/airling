@@ -530,7 +530,7 @@ test("queues the latest clipboard update until the Windows host event channel re
   assert.equal(event.protocolVersion, "1");
 
   const reconnectSocket = new WebSocket(`ws://127.0.0.1:${port}/api/host/events`);
-  await once(reconnectSocket, "open");
+  const readyMessagePromise = once(reconnectSocket, "message");
   const resent = new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error("Unacknowledged clipboard update was not redelivered")), 3000);
     reconnectSocket.on("message", (data) => {
@@ -541,7 +541,8 @@ test("queues the latest clipboard update until the Windows host event channel re
     });
     reconnectSocket.once("error", reject);
   });
-  const [readyMessage] = await once(reconnectSocket, "message");
+  await once(reconnectSocket, "open");
+  const [readyMessage] = await readyMessagePromise;
   assert.equal(JSON.parse(readyMessage.toString()).type, "connection.ready");
   assert.equal((await resent).text, clipboardText);
   reconnectSocket.send(JSON.stringify({
@@ -555,8 +556,9 @@ test("queues the latest clipboard update until the Windows host event channel re
   socket = null;
 
   const finalSocket = new WebSocket(`ws://127.0.0.1:${port}/api/host/events`);
+  const finalReadyPromise = once(finalSocket, "message");
   await once(finalSocket, "open");
-  const [finalReady] = await once(finalSocket, "message");
+  const [finalReady] = await finalReadyPromise;
   assert.equal(JSON.parse(finalReady.toString()).type, "connection.ready");
   const unexpected = await Promise.race([
     once(finalSocket, "message").then(([data]) => JSON.parse(data.toString())),
