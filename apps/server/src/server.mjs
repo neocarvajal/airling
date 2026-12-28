@@ -594,7 +594,10 @@ const requestHandler = async (request, response) => {
         sendJson(response, 400, { error: { code: "INVALID_CLIPBOARD", message: "Clipboard text must be plain text up to 32 KB." } });
         return;
       }
-      const delivery = publishHostEvent("clipboard.updated", { text: body.text });
+      const delivery = publishHostEvent("clipboard.updated", {
+        text: body.text,
+        deliveryId: randomBytes(16).toString("hex")
+      });
       pendingHostClipboardEvent = delivery.event;
       sendJson(response, 202, {
         status: delivery.delivered ? "clipboard-delivery-pending" : "clipboard-queued",
@@ -680,9 +683,9 @@ server.on("upgrade", (request, socket, head) => {
           const acknowledgement = JSON.parse(raw.toString());
           if (acknowledgement.type === "clipboard.applied" &&
               acknowledgement.protocolVersion === protocolVersion &&
-              typeof acknowledgement.text === "string" &&
+              typeof acknowledgement.deliveryId === "string" &&
               pendingHostClipboardEvent?.type === "clipboard.updated" &&
-              pendingHostClipboardEvent.text === acknowledgement.text) {
+              pendingHostClipboardEvent.deliveryId === acknowledgement.deliveryId) {
             pendingHostClipboardEvent = null;
           }
         } catch {}
