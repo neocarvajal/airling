@@ -293,11 +293,13 @@ internal class AndroidHostServer(
         if (request.expiresAtUnixMs <= System.currentTimeMillis() && request.status == "pending") {
             request.status = "expired"
         }
-        val response = JSONObject().put("status", request.status)
-        if (request.status == "approved") {
+        val finalStatus = request.status
+        val response = JSONObject().put("status", finalStatus)
+        if (finalStatus == "approved") {
             response.put("token", request.token).put("tokenType", "Bearer")
         }
-        if (request.status == "pending") response.put("expiresAtUnixMs", request.expiresAtUnixMs)
+        if (finalStatus == "pending") response.put("expiresAtUnixMs", request.expiresAtUnixMs)
+        if (finalStatus != "pending") pendingPairingRequests.remove(id, request)
         return jsonResponse(NanoHTTPD.Response.Status.OK, response)
     }
 
