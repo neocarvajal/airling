@@ -158,6 +158,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var receiveSwitch: Switch
     private var pendingUploadUri: Uri? = null
     private var pendingDownload: AirlingTransfer? = null
+    private var activeFileRequestId: String? = null
+    private var activeFileRequestDialog: AlertDialog? = null
     private var eventsSocket: WebSocket? = null
     private var eventsRetryRunnable: Runnable? = null
     private var eventsActive = false
@@ -181,6 +183,30 @@ class MainActivity : AppCompatActivity() {
     private var pairingPromptDialog: AlertDialog? = null
     private var activePairingPromptId: String? = null
     private val pairingPromptCheckBusy = AtomicBoolean(false)
+    private val fileRequestPoll = object : Runnable {
+        override fun run() {
+            if (!activityResumed) return
+            val pending = try { androidHostServer?.getPendingFileRequests()?.firstOrNull() } catch (error: Exception) {
+                android.util.Log.w("AirlingAndroidHost", "Could not check pending file requests", error); null
+            }
+            if (pending != null && activeFileRequestDialog?.isShowing != true && activeFileRequestId == null) showFileRequestPrompt(pending)
+            mainHandler.postDelayed(this, 1_200L)
+        }
+    }
+    private fun showFileRequestPrompt(request: AndroidHostServer.PendingFileRequest) {
+        if (isFinishing || isDestroyed || activeFileRequestDialog?.isShowing == true) return
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Request to send a file")
+            .setMessage(request.requestedBy + " is asking you to choose a file to send to this PC. Nothing will be shared until you choose a file.")
+            .setNegativeButton("Decline") { _, _ -> androidHostServer?.completeFileRequest(request.id) }
+            .setPositiveButton("Choose file") { _, _ -> activeFileRequestId = request.id; fileRequestPicker.launch(arrayOf("*/*")) }
+            .setOnCancelListener { androidHostServer?.completeFileRequest(request.id) }
+            .create()
+        activeFileRequestDialog = dialog
+        dialog.setOnDismissListener { if (activeFileRequestDialog === dialog) activeFileRequestDialog = null }
+        dialog.show()
+    }
+
     private val pairingRequestPoll = object : Runnable {
         override fun run() {
             if (!activityResumed || !::networkExecutor.isInitialized || networkExecutor.isShutdown) return
@@ -217,6 +243,13 @@ class MainActivity : AppCompatActivity() {
     }
     private val edgeTransferPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) showEdgeTransferDrag(uri)
+    }
+
+    private val fileRequestPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val requestId = activeFileRequestId
+        activeFileRequestId = null
+        if (uri != null && requestId != null) uploadSelectedFile(uri, edgeTransfer = true, fileRequestId = requestId)
+        else if (requestId != null) { androidHostServer?.completeFileRequest(requestId); transferStatus.text = "File request cancelled." }
     }
 
     private val downloadPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -3054,7 +3087,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) { }
     }
 
-    private fun uploadSelectedFile(uri: Uri, edgeTransfer: Boolean = false) {
+    private fun uploadSelectedFile(uri: Uri, edgeTransfer: Boolean = false, fileRequestId: String? = null) {
         val client = transferClient
         if (client == null) {
             transferStatus.text = "Not connected to your PC. Pair Airling again before sending."
@@ -3097,6 +3130,7 @@ class MainActivity : AppCompatActivity() {
                         locallyUploadedTransferIds.remove(locallyUploadedTransferIds.first())
                     }
                     recordActivity("Sent to PC", uploaded)
+                    fileRequestId?.let { androidHostServer?.completeFileRequest(it) }
                     transferStatus.text = "Sent and verified ${uploaded.fileName}."
                     refreshTransfers()
                 }
@@ -3104,6 +3138,7 @@ class MainActivity : AppCompatActivity() {
                 hideTransferProgress()
                 runOnUiThread {
                     uploadInProgress = false
+                    fileRequestId?.let { androidHostServer?.completeFileRequest(it) }
                     transferStatus.text = if (client.consumeCancellation()) "Transfer cancelled. The incomplete upload was discarded." else error.message ?: "Upload failed."
                 }
             } finally {
@@ -3699,12 +3734,16 @@ class MainActivity : AppCompatActivity() {
             startService(Intent(this, AirlingBackgroundService::class.java))
         }
         mainHandler.postDelayed(pairingRequestPoll, 900L)
+        mainHandler.postDelayed(fileRequestPoll, 900L)
     }
 
     override fun onPause() {
         activityResumed = false
         removeClipboardSyncListener()
         mainHandler.removeCallbacks(pairingRequestPoll)
+        mainHandler.removeCallbacks(fileRequestPoll)
+        activeFileRequestDialog?.dismiss()
+        activeFileRequestDialog = null
         pairingPromptDialog?.dismiss()
         pairingPromptDialog = null
         activePairingPromptId = null
