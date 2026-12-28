@@ -437,6 +437,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [clipboardSyncEnabled, setClipboardSyncEnabled] = useState(() => window.localStorage.getItem("airling.clipboardSyncEnabled") !== "false");
+  const [requestingFiles, setRequestingFiles] = useState(false);
   const lastClipboardSyncText = useRef("");
   const clipboardSyncRemotePending = useRef<boolean | null>(null);
   const [serverLog, setServerLog] = useState("");
@@ -1000,6 +1001,16 @@ export default function App() {
     setError("");
     setNotice("");
     void requestAndroidPairing(server);
+  }
+
+  async function requestFiles() {
+    if (!paired || !selectedServer || !sessionToken || !certificatePem || !isTauri() || requestingFiles) return;
+    setRequestingFiles(true); setError(""); setNotice("");
+    try {
+      await invoke("request_android_files", { server: selectedServer, token: sessionToken, certificatePem });
+      setNotice("File request sent. Approve it on your Android phone and choose a file to send.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    finally { setRequestingFiles(false); }
   }
 
   async function toggleClipboardSync() {
@@ -1824,9 +1835,11 @@ export default function App() {
               <span className="connect-feature-icon" aria-hidden="true">⇄</span>
               <div className="connect-feature-copy">
                 <h3>Request Files</h3>
-                <p>Ask a paired device to send a file without starting a transfer from the other side first.</p>
+                <p>Ask your phone to send a file. Android will ask for your approval before opening its file picker.</p>
               </div>
-              <span className="connect-feature-status">Planned</span>
+              <button type="button" className="text-action" onClick={() => void requestFiles()} disabled={!paired || requestingFiles}>
+                {requestingFiles ? "Sending request…" : "Request files"}
+              </button>
             </article>
             <article className="connect-feature-card">
               <span className="connect-feature-icon" aria-hidden="true">◉</span>
