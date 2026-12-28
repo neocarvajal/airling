@@ -195,7 +195,8 @@ test("pairing protects transfers and transfer metadata survives restart", async 
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({ text: clipboardText })
   });
-  assert.equal(clipboardResponse.status, 202);
+  const clipboardResponseBody = await clipboardResponse.json();
+  assert.equal(clipboardResponse.status, 202, JSON.stringify(clipboardResponseBody));
   assert.equal((await clipboardEvent).text, clipboardText);
 
   const hostTransferEvent = new Promise((resolve, reject) => {
