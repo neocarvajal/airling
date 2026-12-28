@@ -617,7 +617,7 @@ const requestHandler = async (request, response) => {
         request.resume();
         return;
       }
-      const body = await readJson(request, 8 * 1024);
+      const body = await readJson(request, 12 * 1024);
       const packageName = typeof body.packageName === "string" ? body.packageName.trim() : "";
       const appName = typeof body.appName === "string" ? body.appName.trim() : "";
       const title = typeof body.title === "string" ? body.title.trim() : "";
