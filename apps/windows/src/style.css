@@ -9201,3 +9201,112 @@ html[data-theme] .nearby-destination-card:hover .nearby-destination-copy em {
   html[data-theme] .nearby-destination-grid { grid-template-columns: minmax(0, 1fr); }
   html[data-theme] .nearby-destination-card { min-height: 112px; }
 }
+
+/* Final Nearby and Connect polish: compact diagnostics control and consistent device rhythm. */
+html[data-theme] .diagnostics-panel > summary {
+  justify-content: flex-start !important;
+  gap: 12px !important;
+}
+html[data-theme] .diagnostics-summary-main {
+  flex: 0 1 auto !important;
+  gap: 10px !important;
+}
+html[data-theme] .diagnostics-summary-chevron {
+  margin-left: 2px !important;
+}
+
+html[data-theme] .device {
+  display: grid !important;
+  grid-template-columns: 30px minmax(0, 1fr) !important;
+  grid-template-areas:
+    "icon info"
+    ". version"
+    ". presence" !important;
+  align-items: center !important;
+  justify-items: start !important;
+  column-gap: 12px !important;
+  row-gap: 6px !important;
+  padding: 14px 16px !important;
+}
+html[data-theme] .device-icon {
+  grid-area: icon !important;
+  align-self: center !important;
+  color: var(--air-accent-strong) !important;
+  background: color-mix(in srgb, var(--air-accent) 10%, var(--air-surface-2)) !important;
+}
+html[data-theme] .device-info {
+  grid-area: info !important;
+  width: 100% !important;
+  gap: 4px !important;
+}
+html[data-theme] .device-info strong {
+  color: var(--air-text) !important;
+  line-height: 1.4 !important;
+}
+html[data-theme] .device-info small {
+  color: var(--air-muted) !important;
+  line-height: 1.45 !important;
+}
+html[data-theme] .device .version {
+  grid-area: version !important;
+  color: var(--air-muted) !important;
+  margin: 0 !important;
+  line-height: 1.4 !important;
+}
+html[data-theme] .device .device-presence-status {
+  grid-area: presence !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  margin: 0 !important;
+  color: var(--air-accent-strong) !important;
+  font-size: 10px !important;
+  line-height: 1.4 !important;
+}
+html[data-theme] .device .device-presence-status::before {
+  content: "" !important;
+  width: 6px !important;
+  height: 6px !important;
+  flex: 0 0 6px !important;
+  border-radius: 50% !important;
+  background: var(--air-accent) !important;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--air-accent) 45%, transparent) !important;
+}
+html[data-theme] .device:hover,
+html[data-theme] .device.selected {
+  border-color: color-mix(in srgb, var(--air-accent) 34%, var(--air-line)) !important;
+  background: color-mix(in srgb, var(--air-accent) 4%, var(--air-surface)) !important;
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--air-accent) 7%, transparent) !important;
+}
+html[data-theme] .pairing-request-state {
+  gap: 8px !important;
+  padding-top: 0 !important;
+}
+html[data-theme] .pairing-request-state .paired-dot {
+  background: var(--air-accent) !important;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--air-accent) 42%, transparent) !important;
+}
+html[data-theme] .pairing-request-state > strong,
+html[data-theme] .pairing-request-state > p {
+  margin: 0 !important;
+}
+html[data-theme] .connect-workspace .connect-eyebrow,
+html[data-theme] .connect-workspace .connect-feature-status {
+  color: var(--air-accent-strong) !important;
+}
+html[data-theme] .connect-workspace .connect-feature-card {
+  border-color: color-mix(in srgb, var(--air-accent) 20%, var(--air-line)) !important;
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--air-accent) 4%, var(--air-surface)),
+    color-mix(in srgb, var(--air-accent-alt) 4%, var(--air-surface))) !important;
+}
+html[data-theme] .connect-workspace .connect-feature-card:hover {
+  border-color: color-mix(in srgb, var(--air-accent) 42%, var(--air-line)) !important;
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--air-accent) 8%, var(--air-surface)),
+    color-mix(in srgb, var(--air-accent-alt) 8%, var(--air-surface))) !important;
+}
+html[data-theme] .connect-workspace .connect-feature-status {
+  border-color: color-mix(in srgb, var(--air-accent) 22%, var(--air-line)) !important;
+  background: color-mix(in srgb, var(--air-accent) 7%, var(--air-surface-2)) !important;
+}
