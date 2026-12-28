@@ -126,49 +126,61 @@
             android:textSize="12sp" />
 
         <LinearLayout
-            android:id="@+id/hostPairingCodePanel"
+            android:id="@+id/nearbyConnectionPanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="14dp"
             android:background="@drawable/panel_surface"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="16dp"
+            android:visibility="gone">
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="RECEIVE FROM YOUR PC"
+                android:text="NEARBY CONNECTION"
                 android:textColor="@color/accent"
                 android:textSize="10sp"
                 android:letterSpacing="0.14"
                 android:textStyle="bold" />
             <TextView
+                android:id="@+id/nearbyConnectionTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
-                android:text="Pair Windows with this phone"
+                android:text="Paired with Windows"
                 android:textColor="@color/text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/hostPairingCodeText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="9dp"
-                android:fontFamily="monospace"
-                android:gravity="center"
-                android:text="Generate a one-time code to connect."
-                android:textColor="@color/text_secondary"
                 android:textSize="17sp"
                 android:textStyle="bold" />
-            <Button
-                android:id="@+id/hostPairingCodeButton"
+            <TextView
+                android:id="@+id/nearbyConnectionStatus"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="8dp"
-                android:backgroundTint="@color/accent"
-                android:text="Generate pairing code"
-                android:textAllCaps="false"
-                android:textColor="@color/on_accent" />
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:text="Secure connection approved. Ready to receive files."
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="15dp"
+                android:text="RECEIVED FROM THIS PC"
+                android:textColor="@color/text_muted"
+                android:textSize="9sp"
+                android:letterSpacing="0.14"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/nearbyTransferStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:text="No files received yet."
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+            <LinearLayout
+                android:id="@+id/nearbyReceivedFiles"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
         </LinearLayout>
 
         <FrameLayout
