@@ -183,8 +183,9 @@ internal class TransferClient(
         text: String,
         postedAtUnixMs: Long
     ) {
-        require(packageName.length in 3..180 && appName.isNotBlank() && appName.length <= 120 &&
-            title.length <= 400 && text.length <= 2400 && (title.isNotBlank() || text.isNotBlank())) {
+        require(packageName.length in 3..180 && appName.isNotBlank() && appName.toByteArray(Charsets.UTF_8).size <= 480 &&
+            title.toByteArray(Charsets.UTF_8).size <= 1600 && text.toByteArray(Charsets.UTF_8).size <= 6000 &&
+            (title.isNotBlank() || text.isNotBlank())) {
             "The notification content is not valid for sharing."
         }
         val payload = JSONObject()
