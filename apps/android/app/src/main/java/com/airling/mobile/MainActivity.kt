@@ -22,6 +22,7 @@ import android.os.VibratorManager
 import android.os.Looper
 import android.os.SystemClock
 import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.widget.FrameLayout
@@ -32,6 +33,7 @@ import android.content.pm.PackageManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import android.service.quicksettings.TileService
 import android.os.Bundle
 import android.util.Base64
 import android.widget.Button
@@ -372,6 +374,7 @@ class MainActivity : AppCompatActivity() {
         notificationBridgeAppsButton.setOnClickListener {
             if (hasNotificationListenerAccess()) showNotificationAppPicker() else openNotificationListenerSettings()
         }
+        findViewById<Button>(R.id.addAirlingTileButton).setOnClickListener { requestAirlingQuickSettingsTile() }
         receivingEnabled = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
             .getBoolean("receiving_enabled", true)
         receiveSwitch.isChecked = receivingEnabled
@@ -1956,6 +1959,30 @@ class MainActivity : AppCompatActivity() {
             updated.put(entries.getJSONObject(index))
         }
         preferences.edit().putString("entries", updated.toString()).apply()
+    }
+
+    private fun requestAirlingQuickSettingsTile() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            TileService.requestAddTileService(
+                this,
+                ComponentName(this, AirlingQuickSettingsTileService::class.java),
+                "Airling",
+                Icon.createWithResource(this, R.drawable.ic_airling_tile),
+                ContextCompat.getMainExecutor(this)
+            ) { result ->
+                when (result) {
+                    TileService.RESULT_TILE_ADDED -> showStatus("Airling was added to Quick Settings.")
+                    TileService.RESULT_TILE_ALREADY_ADDED -> showStatus("Airling is already in Quick Settings.")
+                    else -> showStatus("The Airling tile was not added. You can add it from Quick Settings Edit.")
+                }
+            }
+        } else {
+            AlertDialog.Builder(this)
+                .setTitle("Add Airling to Quick Settings")
+                .setMessage("Open Android Quick Settings, tap Edit, then drag the Airling tile into your active tiles. Tap it later to start or pause the background connection.")
+                .setPositiveButton("Got it", null)
+                .show()
+        }
     }
 
     private fun handleNotificationBridgeToggle(enabled: Boolean) {
