@@ -40,6 +40,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.app.AlertDialog
+import android.app.StatusBarManager
 import android.widget.Switch
 import android.widget.Spinner
 import android.widget.AdapterView
@@ -1963,17 +1964,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestAirlingQuickSettingsTile() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            TileService.requestAddTileService(
-                this,
+            val statusBarManager = getSystemService(StatusBarManager::class.java)
+
+            statusBarManager.requestAddTileService(
                 ComponentName(this, AirlingQuickSettingsTileService::class.java),
                 "Airling",
                 Icon.createWithResource(this, R.drawable.ic_airling_tile),
                 ContextCompat.getMainExecutor(this)
-            ) { result ->
+            ) { result: Int ->
                 when (result) {
-                    TileService.RESULT_TILE_ADDED -> showStatus("Airling was added to Quick Settings.")
-                    TileService.RESULT_TILE_ALREADY_ADDED -> showStatus("Airling is already in Quick Settings.")
-                    else -> showStatus("The Airling tile was not added. You can add it from Quick Settings Edit.")
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ->
+                        showStatus("Airling was added to Quick Settings.")
+
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ->
+                        showStatus("Airling is already in Quick Settings.")
+
+                    else ->
+                        showStatus("The Airling tile was not added. You can add it from Quick Settings Edit.")
                 }
             }
         } else {
