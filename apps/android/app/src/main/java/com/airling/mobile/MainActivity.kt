@@ -3501,19 +3501,21 @@ class MainActivity : AppCompatActivity() {
                         android.util.Log.w("AirlingPairing", "Bidirectional Nearby pairing failed", error)
                         false
                     }
+                    val completedSession = claimed
                     if (!approved) {
                         SecureSessionStore.clear(this@MainActivity)
-                        claimed?.let(::revokeWindowsHostSession)
-                    } else if (claimed != null) {
-                        sessionToken = claimed.token
+                        completedSession?.let(::revokeWindowsHostSession)
+                    } else if (completedSession != null) {
+                        sessionToken = completedSession.token
                         transferClient = TransferClient(
-                            claimed.host, claimed.port, claimed.certificate, claimed.token
+                            completedSession.host, completedSession.port,
+                            completedSession.certificate, completedSession.token
                         )
                     }
                     mainHandler.post {
                         pairingPromptDialog = null
                         activePairingPromptId = null
-                        if (approved && claimed != null) {
+                        if (approved && completedSession != null) {
                             getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
                                 .edit().putString("nearby_paired_device_name", request.deviceName).apply()
                             nearbyConnectionTitle.text = "Paired with ${request.deviceName}"
