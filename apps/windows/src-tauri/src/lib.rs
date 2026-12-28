@@ -522,6 +522,7 @@ fn send_pinned_android_request(
 fn request_android_pairing_blocking(
     server: DiscoveredServer,
     device_name: String,
+    host_pairing: host_server::HostPairingInfo,
 ) -> Result<PairingResult, String> {
     let base_url = pairing_base_url(&server)?;
     if !base_url.starts_with("https://") {
@@ -548,7 +549,13 @@ fn request_android_pairing_blocking(
     } else {
         safe_device_name
     };
-    let request_body = serde_json::json!({ "deviceName": display_device_name }).to_string();
+    let request_body = serde_json::json!({
+        "deviceName": display_device_name,
+        "hostAddress": host_pairing.host_address,
+        "hostPort": 4318,
+        "hostPairingCode": host_pairing.code,
+        "hostFingerprint": host_pairing.fingerprint_sha256,
+    }).to_string();
     let (status_code, response_body, certificate_pem) = send_pinned_android_request(
         &server, address, &expected_fingerprint, "POST", &server.pairing_path,
         Some(&request_body), None
@@ -601,9 +608,14 @@ async fn request_android_pairing(
     server: DiscoveredServer,
     device_name: String,
 ) -> Result<PairingResult, String> {
-    tokio::task::spawn_blocking(move || request_android_pairing_blocking(server, device_name))
-        .await
-        .map_err(|_| "The Android pairing request could not be completed.".to_string())?
+    // Prepare a short-lived host credential before asking Android for approval.
+    // Android claims it only after the user explicitly approves the Nearby prompt.
+    let host_pairing = host_server::create_host_pairing().await?;
+    tokio::task::spawn_blocking(move || {
+        request_android_pairing_blocking(server, device_name, host_pairing)
+    })
+    .await
+    .map_err(|_| "The Android pairing request could not be completed.".to_string())?
 }
 
 #[tauri::command]
