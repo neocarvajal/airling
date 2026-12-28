@@ -1621,7 +1621,7 @@ export default function App() {
           <strong>PC sharing</strong>
           <small>Control incoming transfers and local network visibility.</small>
         </div>
-        <div className="host-switch-list">
+        <div className="host-switch-list" style={{ gap: "16px" }}>
           <div className="host-switch-row">
             <div className="host-switch-copy">
               <strong>Share files from this PC</strong>
