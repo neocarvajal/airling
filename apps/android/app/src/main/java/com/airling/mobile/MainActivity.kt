@@ -9,6 +9,8 @@ import android.content.ClipboardManager
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.content.Intent
+import android.content.ComponentName
+import android.provider.Settings
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
@@ -156,6 +158,10 @@ class MainActivity : AppCompatActivity() {
     private var receiveOverlayDialog: android.app.Dialog? = null
     private var receiveOverlayDismiss: Runnable? = null
     private lateinit var receiveSwitch: Switch
+    private lateinit var notificationBridgeSwitch: Switch
+    private lateinit var notificationBridgeStatus: TextView
+    private lateinit var notificationBridgeAppsButton: Button
+    private var updatingNotificationBridgeUi = false
     private var pendingUploadUri: Uri? = null
     private var pendingDownload: AirlingTransfer? = null
     private var activeFileRequestId: String? = null
@@ -356,6 +362,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
         receiveSwitch = findViewById(R.id.receiveSwitch)
+        notificationBridgeSwitch = findViewById(R.id.notificationBridgeSwitch)
+        notificationBridgeStatus = findViewById(R.id.notificationBridgeStatus)
+        notificationBridgeAppsButton = findViewById(R.id.notificationBridgeAppsButton)
+        notificationBridgeSwitch.setOnCheckedChangeListener { _, enabled ->
+            if (updatingNotificationBridgeUi) return@setOnCheckedChangeListener
+            handleNotificationBridgeToggle(enabled)
+        }
+        notificationBridgeAppsButton.setOnClickListener {
+            if (hasNotificationListenerAccess()) showNotificationAppPicker() else openNotificationListenerSettings()
+        }
         receivingEnabled = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
             .getBoolean("receiving_enabled", true)
         receiveSwitch.isChecked = receivingEnabled
@@ -1942,6 +1958,111 @@ class MainActivity : AppCompatActivity() {
         preferences.edit().putString("entries", updated.toString()).apply()
     }
 
+    private fun handleNotificationBridgeToggle(enabled: Boolean) {
+        val preferences = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+        if (!enabled) {
+            preferences.edit().putBoolean("notification_bridge_enabled", false).apply()
+            refreshNotificationBridgeControls()
+            return
+        }
+        if (!hasNotificationListenerAccess()) {
+            preferences.edit().putBoolean("notification_bridge_pending_enable", true).apply()
+            updatingNotificationBridgeUi = true
+            notificationBridgeSwitch.isChecked = false
+            updatingNotificationBridgeUi = false
+            openNotificationListenerSettings()
+            return
+        }
+        preferences.edit().putBoolean("notification_bridge_enabled", true).apply()
+        refreshNotificationBridgeControls()
+        if (allowedNotificationPackages().isEmpty()) showNotificationAppPicker()
+    }
+
+    private fun openNotificationListenerSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } catch (error: Exception) {
+            showStatus("Android could not open Notification Access settings: " + (error.message ?: "unknown error"))
+        }
+    }
+
+    private fun hasNotificationListenerAccess(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        val expected = ComponentName(this, AirlingNotificationListenerService::class.java)
+        return enabled.split(':').any { ComponentName.unflattenFromString(it) == expected }
+    }
+
+    private fun allowedNotificationPackages(): Set<String> = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+        .getStringSet("notification_bridge_allowed_packages", emptySet()).orEmpty().toSet()
+
+    private fun refreshNotificationBridgeControls(processPendingEnable: Boolean = false) {
+        if (!::notificationBridgeSwitch.isInitialized) return
+        val preferences = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+        val hasAccess = hasNotificationListenerAccess()
+        if (processPendingEnable && preferences.getBoolean("notification_bridge_pending_enable", false)) {
+            preferences.edit()
+                .putBoolean("notification_bridge_pending_enable", false)
+                .putBoolean("notification_bridge_enabled", hasAccess)
+                .apply()
+            if (hasAccess && allowedNotificationPackages().isEmpty()) {
+                mainHandler.post { if (!isFinishing && !isDestroyed) showNotificationAppPicker() }
+            }
+        }
+        if (!hasAccess && preferences.getBoolean("notification_bridge_enabled", false)) {
+            preferences.edit().putBoolean("notification_bridge_enabled", false).apply()
+        }
+        val enabled = hasAccess && preferences.getBoolean("notification_bridge_enabled", false)
+        val allowedCount = allowedNotificationPackages().size
+        updatingNotificationBridgeUi = true
+        notificationBridgeSwitch.isChecked = enabled
+        notificationBridgeSwitch.isEnabled = true
+        notificationBridgeAppsButton.isEnabled = hasAccess
+        updatingNotificationBridgeUi = false
+        notificationBridgeStatus.text = when {
+            !hasAccess -> "Notification access is off. Enable it in Android Settings to continue."
+            !enabled -> "Off · No notifications are shared."
+            allowedCount == 0 -> "On, but no apps are allowed yet."
+            else -> "On · Sharing notifications from $allowedCount selected apps."
+        }
+    }
+
+    private fun showNotificationAppPicker() {
+        if (!hasNotificationListenerAccess()) {
+            openNotificationListenerSettings()
+            return
+        }
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(launcherIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            .mapNotNull { info ->
+                val packageId = info.activityInfo?.packageName ?: return@mapNotNull null
+                if (packageId == packageName) return@mapNotNull null
+                val label = info.loadLabel(packageManager)?.toString()?.takeIf { it.isNotBlank() } ?: packageId
+                packageId to label
+            }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase() }
+        if (apps.isEmpty()) {
+            showStatus("No launchable apps were found to add to Notification Bridge.")
+            return
+        }
+        val selected = allowedNotificationPackages().toMutableSet()
+        val labels = apps.map { it.second }.toTypedArray()
+        val checked = apps.map { it.first in selected }.toBooleanArray()
+        AlertDialog.Builder(this)
+            .setTitle("Choose apps to share")
+            .setMessage("Only notifications from the apps you select will be sent to your paired Windows PC. Notification titles and text may contain private information.")
+            .setMultiChoiceItems(labels, checked) { _, index, isChecked ->
+                val packageId = apps[index].first
+                if (isChecked) selected.add(packageId) else selected.remove(packageId)
+            }
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
+                    .edit().putStringSet("notification_bridge_allowed_packages", selected.toSet()).apply()
+                refreshNotificationBridgeControls()
+            }
+            .show()
+    }
     private fun showActivityHistory() {
         val entries = readActivityEntries()
         val historyItems = (0 until entries.length()).mapNotNull { index ->
@@ -3723,6 +3844,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         activityResumed = true
+        refreshNotificationBridgeControls(processPendingEnable = true)
         updateScreenAwakeState()
         installClipboardSyncListener()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
