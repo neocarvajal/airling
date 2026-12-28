@@ -258,10 +258,55 @@ html[data-lg-theme] .host-send-panel {
 html[data-lg-theme] .host-switch-list {
   display: flex !important;
   flex-direction: column !important;
-  gap: 12px !important;
+  gap: 14px !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+html[data-lg-theme] .quick-settings-heading {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  text-align: left !important;
+  gap: 4px !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+html[data-lg-theme] .quick-settings-heading :is(strong, small) {
+  text-align: left !important;
+  margin: 0 !important;
 }
 
 html[data-lg-theme] .host-switch-row,
+html[data-lg-theme] .host-switch-row.theme-control-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 18px !important;
+  width: 100% !important;
+  min-height: 78px !important;
+  margin: 0 !important;
+  padding: 18px 20px !important;
+  box-sizing: border-box !important;
+}
+
+html[data-lg-theme] .host-switch-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  text-align: left !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+html[data-lg-theme] .host-switch-copy :is(strong, small) {
+  text-align: left !important;
+  margin: 0 !important;
+}
+
 html[data-lg-theme] .history-entry-row,
 html[data-lg-theme] .device-card,
 html[data-lg-theme] .connect-card,
@@ -273,6 +318,15 @@ html[data-lg-theme] .notification-card {
   box-shadow: var(--lg-shadow-sm), var(--lg-highlight) !important;
   color: var(--lg-ink) !important;
   transition: border-color 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease;
+}
+
+html[data-lg-theme] .host-switch-row {
+  border-radius: 18px !important;
+  border: 1px solid var(--lg-border) !important;
+  background: var(--lg-surface-strong) !important;
+  box-shadow: var(--lg-shadow-sm), var(--lg-highlight) !important;
+  color: var(--lg-ink) !important;
+  transition: border-color 180ms ease, background 180ms ease;
 }
 
 html[data-lg-theme] .history-entry-row:hover,
