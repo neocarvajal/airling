@@ -452,9 +452,6 @@ export default function App() {
   const [requestingFiles, setRequestingFiles] = useState(false);
   const [devicePresence, setDevicePresence] = useState<"checking" | "online" | "offline" | "unpaired">("unpaired");
   const [deviceLastSeen, setDeviceLastSeen] = useState<number | null>(null);
-  const [findingDevice, setFindingDevice] = useState(false);
-  const [deviceLocation, setDeviceLocation] = useState<"idle" | "found" | "not-found">("idle");
-  const [deviceLocationAddress, setDeviceLocationAddress] = useState("");
   const [phoneNotifications, setPhoneNotifications] = useState<PhoneNotification[]>([]);
   const lastClipboardSyncText = useRef("");
   const clipboardSyncRemotePending = useRef<boolean | null>(null);
@@ -1059,32 +1056,6 @@ export default function App() {
     setError("");
     setNotice("");
     void requestAndroidPairing(server);
-  }
-
-  async function findMyDevice() {
-    if (!paired || !selectedServer || !isTauri() || findingDevice) return;
-    setFindingDevice(true);
-    setDeviceLocation("idle");
-    setDeviceLocationAddress("");
-    try {
-      const results = await invoke<DiscoveredServer[]>("discover_airling_servers", { timeoutMs: 5000 });
-      const found = results.find((candidate) =>
-        candidate.serviceName === selectedServer.serviceName &&
-        candidate.tlsFingerprint.replace(/[^a-f0-9]/gi, "").toLowerCase() === selectedServer.tlsFingerprint.replace(/[^a-f0-9]/gi, "").toLowerCase()
-      );
-      if (found) {
-        setSelectedServer(found);
-        setServers((current) => [found, ...current.filter((item) => item.serviceName !== found.serviceName)]);
-        setDeviceLocationAddress(found.addresses.find((address) => address.includes(".")) ?? found.host);
-        setDeviceLocation("found");
-      } else {
-        setDeviceLocation("not-found");
-      }
-    } catch {
-      setDeviceLocation("not-found");
-    } finally {
-      setFindingDevice(false);
-    }
   }
 
   async function requestFiles() {
@@ -1937,21 +1908,6 @@ export default function App() {
               >
                 {devicePresence === "checking" ? "Checking" : devicePresence === "online" ? "Online" : devicePresence === "unpaired" ? "Pair again" : "Offline"}
               </span>
-            </article>
-            <article className="connect-feature-card">
-              <span className="connect-feature-icon" aria-hidden="true">⌖</span>
-              <div className="connect-feature-copy">
-                <h3>Find My Device</h3>
-                <p>Search your local Wi-Fi for your paired phone. This checks network presence, not GPS location.</p>
-              </div>
-              <button type="button" className="text-action" onClick={() => void findMyDevice()} disabled={!paired || findingDevice}>
-                {findingDevice ? "Searching…" : "Find phone"}
-              </button>
-              {deviceLocation !== "idle" && (
-                <span className={"connect-feature-status presence-" + (deviceLocation === "found" ? "online" : "offline")}>
-                  {deviceLocation === "found" ? "Found · " + deviceLocationAddress : "Not found on Wi-Fi"}
-                </span>
-              )}
             </article>
             <article className="connect-feature-card">
               <span className="connect-feature-icon" aria-hidden="true">▣</span>
