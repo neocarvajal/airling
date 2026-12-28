@@ -3622,9 +3622,12 @@ class MainActivity : AppCompatActivity() {
             val clip = clipboard.primaryClip ?: return@OnPrimaryClipChangedListener
             if (clip.itemCount == 0) return@OnPrimaryClipChangedListener
             val text = clip.getItemAt(0).coerceToText(this).toString()
+            if (text == AirlingBackgroundService.lastRemoteClipboardText) {
+                AirlingBackgroundService.lastRemoteClipboardText = null
+                return@OnPrimaryClipChangedListener
+            }
             if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > 32 * 1024 ||
                 text == lastSyncedClipboardText ||
-                text == AirlingBackgroundService.lastRemoteClipboardText ||
                 text.any { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) return@OnPrimaryClipChangedListener
             AirlingBackgroundService.lastRemoteClipboardText = null
             lastSyncedClipboardText = text
@@ -3645,8 +3648,9 @@ class MainActivity : AppCompatActivity() {
         val currentClip = clipboard.primaryClip
         if (currentClip != null && currentClip.itemCount > 0) {
             val currentText = currentClip.getItemAt(0).coerceToText(this).toString()
-            if (currentText.isNotBlank() && currentText != lastSyncedClipboardText &&
-                currentText != AirlingBackgroundService.lastRemoteClipboardText &&
+            if (currentText == AirlingBackgroundService.lastRemoteClipboardText) {
+                AirlingBackgroundService.lastRemoteClipboardText = null
+            } else if (currentText.isNotBlank() && currentText != lastSyncedClipboardText &&
                 currentText.toByteArray(Charsets.UTF_8).size <= 32 * 1024 &&
                 currentText.none { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) {
                 lastSyncedClipboardText = currentText
