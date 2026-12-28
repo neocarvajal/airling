@@ -502,14 +502,16 @@ test("queues the latest clipboard update until the Windows host event channel re
   });
 
   const token = await pair(running.baseUrl);
-  const clipboardText = "Copied on Android while Windows was reconnecting.";
-  const response = await fetch(`${running.baseUrl}/api/clipboard`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ text: clipboardText })
-  });
-  assert.equal(response.status, 202);
-  assert.equal((await response.json()).status, "clipboard-queued");
+  const clipboardText = "Latest copy from Android while Windows was reconnecting.";
+  for (const text of ["An older clipboard value.", clipboardText]) {
+    const response = await fetch(`${running.baseUrl}/api/clipboard`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ text })
+    });
+    assert.equal(response.status, 202);
+    assert.equal((await response.json()).status, "clipboard-queued");
+  }
 
   socket = new WebSocket(`ws://127.0.0.1:${port}/api/host/events`);
   const clipboardEvent = new Promise((resolve, reject) => {
