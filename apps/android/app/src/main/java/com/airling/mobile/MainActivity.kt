@@ -261,7 +261,7 @@ class MainActivity : AppCompatActivity() {
                         showStatus("The phone host is not ready yet. Try again in a moment.")
                     } else {
                         val address = getAndroidHostIpv4Address()
-                        hostPairingCodeText.text = "https://$address:$androidHostPort\\nCode: ${code.value.chunked(3).joinToString(" ")}\\nValid for 3 minutes"
+                        hostPairingCodeText.text = "https://$address:$androidHostPort\nCode: ${code.value.chunked(3).joinToString(" ")}\nValid for 3 minutes"
                         hostPairingCodePanel.visibility = View.VISIBLE
                         showStatus("Your phone is ready to pair with Airling on Windows.")
                     }
