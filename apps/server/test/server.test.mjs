@@ -485,3 +485,45 @@ test("authenticated Edge Transfer updates reach the resident host overlay", asyn
   assert.equal(event.y, 0.37);
   assert.equal(event.progress, 0.82);
 });
+
+
+test("queues the latest clipboard update until the Windows host event channel reconnects", async (t) => {
+  const storageDirectory = await mkdtemp(join(tmpdir(), "airling-clipboard-queue-"));
+  const port = 48800 + Math.floor(Math.random() * 300);
+  const running = await startServer(storageDirectory, port);
+  let socket;
+  t.after(async () => {
+    if (socket && socket.readyState !== WebSocket.CLOSED) socket.close();
+    if (running.child.exitCode === null) {
+      running.child.kill("SIGTERM");
+      await once(running.child, "exit").catch(() => {});
+    }
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+
+  const token = await pair(running.baseUrl);
+  const clipboardText = "Copied on Android while Windows was reconnecting.";
+  const response = await fetch(`${running.baseUrl}/api/clipboard`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ text: clipboardText })
+  });
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).status, "clipboard-queued");
+
+  socket = new WebSocket(`ws://127.0.0.1:${port}/api/host/events`);
+  const clipboardEvent = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Timed out waiting for queued host clipboard.updated")), 3000);
+    socket.on("message", (data) => {
+      const event = JSON.parse(data.toString());
+      if (event.type !== "clipboard.updated") return;
+      clearTimeout(timeout);
+      resolve(event);
+    });
+    socket.once("error", reject);
+  });
+  await once(socket, "open");
+  const event = await clipboardEvent;
+  assert.equal(event.text, clipboardText);
+  assert.equal(event.protocolVersion, "1");
+});
