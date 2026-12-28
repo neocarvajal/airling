@@ -1957,7 +1957,7 @@ export default function App() {
                 <h3>Notification Bridge</h3>
                 <p>Choose allowed apps in Android. Their notification previews arrive here over your paired connection.</p>
               </div>
-              <span className="connect-feature-status presence-checking">{phoneNotifications.length ? phoneNotifications.length + " received" : "Configure on Android"}</span>
+              <span className={"connect-feature-status " + (phoneNotifications.length ? "presence-online" : "presence-checking")}>{phoneNotifications.length ? phoneNotifications.length + " received" : "Configure on Android"}</span>
             </article>
           </div>
           {phoneNotifications.length > 0 && (
