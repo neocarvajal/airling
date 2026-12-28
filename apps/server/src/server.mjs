@@ -352,6 +352,9 @@ function publishHostEvent(type, payload = {}) {
   const event = {
     type, protocolVersion, occurredAt: new Date().toISOString(), ...payload
   };
+  // Store clipboard delivery before broadcasting it. The host can acknowledge
+  // immediately after receiving the WebSocket frame.
+  if (type === "clipboard.updated") pendingHostClipboardEvent = event;
   const serialized = JSON.stringify(event);
   let delivered = false;
   for (const socket of hostSockets) {
@@ -598,7 +601,6 @@ const requestHandler = async (request, response) => {
         text: body.text,
         deliveryId: randomBytes(16).toString("hex")
       });
-      pendingHostClipboardEvent = delivery.event;
       sendJson(response, 202, {
         status: delivery.delivered ? "clipboard-delivery-pending" : "clipboard-queued",
         protocolVersion
