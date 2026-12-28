@@ -904,10 +904,10 @@ export default function App() {
     void requestAndroidPairing(server);
   }
 
-  async function refreshTransfers(token = sessionToken) {
+  async function refreshTransfers(token = sessionToken, silent = false) {
     if (!selectedServer || !token || !isTauri()) return;
     setLoadingTransfers(true);
-    setError("");
+    if (!silent) setError("");
     try {
       const items = await invoke<TransferMetadata[]>("list_transfers", {
         server: selectedServer,
@@ -917,7 +917,7 @@ export default function App() {
       const receivedItems = await filterReceivedPeerTransfers(items);
       setTransfers(receivedItems);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (!silent) setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setLoadingTransfers(false);
     }
@@ -1122,7 +1122,9 @@ export default function App() {
       await new Promise((resolve) => window.setTimeout(resolve, 560));
       setPendingHostFile(null);
       setHostSendCompleted(false);
-      await refreshTransfers();
+      // The upload is already complete. Refreshing the peer's transfer index is
+      // secondary and must not turn a successful send into a visible error.
+      void refreshTransfers(sessionToken, true);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       if (message.toLowerCase().includes("cancelled")) setNotice("Transfer cancelled. The incomplete upload was discarded.");
