@@ -645,3 +645,8 @@ html[data-theme][data-lg-theme] .quick-settings > .host-switch-list > .host-swit
   width: 100% !important;
   text-align: left !important;
 }
+
+/* Keep the PC sharing toggles slightly inset from the right card edge. */
+html[data-theme][data-lg-theme] .quick-settings > .host-switch-list > .host-switch-row > .toggle-switch {
+  margin-right: 4px !important;
+}
