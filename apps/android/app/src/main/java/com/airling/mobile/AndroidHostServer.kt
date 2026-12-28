@@ -52,6 +52,19 @@ internal class AndroidHostServer(
     @Volatile private var clipboardReceivedListener: ((String) -> Unit)? = null
     @Volatile private var clipboardSyncSettingsListener: ((Boolean) -> Unit)? = null
     @Volatile private var fileRequestListener: ((PendingFileRequest) -> Unit)? = null
+    @Volatile private var findPhoneListener: (() -> Boolean)? = null
+    internal fun setFindPhoneListener(listener: (() -> Boolean)?) { findPhoneListener = listener }
+    private fun requestFindPhone(): NanoHTTPD.Response {
+        val listener = findPhoneListener ?: return errorResponse(
+            NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE, "FIND_PHONE_UNAVAILABLE",
+            "The Airling background service is not ready to ring this phone."
+        )
+        return if (listener()) {
+            jsonResponse(NanoHTTPD.Response.Status.ACCEPTED, JSONObject().put("status", "ringing"))
+        } else {
+            errorResponse(NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE, "FIND_PHONE_UNAVAILABLE", "The phone locator could not start.")
+        }
+    }
     internal data class PendingFileRequest(val id: String, val requestedBy: String, val createdAtUnixMs: Long, val expiresAtUnixMs: Long)
     internal fun setFileRequestListener(listener: ((PendingFileRequest) -> Unit)?) { fileRequestListener = listener }
     internal fun getPendingFileRequests(): List<PendingFileRequest> {
@@ -106,7 +119,8 @@ internal class AndroidHostServer(
             ::downloadTransfer,
             ::receiveClipboard,
             ::updateClipboardSyncSettings,
-            ::createFileRequest
+            ::createFileRequest,
+            ::requestFindPhone
         )
         server.makeSecure(sslContext.serverSocketFactory, arrayOf("TLSv1.3", "TLSv1.2"))
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
@@ -701,7 +715,8 @@ internal class AndroidHostServer(
         private val downloadTransfer: (String) -> NanoHTTPD.Response,
         private val receiveClipboard: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
         private val updateClipboardSyncSettings: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
-        private val createFileRequest: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response
+        private val createFileRequest: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
+        private val requestFindPhone: () -> NanoHTTPD.Response
     ) : NanoHTTPD(0) {
         override fun serve(session: IHTTPSession): Response {
             if (session.method == Method.GET && session.uri == "/health") {
