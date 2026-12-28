@@ -629,3 +629,19 @@ html[data-theme][data-lg-theme] .quick-settings > .host-switch-list > .host-swit
     grid-template-columns: 1fr !important;
   }
 }
+
+/* Align PC sharing labels and descriptions to the left inside each card. */
+html[data-theme][data-lg-theme] .quick-settings > .host-switch-list > .host-switch-row > .host-switch-copy {
+  display: grid !important;
+  justify-items: start !important;
+  align-self: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  text-align: left !important;
+}
+
+html[data-theme][data-lg-theme] .quick-settings > .host-switch-list > .host-switch-row > .host-switch-copy > strong,
+html[data-theme][data-lg-theme] .quick-settings > .host-switch-list > .host-switch-row > .host-switch-copy > small {
+  width: 100% !important;
+  text-align: left !important;
+}
