@@ -51,6 +51,7 @@ internal class AirlingBackgroundService : Service() {
                     if (enabled) {
                         try {
                             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            lastRemoteClipboardText = clipboardText
                             clipboard.setPrimaryClip(ClipData.newPlainText("Airling", clipboardText))
                         } catch (error: Exception) {
                             Log.w(TAG, "Could not apply clipboard text received from Windows", error)
@@ -206,6 +207,7 @@ internal class AirlingBackgroundService : Service() {
             private set
         @Volatile internal var port: Int = 0
             private set
+        @Volatile internal var lastRemoteClipboardText: String? = null
 
         private const val TAG = "AirlingBackground"
         private const val CHANNEL_ID = "airling_connection"
