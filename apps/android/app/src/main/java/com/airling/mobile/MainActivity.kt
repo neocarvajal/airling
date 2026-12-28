@@ -173,6 +173,30 @@ class MainActivity : AppCompatActivity() {
     private var activityResumed = false
     @Volatile private var androidHostServer: AndroidHostServer? = null
     @Volatile private var androidHostPort: Int = 0
+    private var pairingPromptDialog: AlertDialog? = null
+    private var activePairingPromptId: String? = null
+    private val pairingPromptCheckBusy = AtomicBoolean(false)
+    private val pairingRequestPoll = object : Runnable {
+        override fun run() {
+            if (!activityResumed || !::networkExecutor.isInitialized || networkExecutor.isShutdown) return
+            if (!pairingPromptCheckBusy.compareAndSet(false, true)) {
+                mainHandler.postDelayed(this, 1_200L)
+                return
+            }
+            networkExecutor.execute {
+                val pending = try { androidHostServer?.getPendingPairingRequests().orEmpty().firstOrNull() }
+                    catch (error: Exception) {
+                        android.util.Log.w("AirlingAndroidHost", "Could not check pending pairing requests", error)
+                        null
+                    }
+                pairingPromptCheckBusy.set(false)
+                mainHandler.post {
+                    if (activityResumed && pending != null) showPairingApprovalPrompt(pending)
+                    if (activityResumed) mainHandler.postDelayed(this, 1_200L)
+                }
+            }
+        }
+    }
     private lateinit var hostPairingCodePanel: View
     private lateinit var hostPairingCodeText: TextView
     private lateinit var hostPairingCodeButton: Button
@@ -3386,6 +3410,47 @@ class MainActivity : AppCompatActivity() {
         discoveryMulticastLock = null
     }
 
+    private fun showPairingApprovalPrompt(request: AndroidHostServer.PairingRequestPrompt) {
+        if (isFinishing || isDestroyed || pairingPromptDialog?.isShowing == true) return
+        if (activePairingPromptId == request.id) return
+        activePairingPromptId = request.id
+        val server = androidHostServer ?: run {
+            activePairingPromptId = null
+            return
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Connection request")
+            .setMessage("${request.deviceName} wants to pair with this phone. Approve only if you recognize this device.")
+            .setPositiveButton("Approve") { _, _ ->
+                networkExecutor.execute {
+                    val approved = try { server.approvePairingRequest(request.id) } catch (_: Exception) { false }
+                    mainHandler.post {
+                        pairingPromptDialog = null
+                        activePairingPromptId = null
+                        showStatus(if (approved) "Connection approved. Windows can now connect securely." else "The connection request expired. Ask the device to try again.")
+                    }
+                }
+            }
+            .setNegativeButton("Reject") { _, _ ->
+                networkExecutor.execute {
+                    try { server.rejectPairingRequest(request.id) } catch (_: Exception) { }
+                    mainHandler.post {
+                        pairingPromptDialog = null
+                        activePairingPromptId = null
+                        showStatus("Connection request rejected.")
+                    }
+                }
+            }
+            .setOnCancelListener {
+                pairingPromptDialog = null
+                activePairingPromptId = null
+            }
+            .create()
+        pairingPromptDialog = dialog
+        dialog.setCancelable(false)
+        dialog.show()
+    }
+
     override fun onResume() {
         super.onResume()
         activityResumed = true
@@ -3408,11 +3473,16 @@ class MainActivity : AppCompatActivity() {
                     androidHostServer = null
                 }
             }
+            mainHandler.postDelayed(pairingRequestPoll, 900L)
         }
     }
 
     override fun onPause() {
         activityResumed = false
+        mainHandler.removeCallbacks(pairingRequestPoll)
+        pairingPromptDialog?.dismiss()
+        pairingPromptDialog = null
+        activePairingPromptId = null
         updateScreenAwakeState()
         stopAndroidPresenceAdvertisement()
         if (::networkExecutor.isInitialized && !networkExecutor.isShutdown) {
