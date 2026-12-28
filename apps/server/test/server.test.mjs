@@ -190,6 +190,7 @@ test("pairing protects transfers and transfer metadata survives restart", async 
     });
     hostSocket.once("error", reject);
   });
+  void clipboardEvent.catch(() => {});
   const clipboardResponse = await fetch(`${baseUrl}/api/clipboard`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
