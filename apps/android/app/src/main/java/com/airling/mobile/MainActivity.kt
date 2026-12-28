@@ -4,6 +4,8 @@ import android.Manifest
 import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.content.Intent
@@ -3620,6 +3622,21 @@ class MainActivity : AppCompatActivity() {
                         server.setTransferReceivedListener { transfer ->
                             mainHandler.post {
                                 if (!isFinishing && !isDestroyed) showNearbyTransferReceived(transfer)
+                            }
+                        }
+                        server.setClipboardReceivedListener { clipboardText ->
+                            mainHandler.post {
+                                if (isFinishing || isDestroyed || !activityResumed) return@post
+                                AlertDialog.Builder(this@MainActivity)
+                                    .setTitle("Clipboard from Windows")
+                                    .setMessage("A paired Windows device wants to copy text to your phone clipboard. Allow this?")
+                                    .setPositiveButton("Copy") { _, _ ->
+                                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText("Airling", clipboardText))
+                                        android.widget.Toast.makeText(this@MainActivity, "Text copied to clipboard", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                    .setNegativeButton("Not now", null)
+                                    .show()
                             }
                         }
                         val port = server.start()
