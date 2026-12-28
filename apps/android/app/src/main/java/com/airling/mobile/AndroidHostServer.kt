@@ -47,7 +47,6 @@ internal class AndroidHostServer(
         val server = HostHttpServer(
             identity.sha256Fingerprint(),
             ::handlePairingClaim,
-            ::isAuthorized,
             ::revokeSession
         )
         server.makeSecure(sslContext.serverSocketFactory, arrayOf("TLSv1.3", "TLSv1.2"))
@@ -201,7 +200,6 @@ internal class AndroidHostServer(
     private class HostHttpServer(
         private val fingerprint: String,
         private val claimPairing: (IHTTPSession) -> Response,
-        private val authorize: (IHTTPSession) -> Boolean,
         private val revokeSession: (IHTTPSession) -> Response
     ) : NanoHTTPD(0) {
         override fun serve(session: IHTTPSession): Response {
@@ -218,17 +216,6 @@ internal class AndroidHostServer(
             }
             if (session.method == Method.POST && session.uri == "/api/pairing/revoke") {
                 return revokeSession(session)
-            }
-            return errorResponse(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "A valid paired-device token is required.")
-                }
-                val token = session.headers["authorization"]!!.removePrefix("Bearer ")
-                val digest = sha256(token)
-                sessionDigests.remove(digest)
-                if (!persistSessionDigests()) {
-                    sessionDigests.add(digest)
-                    return errorResponse(Response.Status.INTERNAL_ERROR, "SESSION_STORAGE_FAILED", "The session could not be revoked.")
-                }
-                return jsonResponse(Response.Status.OK, JSONObject().put("revoked", true))
             }
             return errorResponse(
                 Response.Status.NOT_FOUND,
