@@ -28,7 +28,7 @@ interface DiscoveredServer {
   tlsFingerprint: string;
 }
 
-type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
+type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected" | "unavailable";
 
 let eventConnectionSequence = 0;
 let hostEventConnectionSequence = 0;
@@ -692,6 +692,13 @@ export default function App() {
   useEffect(() => {
     if (!paired || !selectedServer || !sessionToken || !isTauri()) {
       setConnectionStatus("disconnected");
+      return;
+    }
+
+    if (selectedServer.scheme !== "https" || selectedServer.eventsPath !== "/api/events") {
+      // Live events are optional. Android currently supports secure pairing and
+      // file transfers without advertising the WebSocket endpoint.
+      setConnectionStatus("unavailable");
       return;
     }
 
@@ -1359,7 +1366,7 @@ export default function App() {
       `Discovered devices: ${servers.length}`,
       `Selected device: ${selectedServer?.serviceName ?? "none"}`,
       `Paired session: ${paired ? "yes" : "no"}`,
-      `Peer connection: ${connectionStatus}`,
+      `Live events: ${connectionStatus}`,
       `Transfer: ${transferProgress ? `${transferProgress.direction} · ${transferProgress.totalBytes > 0 ? Math.round(transferProgress.transferredBytes / transferProgress.totalBytes * 100) : 0}%` : "idle"}`,
       `Current error: ${error || hostServerStatus.message || "none"}`,
     ].join("\n");
@@ -1881,7 +1888,7 @@ export default function App() {
             <>
               <div className="paired-state">
                 <span className="paired-dot" /> Securely connected
-                <span className={`connection-state ${connectionStatus}`}>{connectionStatus}</span>
+                <span className={`connection-state ${connectionStatus}`}>{connectionStatus === "unavailable" ? "Live updates unavailable" : connectionStatus}</span>
               </div>
               <p className="nearby-next-step">Your devices are connected. What would you like to do?</p>
               <div className="nearby-destination-grid">
@@ -1950,7 +1957,7 @@ export default function App() {
             <div><dt>Network visibility</dt><dd><span className={`diagnostic-state state-${hostServerStatus.discoverable ? "visible" : "hidden"}`}>{hostServerStatus.discoverable ? "Visible" : "Hidden"}</span></dd></div>
             <div><dt>Nearby devices</dt><dd className="diagnostic-metric">{servers.length}</dd></div>
             <div><dt>Paired device</dt><dd className="diagnostic-metric">{selectedServer?.serviceName ?? "None"}</dd></div>
-            <div><dt>Peer connection</dt><dd><span className={`diagnostic-state state-${connectionStatus}`}>{connectionStatus === "connected" ? "Connected" : connectionStatus === "connecting" ? "Connecting" : connectionStatus === "reconnecting" ? "Reconnecting" : "Disconnected"}</span></dd></div>
+            <div><dt>Live events</dt><dd><span className={`diagnostic-state state-${connectionStatus}`}>{connectionStatus === "unavailable" ? "Not supported by this device" : connectionStatus === "connected" ? "Connected" : connectionStatus === "connecting" ? "Connecting" : connectionStatus === "reconnecting" ? "Reconnecting" : "Disconnected"}</span></dd></div>
             <div><dt>Transfer</dt><dd><span className={`diagnostic-state state-${transferProgress ? "active" : "idle"}`}>{transferProgress ? (transferProgress.direction === "upload" ? "Sending" : "Receiving") : "Idle"}</span></dd></div>
           </dl>
           <div className="diagnostics-actions-bar">
