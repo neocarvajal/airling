@@ -3345,8 +3345,8 @@ class MainActivity : AppCompatActivity() {
             setAttribute("state", "running")
             setAttribute("scheme", "https")
             setAttribute("path", "/api/transfers")
-            setAttribute("pair", "/api/pairing/claim")
-            setAttribute("caps", "pair,transfer-list,upload,download")
+            setAttribute("pair", "/api/pairing/request")
+            setAttribute("caps", "pair,approval,transfer-list,upload,download")
             setAttribute("fp", fingerprint.replace(":", ""))
         }
         val listener = object : NsdManager.RegistrationListener {
