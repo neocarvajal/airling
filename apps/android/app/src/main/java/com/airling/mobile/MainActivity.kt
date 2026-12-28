@@ -287,7 +287,7 @@ class MainActivity : AppCompatActivity() {
                         val address = getAndroidHostIpv4Address()
                         hostPairingCodeText.text = "https://$address:$androidHostPort\nCode: ${code.value.chunked(3).joinToString(" ")}\nValid for 3 minutes"
                         hostPairingCodePanel.visibility = View.VISIBLE
-                        showStatus("Pairing code generated. Windows host support is the next implementation step.")
+                        showStatus("Pairing code generated. Nearby connection requests can also be approved on this phone.")
                     }
                 }
             }
