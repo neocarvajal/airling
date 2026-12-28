@@ -8853,3 +8853,94 @@ html[data-theme] main.shell > .app-sidebar {
 @media (max-width: 560px) {
   .nearby-destination-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Nearby and Connect use the same action palette and interaction language as Transfer. */
+html[data-theme] :is(.nearby-destination-card, .connect-feature-card) {
+  border-color: var(--air-line) !important;
+  color: var(--air-text) !important;
+  background: var(--air-surface) !important;
+  transition: color .18s ease, background .18s ease, border-color .18s ease, box-shadow .2s ease, transform .18s ease !important;
+}
+html[data-theme] .nearby-destination-card {
+  cursor: pointer;
+}
+html[data-theme] .nearby-destination-card:hover,
+html[data-theme] .connect-feature-card:hover {
+  border-color: color-mix(in srgb, var(--air-accent-strong) 48%, var(--air-line)) !important;
+  background: color-mix(in srgb, var(--air-accent) 5%, var(--air-surface)) !important;
+  box-shadow: 0 9px 24px color-mix(in srgb, var(--air-accent-strong) 11%, transparent) !important;
+  transform: translateY(-2px);
+}
+html[data-theme] .nearby-destination-card:active,
+html[data-theme] .connect-feature-card:active {
+  transform: translateY(0) scale(.995);
+}
+html[data-theme] :is(.nearby-destination-icon, .connect-feature-icon) {
+  color: var(--air-accent-strong) !important;
+  border: 1px solid color-mix(in srgb, var(--air-accent-strong) 18%, var(--air-line));
+  background: color-mix(in srgb, var(--air-accent) 10%, var(--air-surface-2)) !important;
+  transition: color .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+html[data-theme] :is(.nearby-destination-card, .connect-feature-card):hover :is(.nearby-destination-icon, .connect-feature-icon) {
+  color: var(--air-on-accent) !important;
+  border-color: var(--air-accent-strong);
+  background: var(--air-accent-strong) !important;
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--air-accent-strong) 22%, transparent);
+}
+html[data-theme] .nearby-destination-copy em,
+html[data-theme] .connect-eyebrow {
+  color: var(--air-accent-strong) !important;
+}
+html[data-theme] .nearby-destination-copy strong,
+html[data-theme] .connect-feature-copy h3 {
+  color: var(--air-text) !important;
+}
+html[data-theme] .nearby-destination-copy small,
+html[data-theme] .connect-feature-copy p {
+  color: var(--air-muted) !important;
+}
+html[data-theme] .connect-feature-status {
+  color: var(--air-accent-strong) !important;
+  border: 1px solid var(--air-line);
+  background: var(--air-surface-2) !important;
+}
+html[data-theme] .nearby-next-step {
+  color: var(--air-muted) !important;
+}
+html[data-theme] .device {
+  border: 1px solid var(--air-line) !important;
+  transition: color .18s ease, background .18s ease, border-color .18s ease, box-shadow .2s ease, transform .18s ease !important;
+}
+html[data-theme] .device:hover,
+html[data-theme] .device.selected {
+  border-color: color-mix(in srgb, var(--air-accent-strong) 42%, var(--air-line)) !important;
+  background: color-mix(in srgb, var(--air-accent) 6%, var(--air-surface)) !important;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--air-accent-strong) 8%, transparent);
+}
+html[data-theme] .device:hover { transform: translateY(-1px); }
+html[data-theme] :is(.nearby-destination-card, .connect-feature-card, .device):focus-visible {
+  outline: 2px solid var(--air-accent-strong) !important;
+  outline-offset: 3px !important;
+}
+html[data-theme] :is(.nearby-destination-card, .connect-feature-card, .device):focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--air-accent-strong) 16%, transparent) !important;
+}
+html[data-theme] .nearby-destination-card .nearby-destination-copy em {
+  transition: color .18s ease;
+}
+html[data-theme] .nearby-destination-card:hover .nearby-destination-copy em {
+  color: var(--air-accent-strong) !important;
+}
+html[data-theme] .nearby-destination-card:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] :is(.nearby-destination-card, .connect-feature-card, .device, .nearby-destination-icon, .connect-feature-icon) {
+    transition: none !important;
+    transform: none !important;
+  }
+}
