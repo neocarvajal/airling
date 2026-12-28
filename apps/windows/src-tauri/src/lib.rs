@@ -780,7 +780,7 @@ async fn send_clipboard_to_android(
             status => format!("Android could not accept the clipboard request (HTTP {status})."),
         });
     }
-    Ok("Clipboard text sent. Approve the request on your Android phone.".into())
+    Ok("Clipboard text synced to Android.".into())
 }
 
 #[tauri::command]
