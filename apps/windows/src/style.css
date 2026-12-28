@@ -9106,3 +9106,98 @@ html[data-theme="dark"] .pair-device-cta:hover:not(:disabled) .pair-device-cta-i
   border-color: transparent !important;
   box-shadow: 0 4px 12px rgba(85, 230, 223, 0.18) !important;
 }
+
+
+/* Nearby: consistent rhythm and a strictly cool accent palette in both themes. */
+html[data-theme] .shell {
+  row-gap: 16px !important;
+}
+html[data-theme] .shell > .devices,
+html[data-theme] .shell > .compact-pairing,
+html[data-theme] .shell > .nearby-device-panel {
+  margin-block: 0 !important;
+}
+html[data-theme] .devices {
+  padding-block: 0 !important;
+}
+html[data-theme] .compact-pairing {
+  padding: 0 !important;
+  border: 0 !important;
+}
+html[data-theme] .nearby-device-panel {
+  display: grid !important;
+  align-content: start;
+  gap: 16px !important;
+  padding: 22px 24px !important;
+}
+html[data-theme] .nearby-device-panel .section-heading,
+html[data-theme] .nearby-device-panel .paired-state,
+html[data-theme] .nearby-device-panel .nearby-next-step,
+html[data-theme] .nearby-device-panel .nearby-destination-grid {
+  margin: 0 !important;
+  padding-block: 0 !important;
+}
+html[data-theme] .nearby-device-panel .paired-state {
+  gap: 10px !important;
+}
+html[data-theme] .nearby-destination-grid {
+  gap: 16px !important;
+}
+html[data-theme] .nearby-destination-card {
+  min-height: 122px;
+  padding: 18px !important;
+  grid-template-columns: 40px minmax(0, 1fr) !important;
+  gap: 14px !important;
+}
+html[data-theme] .nearby-destination-icon {
+  width: 40px !important;
+  height: 40px !important;
+}
+html[data-theme] .nearby-destination-copy {
+  gap: 8px !important;
+}
+html[data-theme] .nearby-destination-copy em {
+  margin-top: 2px !important;
+}
+html[data-theme] .pair-device-cta {
+  min-height: 68px;
+  padding: 14px 18px !important;
+  margin: 0 !important;
+}
+html[data-theme] .pair-device-cta .pair-device-cta-icon {
+  flex: 0 0 42px;
+}
+html[data-theme="light"] .nearby-destination-icon,
+html[data-theme="light"] .nearby-destination-copy em,
+html[data-theme="light"] .pair-device-cta .pair-device-cta-icon,
+html[data-theme="light"] .pair-device-cta .pair-device-cta-action {
+  color: #087F9A !important;
+}
+html[data-theme="dark"] .nearby-destination-icon,
+html[data-theme="dark"] .nearby-destination-copy em,
+html[data-theme="dark"] .pair-device-cta .pair-device-cta-icon,
+html[data-theme="dark"] .pair-device-cta .pair-device-cta-action {
+  color: #55E6DF !important;
+}
+html[data-theme="light"] .nearby-destination-card:hover .nearby-destination-icon,
+html[data-theme="light"] .pair-device-cta:hover:not(:disabled) .pair-device-cta-icon {
+  color: #FFFFFF !important;
+  background: linear-gradient(135deg, #087F9A, #5865C9) !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px rgba(8,127,154,.16) !important;
+}
+html[data-theme="dark"] .nearby-destination-card:hover .nearby-destination-icon,
+html[data-theme="dark"] .pair-device-cta:hover:not(:disabled) .pair-device-cta-icon {
+  color: #062028 !important;
+  background: linear-gradient(135deg, #55E6DF, #8B95FF) !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px rgba(85,230,223,.18) !important;
+}
+html[data-theme] .nearby-destination-card:hover .nearby-destination-copy em {
+  color: var(--air-accent-strong) !important;
+}
+@media (max-width: 560px) {
+  html[data-theme] .nearby-device-panel { padding: 18px !important; }
+  html[data-theme] .nearby-destination-grid { grid-template-columns: minmax(0, 1fr); }
+  html[data-theme] .nearby-destination-card { min-height: 112px; }
+}
