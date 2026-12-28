@@ -419,6 +419,29 @@ async fn claim_pairing(
     Ok(PairingResult { token: pairing.token, certificate_pem })
 }
 
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut output = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let first = chunk[0] as usize;
+        let second = chunk.get(1).copied().unwrap_or(0) as usize;
+        let third = chunk.get(2).copied().unwrap_or(0) as usize;
+        output.push(TABLE[first >> 2] as char);
+        output.push(TABLE[((first & 0x03) << 4) | (second >> 4)] as char);
+        if chunk.len() > 1 {
+            output.push(TABLE[((second & 0x0f) << 2) | (third >> 6)] as char);
+        } else {
+            output.push('=');
+        }
+        if chunk.len() > 2 {
+            output.push(TABLE[third & 0x3f] as char);
+        } else {
+            output.push('=');
+        }
+    }
+    output
+}
+
 fn send_pinned_android_request(
     server: &DiscoveredServer,
     address: IpAddr,
@@ -450,9 +473,14 @@ fn send_pinned_android_request(
     if actual_fingerprint != expected_fingerprint {
         return Err("The Android TLS certificate does not match its mDNS identity. Pairing was blocked.".into());
     }
-    let certificate_pem = String::from_utf8(
-        certificate.to_pem().map_err(|_| "The Android TLS certificate could not be encoded as PEM.".to_string())?
-    ).map_err(|_| "The Android TLS certificate PEM was not valid UTF-8.".to_string())?;
+    let encoded_certificate = encode_base64(&der);
+    let certificate_pem = format!(
+        "-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n",
+        encoded_certificate.as_bytes().chunks(64)
+            .map(|line| std::str::from_utf8(line).unwrap_or_default())
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
 
     let request_body = body.unwrap_or("");
     let host = match address {
