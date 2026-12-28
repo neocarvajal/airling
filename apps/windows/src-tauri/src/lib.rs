@@ -35,6 +35,7 @@ struct DiscoveredServer {
     port: u16,
     protocol_version: String,
     http_path: String,
+    pairing_path: String,
     events_path: String,
     scheme: String,
     tls_fingerprint: String,
@@ -317,6 +318,7 @@ fn discover_airling_servers_blocking(timeout_ms: Option<u64>) -> Result<Vec<Disc
                     port: info.get_port(),
                     protocol_version: version.unwrap_or_default().to_string(),
                     http_path: info.get_property_val_str("path").unwrap_or(HTTP_PATH).to_string(),
+                    pairing_path: info.get_property_val_str("pair").unwrap_or("").to_string(),
                     events_path: info.get_property_val_str("events").unwrap_or("").to_string(),
                     scheme: info.get_property_val_str("scheme").unwrap_or("local").to_string(),
                     tls_fingerprint: info.get_property_val_str("fp").unwrap_or("").to_string(),
@@ -529,8 +531,8 @@ fn request_android_pairing_blocking(
         .filter(|character| character.is_ascii_hexdigit())
         .collect::<String>()
         .to_ascii_lowercase();
-    if expected_fingerprint.len() != 64 {
-        return Err("The Android device did not advertise a valid TLS identity. Refresh Nearby Devices.".into());
+    if expected_fingerprint.len() != 64 || server.pairing_path != "/api/pairing/request" {
+        return Err("The Android device did not advertise a compatible secure pairing endpoint. Refresh Nearby Devices.".into());
     }
     let address = server.addresses.iter().filter_map(|value| value.parse::<IpAddr>().ok())
         .find(|address| is_local_address(*address))
@@ -545,7 +547,7 @@ fn request_android_pairing_blocking(
         "deviceName": if safe_device_name.is_empty() { "Windows device" } else { &safe_device_name }
     }).to_string();
     let (status_code, response_body, certificate_pem) = send_pinned_android_request(
-        &server, address, &expected_fingerprint, "POST", "/api/pairing/request",
+        &server, address, &expected_fingerprint, "POST", &server.pairing_path,
         Some(&request_body), None
     )?;
     if !(200..300).contains(&status_code) {
@@ -1736,6 +1738,7 @@ mod tests {
             port: 4318,
             protocol_version: "1".into(),
             http_path: "/api/transfers".into(),
+            pairing_path: "/api/pairing/request".into(),
             events_path: "/api/events".into(),
             scheme: "http".into(),
             tls_fingerprint: String::new(),
