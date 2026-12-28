@@ -373,6 +373,35 @@ html[data-lg-theme] .crystal-select-menu {
   -webkit-backdrop-filter: var(--lg-blur) !important;
 }
 
+/* Dark theme coherence guard: no orange/coral on text, hovers, focus, or borders */
+html[data-lg-theme="dark"] a,
+html[data-lg-theme="dark"] .text-action,
+html[data-lg-theme="dark"] .history-entry-row .text-action {
+  color: var(--lg-accent) !important;
+}
+
+html[data-lg-theme="dark"] :is(a, .text-action, button):hover:not(:disabled) {
+  border-color: var(--lg-border-accent);
+}
+
+html[data-lg-theme="dark"] :is(a, .text-action):hover:not(:disabled) {
+  color: #9efeff !important;
+}
+
+html[data-lg-theme="dark"] :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--lg-accent) !important;
+  outline-offset: 2px !important;
+}
+
+html[data-lg-theme="dark"] :is(.active, .is-active, .selected, .is-selected) {
+  border-color: var(--lg-border-accent);
+}
+
+html[data-lg-theme="dark"] :is(.host-pairing, .devices, .connect-card, .notification-card, .pairing-panel) :is(button, .select-device, .pair, .scan):not(:disabled):hover {
+  border-color: var(--lg-accent) !important;
+  box-shadow: 0 8px 22px rgba(85, 230, 223, 0.16) !important;
+}
+
 /* Recessed inputs, search bar, and log panel */
 html[data-lg-theme] .activity-search,
 html[data-lg-theme] .server-log-output {

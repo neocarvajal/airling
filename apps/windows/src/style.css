@@ -5229,7 +5229,7 @@ html[data-theme="dark"] .app-feedback-slot .notice {
   background: #172421;
 }
 html[data-theme="dark"] .app-feedback-slot .error {
-  color: #FFB4A8;
+  color: #FF8A8E;
   border-color: rgba(85,230,223,.32);
   background: #2A1B1A;
 }
@@ -5278,7 +5278,7 @@ html[data-theme] .host-dropzone {
 html[data-theme] .quick-settings .error,
 html[data-theme] .host-control-card .error { color: #B42318 !important; }
 html[data-theme="dark"] .quick-settings .error,
-html[data-theme="dark"] .host-control-card .error { color: #FFB4A8 !important; }
+html[data-theme="dark"] .host-control-card .error { color: #FF8A8E !important; }
 
 
 /* Main workspace refinement — phase 2. Keep transfer and pairing behavior unchanged. */
@@ -6884,7 +6884,7 @@ html[data-theme="dark"] {
   --air-line: rgba(235,238,242,.11) !important;
   --air-line-strong: rgba(235,238,242,.19) !important;
   --air-success: #79B995 !important;
-  --air-danger: #E49A91 !important;
+  --air-danger: #FF8A8E !important;
 }
 html[data-theme="dark"] :is(button, [role="button"], .button, a.button) {
   color: var(--air-text);
@@ -6987,10 +6987,10 @@ html[data-theme="dark"] .host-dropzone {
 html[data-theme="dark"] .host-dropzone-copy :is(strong,small) { color: var(--air-text) !important; }
 html[data-theme="dark"] .host-dropzone-action { color: #FFFFFF !important; }
 html[data-theme="dark"] .app-nav-item.active {
-  color: #F0B0A8 !important;
-  background: rgba(184,91,83,.16) !important;
+  color: #55E6DF !important;
+  background: rgba(85, 230, 223, 0.14) !important;
 }
-html[data-theme="dark"] .app-nav-item.active > span:first-child { color: #F0B0A8 !important; }
+html[data-theme="dark"] .app-nav-item.active > span:first-child { color: #55E6DF !important; }
 html[data-theme="dark"] .topbar-status.is-ready {
   color: var(--air-success) !important;
 }
