@@ -881,6 +881,7 @@ pairing states  const [certificatePem, setCertificatePem] = useState("");
   }
 
   function selectServer(server: DiscoveredServer) {
+    if (pairing) return;
     setSelectedServer(server);
     setCertificatePem("");
     setPaired(false);
