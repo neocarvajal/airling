@@ -438,6 +438,7 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [clipboardSyncEnabled, setClipboardSyncEnabled] = useState(() => window.localStorage.getItem("airling.clipboardSyncEnabled") !== "false");
   const lastClipboardSyncText = useRef("");
+  const clipboardSyncRemotePending = useRef<boolean | null>(null);
   const [serverLog, setServerLog] = useState("");
   const [serverLogError, setServerLogError] = useState("");
   const [loadingServerLog, setLoadingServerLog] = useState(false);
@@ -791,23 +792,55 @@ export default function App() {
           return;
         }
         if (text === lastClipboardSyncText.current) return;
-        lastClipboardSyncText.current = text;
         await invoke("send_clipboard_to_android", {
           server: selectedServer,
           token: sessionToken,
           certificatePem,
+          text,
         });
+        lastClipboardSyncText.current = text;
         retryAfter = 0;
       } catch {
-        lastClipboardSyncText.current = "";
-        retryAfter = Date.now() + 3000;
-        // Keep retrying after a short pause if Android is temporarily in the background.
+        retryAfter = Date.now() + 1500;
       } finally {
         busy = false;
       }
     };
     void syncClipboard();
-    const timer = window.setInterval(() => void syncClipboard(), 800);
+    const timer = window.setInterval(() => void syncClipboard(), 500);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [clipboardSyncEnabled, paired, selectedServer, sessionToken, certificatePem]);
+
+  useEffect(() => {
+    if (!paired || !selectedServer || !sessionToken || !certificatePem || !isTauri()) return;
+    let disposed = false;
+    let busy = false;
+    const retryRemoteSetting = async () => {
+      const enabled = clipboardSyncRemotePending.current;
+      if (disposed || busy || enabled === null) return;
+      busy = true;
+      try {
+        await invoke("set_clipboard_sync_enabled", {
+          server: selectedServer,
+          token: sessionToken,
+          certificatePem,
+          enabled,
+        });
+        if (clipboardSyncRemotePending.current === enabled) {
+          clipboardSyncRemotePending.current = null;
+          setNotice(enabled ? "Automatic clipboard sync is on." : "Clipboard sync is paused.");
+        }
+      } catch {
+        // Android stops its local host while the app is in the background; retry when it returns.
+      } finally {
+        busy = false;
+      }
+    };
+    void retryRemoteSetting();
+    const timer = window.setInterval(() => void retryRemoteSetting(), 2500);
     return () => {
       disposed = true;
       window.clearInterval(timer);
@@ -961,6 +994,10 @@ export default function App() {
     const enabled = !clipboardSyncEnabled;
     setError("");
     setNotice("");
+    clipboardSyncRemotePending.current = enabled;
+    window.localStorage.setItem("airling.clipboardSyncEnabled", String(enabled));
+    setClipboardSyncEnabled(enabled);
+    lastClipboardSyncText.current = "";
     try {
       await invoke("set_clipboard_sync_enabled", {
         server: selectedServer,
@@ -968,12 +1005,12 @@ export default function App() {
         certificatePem,
         enabled,
       });
-      window.localStorage.setItem("airling.clipboardSyncEnabled", String(enabled));
-      setClipboardSyncEnabled(enabled);
-      lastClipboardSyncText.current = "";
-      setNotice(enabled ? "Automatic clipboard sync is on." : "Clipboard sync is paused on both devices.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      clipboardSyncRemotePending.current = null;
+      setNotice(enabled ? "Automatic clipboard sync is on." : "Clipboard sync is paused.");
+    } catch {
+      setNotice(enabled
+        ? "Clipboard sync is on on this PC. Android will be updated when it is available."
+        : "Clipboard sync is paused on this PC. Android will be updated when it is available.");
     }
   }
 
