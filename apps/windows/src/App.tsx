@@ -436,6 +436,8 @@ export default function App() {
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [clipboardSyncEnabled, setClipboardSyncEnabled] = useState(true);
+  const lastClipboardSyncText = useRef("");
   const [serverLog, setServerLog] = useState("");
   const [serverLogError, setServerLogError] = useState("");
   const [loadingServerLog, setLoadingServerLog] = useState(false);
@@ -767,6 +769,39 @@ export default function App() {
       void invoke("stop_event_listener", { connectionId }).catch(() => undefined);
     };
   }, [paired, selectedServer, sessionToken, certificatePem]);
+
+  useEffect(() => {
+    if (!clipboardSyncEnabled || !paired || !selectedServer || !sessionToken || !certificatePem || !isTauri()) {
+      lastClipboardSyncText.current = "";
+      return;
+    }
+    let disposed = false;
+    let busy = false;
+    const syncClipboard = async () => {
+      if (disposed || busy) return;
+      busy = true;
+      try {
+        const text = await invoke<string | null>("get_clipboard_text");
+        if (!text || text === lastClipboardSyncText.current || disposed) return;
+        lastClipboardSyncText.current = text;
+        await invoke("send_clipboard_to_android", {
+          server: selectedServer,
+          token: sessionToken,
+          certificatePem,
+        });
+      } catch {
+        // Clipboard polling is best-effort; transient network failures must not interrupt the app.
+      } finally {
+        busy = false;
+      }
+    };
+    void syncClipboard();
+    const timer = window.setInterval(() => void syncClipboard(), 800);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [clipboardSyncEnabled, paired, selectedServer, sessionToken, certificatePem]);
 
   async function updateHostSharing(enabled: boolean) {
     if (!isTauri() || updatingHostSettings) return;
@@ -1703,12 +1738,18 @@ export default function App() {
               <span className="connect-feature-icon" aria-hidden="true">▤</span>
               <div className="connect-feature-copy">
                 <h3>Clipboard Sync</h3>
-                <p>Share plain text from this PC to your paired phone. Airling asks for approval on Android before copying it.</p>
+                <p>Automatically sync plain text between paired devices. Windows syncs in the background; Android syncs while Airling is open.</p>
               </div>
-              <span className="connect-feature-status">{paired ? "PC → Android" : "Pair a device"}</span>
-              <button type="button" className="connect-feature-action" onClick={() => void sendClipboardToAndroid()} disabled={!paired || !selectedServer || !sessionToken}>
-                Send PC clipboard
-              </button>
+              <span className="connect-feature-status">{!paired ? "Pair a device" : clipboardSyncEnabled ? "Automatic · On" : "Paused"}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={clipboardSyncEnabled}
+                aria-label="Automatic clipboard sync"
+                className={"toggle-switch " + (clipboardSyncEnabled ? "on" : "")}
+                onClick={() => setClipboardSyncEnabled((enabled) => !enabled)}
+                disabled={!paired}
+              ><span /></button>
             </article>
             <article className="connect-feature-card">
               <span className="connect-feature-icon" aria-hidden="true">⇄</span>
