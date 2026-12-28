@@ -237,17 +237,17 @@ internal class AndroidHostServer(
             jsonResponse(status, JSONObject().put("error", JSONObject()
                 .put("code", code).put("message", message)))
 
+        private val TOO_MANY_REQUESTS_STATUS = object : NanoHTTPD.Response.IStatus {
+            override fun getRequestStatus(): Int = 429
+            override fun getDescription(): String = "429 Too Many Requests"
+        }
+
         private fun rateLimitResponse(): NanoHTTPD.Response =
-            NanoHTTPD.newFixedLengthResponse(
-                "429 Too Many Requests",
-                "application/json; charset=utf-8",
+            jsonResponse(
+                TOO_MANY_REQUESTS_STATUS,
                 JSONObject().put("error", JSONObject()
                     .put("code", "PAIRING_RATE_LIMITED")
                     .put("message", "Too many pairing attempts. Try again in one minute."))
-                    .toString()
-            ).apply {
-                addHeader("Cache-Control", "no-store")
-                addHeader("X-Content-Type-Options", "nosniff")
-            }
+            )
     }
 }
