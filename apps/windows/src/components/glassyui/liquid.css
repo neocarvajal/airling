@@ -650,3 +650,8 @@ html[data-theme][data-lg-theme] .quick-settings > .host-switch-list > .host-swit
 html[data-theme][data-lg-theme] .quick-settings > .host-switch-list > .host-switch-row > .toggle-switch {
   margin-right: 4px !important;
 }
+
+/* Keep the Appearance theme selector inset from the right card edge too. */
+html[data-theme][data-lg-theme] .quick-settings > .host-switch-list > .host-switch-row.theme-control-row > .crystal-select {
+  margin-right: 4px !important;
+}
