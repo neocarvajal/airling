@@ -20,6 +20,14 @@
         <service android:name=".AirlingBackgroundService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+        <service android:name=".AirlingNotificationListenerService"
+            android:label="Airling Notification Bridge"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <activity android:name=".MainActivity" android:configChanges="orientation|screenSize" android:windowSoftInputMode="adjustResize" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
