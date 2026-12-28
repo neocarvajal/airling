@@ -1562,7 +1562,7 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
                                                             let acknowledgement = serde_json::json!({
                                                                 "type": "clipboard.applied",
                                                                 "protocolVersion": PROTOCOL_VERSION,
-                                                                "text": text
+                                                                "deliveryId": payload.get("deliveryId").and_then(Value::as_str).unwrap_or("")
                                                             });
                                                             if let Err(error) = writer.send(Message::Text(acknowledgement.to_string().into())).await {
                                                                 eprintln!("Airling clipboard acknowledgement failed: {error}");
