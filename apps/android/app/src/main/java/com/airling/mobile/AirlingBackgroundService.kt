@@ -61,6 +61,9 @@ internal class AirlingBackgroundService : Service() {
                 host.setTransferReceivedListener { transfer ->
                     updateNotification("Received ${transfer.fileName}")
                 }
+                host.setFileRequestListener { request ->
+                    updateNotification("File request from ${request.requestedBy} · Tap to review")
+                }
                 host.setClipboardReceivedListener { clipboardText ->
                     val enabled = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                         .getBoolean("clipboard_sync_enabled", true)
