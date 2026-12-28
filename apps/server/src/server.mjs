@@ -606,6 +606,40 @@ const requestHandler = async (request, response) => {
       return;
     }
 
+    if (url.pathname === "/api/notifications") {
+      if (!isAuthorized(request)) {
+        sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "A valid paired-device token is required." } });
+        request.resume();
+        return;
+      }
+      if (request.method !== "POST") {
+        sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Only POST is supported." } });
+        request.resume();
+        return;
+      }
+      const body = await readJson(request, 8 * 1024);
+      const packageName = typeof body.packageName === "string" ? body.packageName.trim() : "";
+      const appName = typeof body.appName === "string" ? body.appName.trim() : "";
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      const text = typeof body.text === "string" ? body.text.trim() : "";
+      if (!/^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$/u.test(packageName) ||
+          !appName || Buffer.byteLength(appName, "utf8") > 480 ||
+          Buffer.byteLength(title, "utf8") > 1600 || Buffer.byteLength(text, "utf8") > 6000 ||
+          (!title && !text) ||
+          /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/u.test(appName + title + text)) {
+        sendJson(response, 400, { error: { code: "INVALID_NOTIFICATION", message: "The notification payload is invalid or exceeds its sharing limits." } });
+        return;
+      }
+      const postedAtUnixMs = Number.isSafeInteger(body.postedAtUnixMs) && body.postedAtUnixMs > 0 && body.postedAtUnixMs <= Date.now() + 60_000
+        ? body.postedAtUnixMs : Date.now();
+      const notification = {
+        id: randomUUID(), packageName, appName, title, text, postedAtUnixMs
+      };
+      publishHostEvent("notification.received", { notification });
+      sendJson(response, 202, { status: "notification-forwarded", protocolVersion });
+      return;
+    }
+
     if (url.pathname.startsWith("/api/transfers") && !isAuthorized(request)) {
       sendJson(response, 401, { error: { code: "UNAUTHORIZED", message: "A valid paired-device token is required." } });
       request.resume();
