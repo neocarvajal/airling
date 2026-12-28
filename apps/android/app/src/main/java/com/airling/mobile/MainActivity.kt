@@ -172,6 +172,7 @@ class MainActivity : AppCompatActivity() {
     private var receivingEnabled = true
     private var activityResumed = false
     @Volatile private var androidHostServer: AndroidHostServer? = null
+    @Volatile private var androidHostPort: Int = 0
     private lateinit var hostPairingCodePanel: View
     private lateinit var hostPairingCodeText: TextView
     private lateinit var hostPairingCodeButton: Button
@@ -259,7 +260,8 @@ class MainActivity : AppCompatActivity() {
                         hostPairingCodePanel.visibility = View.VISIBLE
                         showStatus("The phone host is not ready yet. Try again in a moment.")
                     } else {
-                        hostPairingCodeText.text = code.value.chunked(3).joinToString(" ") + "\\nValid for 3 minutes"
+                        val address = getAndroidHostIpv4Address()
+                        hostPairingCodeText.text = "https://$address:$androidHostPort\\nCode: ${code.value.chunked(3).joinToString(" ")}\\nValid for 3 minutes"
                         hostPairingCodePanel.visibility = View.VISIBLE
                         showStatus("Your phone is ready to pair with Airling on Windows.")
                     }
@@ -3285,6 +3287,22 @@ class MainActivity : AppCompatActivity() {
         statusText.animate().alpha(1f).translationY(0f).setDuration(260).start()
     }
 
+    private fun getAndroidHostIpv4Address(): String {
+        return try {
+            val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val address = wifi.connectionInfo.ipAddress
+            if (address == 0) "phone-ip-unavailable"
+            else listOf(
+                address and 0xff,
+                address shr 8 and 0xff,
+                address shr 16 and 0xff,
+                address shr 24 and 0xff
+            ).joinToString(".")
+        } catch (_: Exception) {
+            "phone-ip-unavailable"
+        }
+    }
+
     private fun startAndroidPresenceAdvertisement() {
         if (presenceRegistrationListener != null || !::nsdManager.isInitialized) return
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -3372,6 +3390,7 @@ class MainActivity : AppCompatActivity() {
                         val server = AndroidHostServer(identity, applicationContext)
                         val port = server.start()
                         androidHostServer = server
+                        androidHostPort = port
                         android.util.Log.i("AirlingAndroidHost", "Local HTTPS health endpoint ready on port $port")
                     }
                 } catch (error: Exception) {
@@ -3391,6 +3410,7 @@ class MainActivity : AppCompatActivity() {
             networkExecutor.execute {
                 androidHostServer?.stop()
                 androidHostServer = null
+                androidHostPort = 0
             }
         }
         super.onPause()
