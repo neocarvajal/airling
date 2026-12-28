@@ -398,8 +398,8 @@ export default function App() {
   const [certificatePem, setCertificatePem] = useState("");
   const [paired, setPaired] = useState(false);
   const [sessionToken, setSessionToken] = useState("");
-  const [transfers, setTransfers] = useState<TransferMetadata[]>([]);
-  const [loadingTransfers, setLoadingTransfers] = useState(false);
+  const [, setTransfers] = useState<TransferMetadata[]>([]);
+  const [, setLoadingTransfers] = useState(false);
   const downloadingTransferId = "";
   const [uploading, setUploading] = useState(false);
   const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
@@ -1324,38 +1324,6 @@ export default function App() {
     };
   }, [pendingHostFile, launchingHostTransfer, uploading, downloadingTransferId]);
 
-  async function uploadTransfer() {
-    if (!selectedServer || !sessionToken || launchingHostTransfer || downloadingTransferId.length > 0 || !isTauri()) return;
-    setUploading(true);
-    uploadingRef.current = true;
-    transferSampleRef.current = null;
-    setTransferProgress(null);
-    setError("");
-    setNotice("");
-    try {
-      const uploaded = await invoke<TransferMetadata | null>("upload_transfer", {
-        server: selectedServer,
-        token: sessionToken,
-        certificatePem,
-      });
-      if (uploaded) {
-        setNotice(`Uploaded and verified ${uploaded.fileName}.`);
-        await recordActivity("sent_to_device", uploaded.fileName, uploaded.size, uploaded.id);
-        await refreshTransfers();
-      } else {
-        setNotice("Upload cancelled.");
-      }
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : String(cause);
-      if (message.toLowerCase().includes("cancelled")) setNotice("Transfer cancelled. The incomplete upload was discarded.");
-      else setError(message);
-    } finally {
-      setUploading(false);
-      uploadingRef.current = false;
-      transferSampleRef.current = null;
-    setTransferProgress(null);
-    }
-  }
   async function loadServerLog() {
     if (!isTauri() || loadingServerLog) return;
     setLoadingServerLog(true);
