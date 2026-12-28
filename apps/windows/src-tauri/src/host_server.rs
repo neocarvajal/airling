@@ -46,6 +46,7 @@ pub struct HostPairingInfo {
     pub expires_in_seconds: u64,
     pub verification_code: String,
     pub host_address: String,
+    pub fingerprint_sha256: String,
     pub qr_svg: String,
 }
 
@@ -197,6 +198,7 @@ pub async fn create_host_pairing() -> Result<HostPairingInfo, String> {
         expires_in_seconds: pairing.expires_in_seconds,
         verification_code,
         host_address,
+        fingerprint_sha256,
         qr_svg,
     })
 }
