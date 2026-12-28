@@ -401,7 +401,7 @@ export default function App() {
   const [, setTransfers] = useState<TransferMetadata[]>([]);
   const [, setLoadingTransfers] = useState(false);
   const downloadingTransferId = "";
-  const [uploading, setUploading] = useState(false);
+  const uploading = false;
   const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
   const transferSampleRef = useRef<{ direction: TransferProgress["direction"]; fileName: string; bytes: number; at: number; speed: number } | null>(null);
   const uploadingRef = useRef(false);
