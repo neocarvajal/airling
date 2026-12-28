@@ -22,6 +22,7 @@ interface DiscoveredServer {
   port: number;
   protocolVersion: string;
   httpPath: string;
+  pairingPath: string;
   eventsPath: string;
   scheme: "http" | "https" | "local";
   tlsFingerprint: string;
