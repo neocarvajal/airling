@@ -246,15 +246,6 @@ internal class AndroidHostServer(
         )
         val deviceName = body.optString("deviceName").trim()
             .filter { !it.isISOControl() }.take(48).ifBlank { "Windows device" }
-        if (pendingPairingRequests.values.count {
-                it.status == "pending" && it.expiresAtUnixMs > now
-            } >= MAX_PENDING_PAIRING_REQUESTS) {
-            return errorResponse(
-                NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE,
-                "PAIRING_BUSY",
-                "The phone already has pending connection requests."
-            )
-        }
         val id = java.util.UUID.randomUUID().toString()
         val pollSecret = ByteArray(32).also(SecureRandom()::nextBytes).let {
             Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
@@ -266,7 +257,18 @@ internal class AndroidHostServer(
             createdAtUnixMs = now,
             expiresAtUnixMs = now + PAIRING_REQUEST_TTL_MS
         )
-        pendingPairingRequests[id] = request
+        synchronized(pairingLock) {
+            if (pendingPairingRequests.values.count {
+                    it.status == "pending" && it.expiresAtUnixMs > now
+                } >= MAX_PENDING_PAIRING_REQUESTS) {
+                return errorResponse(
+                    NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE,
+                    "PAIRING_BUSY",
+                    "The phone already has pending connection requests."
+                )
+            }
+            pendingPairingRequests[id] = request
+        }
         return jsonResponse(
             NanoHTTPD.Response.Status.CREATED,
             JSONObject().put("requestId", id)
