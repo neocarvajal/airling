@@ -17,6 +17,7 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Owns the Android HTTPS host independently of MainActivity's visibility.
@@ -25,6 +26,7 @@ import java.util.concurrent.Executors
  */
 internal class AirlingBackgroundService : Service() {
     private val worker = Executors.newSingleThreadExecutor()
+    private val startupPending = AtomicBoolean(false)
     private var nsdManager: NsdManager? = null
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var multicastLock: WifiManager.MulticastLock? = null
@@ -37,6 +39,7 @@ internal class AirlingBackgroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startAsForeground()
+        if (!startupPending.compareAndSet(false, true)) return START_STICKY
         worker.execute {
             try {
                 if (server?.isRunning() == true) return@execute
@@ -71,6 +74,8 @@ internal class AirlingBackgroundService : Service() {
             } catch (error: Exception) {
                 Log.e(TAG, "Could not start the background host", error)
                 stopSelf(startId)
+            } finally {
+                startupPending.set(false)
             }
         }
         return START_STICKY
