@@ -271,8 +271,10 @@ internal class AndroidHostServer(
         val deviceName = body.optString("deviceName").trim()
             .filter { !it.isISOControl() }.take(48).ifBlank { "Windows device" }
         val hostAddress = body.optString("hostAddress").trim()
-        val octets = hostAddress.split(".").mapNotNull { it.toIntOrNull() }
-        val privateHost = octets.size == 4 && octets.all { it in 0..255 } &&
+        val hostParts = hostAddress.split(".")
+        val octets = hostParts.mapNotNull { it.toIntOrNull() }
+        val privateHost = hostParts.size == 4 && hostParts.all { it.matches(Regex("[0-9]{1,3}")) } &&
+            octets.size == 4 && octets.all { it in 0..255 } &&
             (octets[0] == 10 || (octets[0] == 172 && octets[1] in 16..31) ||
                 (octets[0] == 192 && octets[1] == 168))
         val hostPort = body.optInt("hostPort", -1)
