@@ -9080,3 +9080,29 @@ html[data-theme] .connect-workspace .connect-feature-status {
   border-color: color-mix(in srgb, var(--connect-accent) 22%, var(--air-line)) !important;
   background: color-mix(in srgb, var(--connect-accent) 7%, var(--air-surface-2)) !important;
 }
+
+/* Pair Device QR icon follows the cool Transfer palette in both themes. */
+html[data-theme="light"] .pair-device-cta .pair-device-cta-icon {
+  color: #087F9A !important;
+  background: rgba(8, 127, 154, 0.10) !important;
+  border: 1px solid rgba(8, 127, 154, 0.18) !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] .pair-device-cta .pair-device-cta-icon {
+  color: #55E6DF !important;
+  background: rgba(85, 230, 223, 0.12) !important;
+  border: 1px solid rgba(85, 230, 223, 0.2) !important;
+  box-shadow: none !important;
+}
+html[data-theme="light"] .pair-device-cta:hover:not(:disabled) .pair-device-cta-icon {
+  color: #FFFFFF !important;
+  background: linear-gradient(135deg, #087F9A, #5865C9) !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px rgba(8, 127, 154, 0.16) !important;
+}
+html[data-theme="dark"] .pair-device-cta:hover:not(:disabled) .pair-device-cta-icon {
+  color: #062028 !important;
+  background: linear-gradient(135deg, #55E6DF, #8B95FF) !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px rgba(85, 230, 223, 0.18) !important;
+}
