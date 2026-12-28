@@ -93,11 +93,7 @@ internal class AndroidHostServer(
                 .filter { now - it < 60_000L }.toMutableList()
             if (recent.size >= MAX_PAIRING_ATTEMPTS_PER_MINUTE) {
                 pairingAttempts[address] = recent
-                return errorResponse(
-                    NanoHTTPD.Response.Status.TOO_MANY_REQUESTS,
-                    "PAIRING_RATE_LIMITED",
-                    "Too many pairing attempts. Try again in one minute."
-                )
+                return rateLimitResponse()
             }
             recent.add(now)
             pairingAttempts[address] = recent
@@ -240,5 +236,18 @@ internal class AndroidHostServer(
         private fun errorResponse(status: NanoHTTPD.Response.IStatus, code: String, message: String) =
             jsonResponse(status, JSONObject().put("error", JSONObject()
                 .put("code", code).put("message", message)))
+
+        private fun rateLimitResponse(): NanoHTTPD.Response =
+            NanoHTTPD.newFixedLengthResponse(
+                "429 Too Many Requests",
+                "application/json; charset=utf-8",
+                JSONObject().put("error", JSONObject()
+                    .put("code", "PAIRING_RATE_LIMITED")
+                    .put("message", "Too many pairing attempts. Try again in one minute."))
+                    .toString()
+            ).apply {
+                addHeader("Cache-Control", "no-store")
+                addHeader("X-Content-Type-Options", "nosniff")
+            }
     }
 }
