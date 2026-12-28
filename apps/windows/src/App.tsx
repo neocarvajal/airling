@@ -1705,7 +1705,7 @@ export default function App() {
                 <h3>Clipboard Sync</h3>
                 <p>Share plain text from this PC to your paired phone. Airling asks for approval on Android before copying it.</p>
               </div>
-              <span className="connect-feature-status">{paired ? "Paired" : "Pair a device"}</span>
+              <span className="connect-feature-status">{paired ? "PC → Android" : "Pair a device"}</span>
               <button type="button" className="connect-feature-action" onClick={() => void sendClipboardToAndroid()} disabled={!paired || !selectedServer || !sessionToken}>
                 Send PC clipboard
               </button>
