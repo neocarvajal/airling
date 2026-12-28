@@ -777,12 +777,19 @@ export default function App() {
     }
     let disposed = false;
     let busy = false;
+    let initialized = false;
     const syncClipboard = async () => {
       if (disposed || busy) return;
       busy = true;
       try {
         const text = await invoke<string | null>("get_clipboard_text");
-        if (!text || text === lastClipboardSyncText.current || disposed) return;
+        if (!text || disposed) return;
+        if (!initialized) {
+          lastClipboardSyncText.current = text;
+          initialized = true;
+          return;
+        }
+        if (text === lastClipboardSyncText.current) return;
         lastClipboardSyncText.current = text;
         await invoke("send_clipboard_to_android", {
           server: selectedServer,
@@ -907,6 +914,12 @@ export default function App() {
       setCertificatePem(result.certificatePem);
       setSessionToken(result.token);
       setPaired(true);
+      await invoke("set_clipboard_sync_enabled", {
+        server,
+        token: result.token,
+        certificatePem: result.certificatePem,
+        enabled: clipboardSyncEnabled,
+      });
       const items = await invoke<TransferMetadata[]>("list_transfers", {
         server,
         token: result.token,
