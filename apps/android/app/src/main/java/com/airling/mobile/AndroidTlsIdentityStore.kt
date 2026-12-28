@@ -31,7 +31,9 @@ internal data class AndroidTlsIdentity(
 }
 
 internal object AndroidTlsIdentityStore {
-    private const val KEY_ALIAS = "airling.android.host.tls.v1"
+    // v2 forces regeneration because the original key was not authorized for
+    // the raw-digest signing operation used by Android's TLS stack.
+    private const val KEY_ALIAS = "airling.android.host.tls.v2"
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
     private const val KEY_ALGORITHM = "EC"
     private const val CURVE = "secp256r1"
@@ -51,7 +53,7 @@ internal object AndroidTlsIdentityStore {
             certificate = keyStore.getCertificate(KEY_ALIAS) as? X509Certificate
         }
 
-        val signingKey = requireNotNull(privateKey) {
+        requireNotNull(privateKey) {
             "Android Keystore did not return the Airling TLS private key."
         }
         val publicCertificate = requireNotNull(certificate) {
@@ -78,7 +80,9 @@ internal object AndroidTlsIdentityStore {
         generator.initialize(
             KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_SIGN)
                 .setAlgorithmParameterSpec(ECGenParameterSpec(CURVE))
-                .setDigests(KeyProperties.DIGEST_SHA256)
+                // TLS stacks calculate the transcript digest themselves and
+                // ask Android Keystore to sign the pre-digested input.
+                .setDigests(KeyProperties.DIGEST_NONE)
                 .setCertificateSubject(X500Principal("CN=Airling Android Host"))
                 .setCertificateSerialNumber(BigInteger.valueOf(now.coerceAtLeast(1L)))
                 .setCertificateNotBefore(Date(now - 24L * 60L * 60L * 1000L))
