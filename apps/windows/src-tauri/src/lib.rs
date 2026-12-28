@@ -805,6 +805,52 @@ async fn request_android_files(server: DiscoveredServer, token: String, certific
 }
 
 #[tauri::command]
+async fn check_android_presence(
+    server: DiscoveredServer,
+    token: String,
+    certificate_pem: String,
+) -> Result<String, String> {
+    let base_url = pairing_base_url(&server)?;
+    if !base_url.starts_with("https://") || token.is_empty() || token.len() > 128 {
+        return Ok("unpaired".into());
+    }
+    let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
+        .map_err(|_| "The paired Android certificate is invalid.".to_string())?;
+    let client = Client::builder()
+        .tls_built_in_root_certs(false)
+        .danger_accept_invalid_hostnames(true)
+        .add_root_certificate(certificate)
+        .timeout(Duration::from_secs(3))
+        .build()
+        .map_err(|_| "Could not prepare the secure presence check.".to_string())?;
+    let response = match client.get(format!("{base_url}/api/presence"))
+        .bearer_auth(token).send().await {
+        Ok(response) => response,
+        Err(_) => return Ok("offline".into()),
+    };
+    match response.status().as_u16() {
+        401 => return Ok("unpaired".into()),
+        200 => {},
+        _ => return Ok("offline".into()),
+    }
+    let body = response.text().await.unwrap_or_default();
+    let value = match serde_json::from_str::<Value>(&body) {
+        Ok(value) => value,
+        Err(_) => return Ok("offline".into()),
+    };
+    let expected_fingerprint = server.tls_fingerprint.chars()
+        .filter(|character| character.is_ascii_hexdigit()).collect::<String>().to_ascii_lowercase();
+    let reported_fingerprint = value.get("tlsFingerprint").and_then(Value::as_str).unwrap_or("")
+        .chars().filter(|character| character.is_ascii_hexdigit()).collect::<String>().to_ascii_lowercase();
+    let is_current_device = value.get("status").and_then(Value::as_str) == Some("online")
+        && value.get("deviceType").and_then(Value::as_str) == Some("android")
+        && value.get("protocolVersion").and_then(Value::as_str) == Some(PROTOCOL_VERSION)
+        && expected_fingerprint.len() == 64
+        && reported_fingerprint == expected_fingerprint;
+    Ok(if is_current_device { "online" } else { "offline" }.into())
+}
+
+#[tauri::command]
 async fn set_clipboard_sync_enabled(
     server: DiscoveredServer,
     token: String,
@@ -1977,6 +2023,7 @@ pub fn run() {
             get_clipboard_text,
             send_clipboard_to_android,
             request_android_files,
+            check_android_presence,
             set_clipboard_sync_enabled,
             download_transfer,
             upload_transfer,
