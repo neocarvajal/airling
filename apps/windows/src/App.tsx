@@ -13,6 +13,7 @@ import { BorderBeam } from "./components/ui/border-beam";
 import { MovingBorderButton } from "./components/ui/moving-border";
 import { DraggableCard } from "./components/ui/draggable-card";
 import { FocusCards } from "./components/ui/focus-cards";
+import { GlassBadge } from "./components/glassyui";
 
 interface DiscoveredServer {
   serviceName: string;
@@ -1727,10 +1728,10 @@ export default function App() {
             <h2>Your transfer space</h2>
             <p>Send files from this PC or receive them securely from your phone. Everything stays on your local network.</p>
           </div>
-          <div className={"host-status-indicator host-status-" + hostServerStatus.status}>
+          <GlassBadge tone={hostServerStatus.status === "running" ? "accent" : "neutral"} className={"host-status-indicator host-status-" + hostServerStatus.status}>
             <span className="host-status-dot" />
             <span>{hostServerStatus.status === "running" ? "Ready" : hostServerStatus.status === "starting" ? "Starting" : hostServerStatus.status === "stopped" ? "Paused" : "Needs attention"}</span>
-          </div>
+          </GlassBadge>
         </div>
 
         {hostTransfers.length > 0 && (

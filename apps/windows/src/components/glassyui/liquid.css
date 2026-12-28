@@ -211,7 +211,7 @@ html[data-lg-theme] .radix-themes {
   color: var(--lg-ink) !important;
 }
 
-/* Glass surfaces across main views */
+/* Glass surfaces across main views — unified spacing & radii */
 html[data-lg-theme] .app-sidebar,
 html[data-lg-theme] .topbar,
 html[data-lg-theme] .host-control-card,
@@ -227,9 +227,118 @@ html[data-lg-theme] .devices {
   backdrop-filter: var(--lg-blur) !important;
   -webkit-backdrop-filter: var(--lg-blur) !important;
   color: var(--lg-ink) !important;
+  margin: 0 !important;
 }
 
-/* Fix CrystalSelect dropdown stacking above Connection diagnostics */
+/* Balanced vertical rhythm & padding between all components */
+html[data-lg-theme] .shell {
+  gap: 20px !important;
+  padding: 18px 22px 26px 18px !important;
+}
+
+html[data-lg-theme] .host-control-card,
+html[data-lg-theme] .host-send-panel,
+html[data-lg-theme] .quick-settings,
+html[data-lg-theme] .files-page,
+html[data-lg-theme] .devices,
+html[data-lg-theme] .pairing-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 18px !important;
+  padding: 24px !important;
+  border-radius: var(--lg-radius-panel) !important;
+}
+
+html[data-lg-theme] .host-send-panel {
+  padding: 20px !important;
+  border-radius: var(--lg-radius-card) !important;
+  background: var(--lg-surface-strong) !important;
+}
+
+html[data-lg-theme] .host-switch-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+html[data-lg-theme] .host-switch-row,
+html[data-lg-theme] .history-entry-row,
+html[data-lg-theme] .device-card,
+html[data-lg-theme] .connect-card,
+html[data-lg-theme] .notification-card {
+  padding: 16px 18px !important;
+  border-radius: 18px !important;
+  border: 1px solid var(--lg-border) !important;
+  background: var(--lg-surface-strong) !important;
+  box-shadow: var(--lg-shadow-sm), var(--lg-highlight) !important;
+  color: var(--lg-ink) !important;
+  transition: border-color 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease;
+}
+
+html[data-lg-theme] .history-entry-row:hover,
+html[data-lg-theme] .device-card:hover,
+html[data-lg-theme] .connect-card:hover,
+html[data-lg-theme] .host-switch-row:hover {
+  border-color: var(--lg-border-accent) !important;
+}
+
+/* Remove extra spacing/background from glow wrappers */
+html[data-lg-theme] .velora-glow-card {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border-radius: var(--lg-radius-panel) !important;
+}
+
+/* Unified Dark & Light typography & contrast */
+html[data-lg-theme] .eyebrow {
+  color: var(--lg-accent) !important;
+  letter-spacing: 0.14em !important;
+  font-weight: 800 !important;
+  margin-bottom: 4px !important;
+}
+
+html[data-lg-theme] .host-control-heading h2,
+html[data-lg-theme] .quick-settings-heading strong,
+html[data-lg-theme] .files-page-header h1,
+html[data-lg-theme] .host-switch-copy strong,
+html[data-lg-theme] .history-entry-row strong {
+  color: var(--lg-ink) !important;
+}
+
+html[data-lg-theme] .host-control-heading p:not(.eyebrow),
+html[data-lg-theme] .quick-settings-heading small,
+html[data-lg-theme] .files-page-header p:not(.eyebrow),
+html[data-lg-theme] .host-switch-copy small,
+html[data-lg-theme] .history-entry-row small {
+  color: var(--lg-ink-muted) !important;
+  line-height: 1.5 !important;
+}
+
+/* Clean pill spacing for topbar status & host status badge */
+html[data-lg-theme] .host-status-indicator {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 6px 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--lg-border-accent) !important;
+  background: color-mix(in srgb, var(--lg-accent) 12%, var(--lg-surface-strong)) !important;
+  color: var(--lg-ink) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+}
+
+/* Glassy sidebar theme toggle alignment */
+html[data-lg-theme] .sidebar-theme-toggle {
+  margin-top: auto !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--lg-border) !important;
+  background: var(--lg-surface-recessed) !important;
+  color: var(--lg-ink) !important;
+}
+
+/* Keep CrystalSelect menu clean & unclipped above Connection diagnostics */
 html[data-lg-theme] .quick-settings {
   position: relative !important;
   z-index: 30 !important;
@@ -243,6 +352,16 @@ html[data-lg-theme] .quick-settings:has(.crystal-select.is-open) {
 html[data-lg-theme] .diagnostics-panel {
   position: relative !important;
   z-index: 1 !important;
+  border-radius: var(--lg-radius-panel) !important;
+}
+
+html[data-lg-theme] .diagnostics-content {
+  gap: 18px !important;
+  padding: 22px 24px 24px !important;
+}
+
+html[data-lg-theme] .diagnostics-content dl.diagnostics-grid {
+  gap: 14px !important;
 }
 
 html[data-lg-theme] .crystal-select-menu {
