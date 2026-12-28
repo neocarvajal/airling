@@ -44,12 +44,22 @@ internal class AndroidHostServer(
     private val pairingAttempts = ConcurrentHashMap<String, MutableList<Long>>()
     private val pairingLock = Any()
     private val pendingPairingRequests = ConcurrentHashMap<String, PendingPairingRequest>()
+    private val pendingFileRequests = ConcurrentHashMap<String, PendingFileRequest>()
     private var pairingCodeDigest: String? = null
     private var pairingExpiresAt = 0L
     private var httpd: HostHttpServer? = null
     @Volatile private var transferReceivedListener: ((TransferRecord) -> Unit)? = null
     @Volatile private var clipboardReceivedListener: ((String) -> Unit)? = null
     @Volatile private var clipboardSyncSettingsListener: ((Boolean) -> Unit)? = null
+    @Volatile private var fileRequestListener: ((PendingFileRequest) -> Unit)? = null
+    internal data class PendingFileRequest(val id: String, val requestedBy: String, val createdAtUnixMs: Long, val expiresAtUnixMs: Long)
+    internal fun setFileRequestListener(listener: ((PendingFileRequest) -> Unit)?) { fileRequestListener = listener }
+    internal fun getPendingFileRequests(): List<PendingFileRequest> {
+        val now = System.currentTimeMillis()
+        pendingFileRequests.entries.removeIf { (_, request) -> request.expiresAtUnixMs <= now }
+        return pendingFileRequests.values.sortedBy { it.createdAtUnixMs }
+    }
+    internal fun completeFileRequest(id: String): Boolean = pendingFileRequests.remove(id) != null
 
     internal fun setTransferReceivedListener(listener: ((TransferRecord) -> Unit)?) {
         transferReceivedListener = listener
@@ -95,7 +105,8 @@ internal class AndroidHostServer(
             ::receiveTransfer,
             ::downloadTransfer,
             ::receiveClipboard,
-            ::updateClipboardSyncSettings
+            ::updateClipboardSyncSettings,
+            ::createFileRequest
         )
         server.makeSecure(sslContext.serverSocketFactory, arrayOf("TLSv1.3", "TLSv1.2"))
         server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
@@ -393,6 +404,17 @@ internal class AndroidHostServer(
         return jsonResponse(NanoHTTPD.Response.Status.ACCEPTED, JSONObject().put("status", "awaiting_user_approval"))
     }
 
+    private fun createFileRequest(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val body = readPairingJsonBody(session) ?: return errorResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "INVALID_FILE_REQUEST", "A valid file request is required.")
+        val requestedBy = body.optString("requestedBy", "Windows device").trim().filter { !it.isISOControl() }.take(48).ifBlank { "Windows device" }
+        val now = System.currentTimeMillis()
+        if (getPendingFileRequests().size >= MAX_PENDING_FILE_REQUESTS) return errorResponse(NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE, "FILE_REQUEST_BUSY", "The phone already has a pending file request.")
+        val request = PendingFileRequest(java.util.UUID.randomUUID().toString(), requestedBy, now, now + FILE_REQUEST_TTL_MS)
+        pendingFileRequests[request.id] = request
+        try { fileRequestListener?.invoke(request) } catch (error: Exception) { Log.w(TAG, "Could not notify the user about a file request", error) }
+        return jsonResponse(NanoHTTPD.Response.Status.ACCEPTED, JSONObject().put("requestId", request.id).put("status", "pending_user_approval").put("expiresAtUnixMs", request.expiresAtUnixMs))
+    }
+
     private fun updateClipboardSyncSettings(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         val body = readPairingJsonBody(session) ?: return errorResponse(
             NanoHTTPD.Response.Status.BAD_REQUEST, "INVALID_CLIPBOARD_SETTINGS", "A valid clipboard settings payload is required."
@@ -678,7 +700,8 @@ internal class AndroidHostServer(
         private val receiveTransfer: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
         private val downloadTransfer: (String) -> NanoHTTPD.Response,
         private val receiveClipboard: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
-        private val updateClipboardSyncSettings: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response
+        private val updateClipboardSyncSettings: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
+        private val createFileRequest: (NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response
     ) : NanoHTTPD(0) {
         override fun serve(session: IHTTPSession): Response {
             if (session.method == Method.GET && session.uri == "/health") {
@@ -717,6 +740,10 @@ internal class AndroidHostServer(
                 }
                 if (session.method == Method.POST) return receiveClipboard(session)
             }
+            if (session.uri == "/api/file-requests") {
+                if (!isAuthorized(session)) return errorResponse(Response.Status.UNAUTHORIZED, "UNAUTHORIZED", "A valid paired-device token is required.")
+                if (session.method == Method.POST) return createFileRequest(session)
+            }
             if (session.uri == "/api/transfers" || session.uri.startsWith("/api/transfers/")) {
                 if (!isAuthorized(session)) {
                     return errorResponse(
@@ -754,6 +781,8 @@ internal class AndroidHostServer(
         private const val PAIRING_REQUEST_TTL_MS = 2 * 60 * 1000L
         private const val PAIRING_REQUEST_RETENTION_MS = 5 * 60 * 1000L
         private const val MAX_PENDING_PAIRING_REQUESTS = 3
+        private const val MAX_PENDING_FILE_REQUESTS = 3
+        private const val FILE_REQUEST_TTL_MS = 3 * 60 * 1000L
         private const val MAX_PAIRING_ATTEMPTS_PER_MINUTE = 5
         private const val MAX_PAIRING_BODY_CHARS = 4096
         private const val MAX_CLIPBOARD_TEXT_BYTES = 32 * 1024
