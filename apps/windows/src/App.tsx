@@ -738,11 +738,25 @@ export default function App() {
     }).catch((cause) => {
       if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
     });
-    void invoke("start_host_event_listener", { connectionId }).catch((cause) => {
-      if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
-    });
+    let listenerRetryTimer: number | undefined;
+    let listenerRetryAttempt = 0;
+    const startHostEventListener = async () => {
+      try {
+        await invoke("start_host_event_listener", { connectionId });
+      } catch (cause) {
+        if (disposed) return;
+        setError(cause instanceof Error ? cause.message : String(cause));
+        listenerRetryAttempt += 1;
+        const retryDelay = Math.min(5000, 500 * (2 ** Math.min(listenerRetryAttempt - 1, 3)));
+        listenerRetryTimer = window.setTimeout(() => {
+          void startHostEventListener();
+        }, retryDelay);
+      }
+    };
+    void startHostEventListener();
     return () => {
       disposed = true;
+      if (listenerRetryTimer !== undefined) window.clearTimeout(listenerRetryTimer);
       unlisten?.();
       void invoke("stop_host_event_listener", { connectionId }).catch(() => {});
     };
@@ -1892,7 +1906,7 @@ export default function App() {
                 <h3>Request Files</h3>
                 <p>Ask your phone to send a file. Android will ask for your approval before opening its file picker.</p>
               </div>
-              <button type="button" className="text-action" onClick={() => void requestFiles()} disabled={!paired || requestingFiles}>
+              <button type="button" className="text-action request-files-action" onClick={() => void requestFiles()} disabled={!paired || requestingFiles}>
                 {requestingFiles ? "Sending request…" : "Request files"}
               </button>
             </article>
