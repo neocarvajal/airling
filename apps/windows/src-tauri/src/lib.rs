@@ -1568,7 +1568,12 @@ async fn run_host_event_listener(app: AppHandle, certificate_pem: String) {
                                                                 eprintln!("Airling clipboard acknowledgement failed: {error}");
                                                             }
                                                         }
-                                                        Err(error) => eprintln!("Airling could not apply Android clipboard update: {error}"),
+                                                        Err(error) => {
+                                                            eprintln!("Airling could not apply Android clipboard update; reconnecting to retry the pending delivery: {error}");
+                                                            // The server retains this delivery until it receives clipboard.applied.
+                                                            // Closing the socket makes it resend the pending clipboard event.
+                                                            break;
+                                                        },
                                                     }
                                                 }
                                             }
