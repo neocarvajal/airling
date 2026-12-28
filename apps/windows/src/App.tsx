@@ -436,7 +436,7 @@ export default function App() {
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [clipboardSyncEnabled, setClipboardSyncEnabled] = useState(true);
+  const [clipboardSyncEnabled, setClipboardSyncEnabled] = useState(() => window.localStorage.getItem("airling.clipboardSyncEnabled") !== "false");
   const lastClipboardSyncText = useRef("");
   const [serverLog, setServerLog] = useState("");
   const [serverLogError, setServerLogError] = useState("");
@@ -939,20 +939,22 @@ export default function App() {
     void requestAndroidPairing(server);
   }
 
-  async function sendClipboardToAndroid() {
-    if (!paired || !selectedServer || !sessionToken || !certificatePem || !isTauri()) {
-      setError("Pair an Android device before sharing clipboard text.");
-      return;
-    }
+  async function toggleClipboardSync() {
+    if (!paired || !selectedServer || !sessionToken || !certificatePem || !isTauri()) return;
+    const enabled = !clipboardSyncEnabled;
     setError("");
     setNotice("");
     try {
-      const result = await invoke<string>("send_clipboard_to_android", {
+      await invoke("set_clipboard_sync_enabled", {
         server: selectedServer,
         token: sessionToken,
         certificatePem,
+        enabled,
       });
-      setNotice(result);
+      window.localStorage.setItem("airling.clipboardSyncEnabled", String(enabled));
+      setClipboardSyncEnabled(enabled);
+      lastClipboardSyncText.current = "";
+      setNotice(enabled ? "Automatic clipboard sync is on." : "Clipboard sync is paused on both devices.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -1747,7 +1749,7 @@ export default function App() {
                 aria-checked={clipboardSyncEnabled}
                 aria-label="Automatic clipboard sync"
                 className={"toggle-switch " + (clipboardSyncEnabled ? "on" : "")}
-                onClick={() => setClipboardSyncEnabled((enabled) => !enabled)}
+                onClick={() => void toggleClipboardSync()}
                 disabled={!paired}
               ><span /></button>
             </article>
