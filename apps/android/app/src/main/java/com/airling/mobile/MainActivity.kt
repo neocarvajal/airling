@@ -263,7 +263,7 @@ class MainActivity : AppCompatActivity() {
                         val address = getAndroidHostIpv4Address()
                         hostPairingCodeText.text = "https://$address:$androidHostPort\nCode: ${code.value.chunked(3).joinToString(" ")}\nValid for 3 minutes"
                         hostPairingCodePanel.visibility = View.VISIBLE
-                        showStatus("Your phone is ready to pair with Airling on Windows.")
+                        showStatus("Pairing code generated. Windows host support is the next implementation step.")
                     }
                 }
             }
