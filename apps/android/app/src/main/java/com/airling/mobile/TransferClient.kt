@@ -159,6 +159,23 @@ internal class TransferClient(
         }
     }
 
+    fun sendClipboardText(text: String) {
+        require(text.isNotBlank() && text.toByteArray(Charsets.UTF_8).size <= 32 * 1024 &&
+            text.none { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) {
+            "Clipboard text is empty, too large, or contains unsupported control characters."
+        }
+        val request = Request.Builder()
+            .url(baseUrl() + "/api/clipboard")
+            .header("Authorization", "Bearer $token")
+            .post(JSONObject().put("text", text).toString()
+                .toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (response.code == 401) throw IllegalStateException("Your Airling session expired. Pair this device again.")
+            if (!response.isSuccessful) throw IllegalStateException("Could not sync clipboard text (HTTP ${response.code}).")
+        }
+    }
+
     fun listTransfers(): List<AirlingTransfer> {
         if (cancellationRequested.get()) throw IllegalStateException("Transfer cancelled.")
         val request = Request.Builder()
