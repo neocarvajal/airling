@@ -621,6 +621,7 @@ async fn list_transfers(
     }
     let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
         .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
+    // The certificate was SHA-256 pinned during pairing; trust only that root and skip IP hostname matching.
     let client = Client::builder()
         .tls_built_in_root_certs(false)
         .danger_accept_invalid_hostnames(true)
@@ -679,6 +680,7 @@ async fn download_transfer(
     }
     let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
         .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
+    // The certificate was SHA-256 pinned during pairing; trust only that root and skip IP hostname matching.
     let client = Client::builder()
         .tls_built_in_root_certs(false)
         .danger_accept_invalid_hostnames(true)
@@ -829,7 +831,10 @@ async fn upload_transfer(
 
     let certificate = reqwest::Certificate::from_pem(certificate_pem.as_bytes())
         .map_err(|_| "The host certificate is not valid PEM.".to_string())?;
+    // The certificate was SHA-256 pinned during pairing; trust only that root and skip IP hostname matching.
     let client = Client::builder()
+        .tls_built_in_root_certs(false)
+        .danger_accept_invalid_hostnames(true)
         .add_root_certificate(certificate)
         .timeout(Duration::from_secs(60 * 60))
         .build()
