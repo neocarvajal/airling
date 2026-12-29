@@ -2042,7 +2042,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(launcherIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        val apps = packageManager.queryIntentActivities(launcherIntent, 0)
             .mapNotNull { info ->
                 val packageId = info.activityInfo?.packageName ?: return@mapNotNull null
                 if (packageId == packageName) return@mapNotNull null
