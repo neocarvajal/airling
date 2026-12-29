@@ -103,6 +103,7 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
 class MainActivity : AppCompatActivity() {
+    private var shouldProcessNotificationBridgePendingEnable = true
     private lateinit var previewView: PreviewView
     private lateinit var statusText: TextView
     private lateinit var scanButton: Button
@@ -285,6 +286,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        shouldProcessNotificationBridgePendingEnable = savedInstanceState == null
         val appearancePreferences = getSharedPreferences("airling_preferences", Context.MODE_PRIVATE)
         val savedTheme = when (appearancePreferences.getString("theme_mode", "light")) {
             "dark" -> "dark"
@@ -1990,6 +1992,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openNotificationListenerSettings() {
         try {
+            shouldProcessNotificationBridgePendingEnable = true
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         } catch (error: Exception) {
             showStatus("Android could not open Notification Access settings: " + (error.message ?: "unknown error"))
@@ -3863,7 +3866,8 @@ class MainActivity : AppCompatActivity() {
                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        refreshNotificationBridgeControls(processPendingEnable = true)
+        refreshNotificationBridgeControls(processPendingEnable = shouldProcessNotificationBridgePendingEnable)
+        shouldProcessNotificationBridgePendingEnable = false
         updateScreenAwakeState()
         installClipboardSyncListener()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
